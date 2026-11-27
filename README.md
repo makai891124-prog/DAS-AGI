@@ -50,3 +50,5 @@ Contributions are welcome from people using any tools. For a new mechanism, incl
 ## Native execution (optional)
 
 The [binary transition engine](./native/README.md) runs bounded Q8 and compiled Boolean pattern inference without Python at runtime. It includes a [verified Apple M4 build](./native/prebuilt/macos-m4/), a CPU library for batched inference and a Metal backend. The [evaluation report / 中文评估](./native/evaluation.md) publishes the baselines, raw timings and cases where native execution is slower. For existing Python application modules, see the separate [project AOT build profile](./native_aot/). The original quick start remains the default.
+
+The optional [M4 specialization and recognition study / 中文实验报告](./native/m4/README.md) adds exact 4096-bit recall with NEON, SME2 BMOPA and persistent Metal, and a four-feature SME2 LUTI4 rule compiler. A held-out digits task separates speed from accuracy; the [raw samples](./native/measurements/m4-recall.json) include the million-record scan that did **not** meet a 1 ms target.

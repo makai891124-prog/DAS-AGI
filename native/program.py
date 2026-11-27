@@ -30,8 +30,8 @@ def q8_program(length):
     return bytes(code)
 
 
-def compile_pattern(pattern):
-    """Exactly preserve LocalAGI's >=0.5 label, not its floating-point score."""
+def decision_table(pattern):
+    """LocalAGI's >=0.5 decisions in lexicographic binary-feature order."""
     import numpy as np
     from das_agi.spectral import SpectralLearner
 
@@ -47,6 +47,13 @@ def compile_pattern(pattern):
     scores = model.predict(X)
     if not np.isfinite(scores).all():
         raise ValueError("cannot lower non-finite scores")
+    return scores >= 0.5
+
+
+def compile_pattern(pattern):
+    """Exactly preserve LocalAGI's >=0.5 label, not its floating-point score."""
+    table = decision_table(pattern)
+    n = pattern["n"]
     code = bytearray()
 
     def lower(table, pos, dst, scratch):
@@ -64,7 +71,7 @@ def compile_pattern(pattern):
             lower(table[mid:], pos+1, scratch, scratch+1)
             code.extend(frame(0xca, pos, scratch, dst, dst))
 
-    lower((scores >= 0.5).tolist(), 0, n, n+1)
+    lower(table.tolist(), 0, n, n+1)
     return bytes(code)
 
 

@@ -8,5 +8,7 @@
 
 No datasets, model checkpoints or papers are redistributed under this project's MIT license.
 
+- **Handwritten digits**: the optional M4 evaluation uses `sklearn.datasets.load_digits`, supplied with scikit-learn, from E. Alpaydin and C. Kaynak's [Optical Recognition of Handwritten Digits](https://doi.org/10.24432/C50P49) (UCI). No image, individual label or dataset archive is included here.
+
 - **BROAD**: Daniel Laidig, Marco Caruso, Andrea Cereatti and Thomas Seel (2021), [paper](https://doi.org/10.3390/data6070072), [data at the pinned revision](https://github.com/dlaidig/broad/tree/7e2f8189bb4a3ac91eae32c69b6bc87f08a6e2ad/data_hdf5), CC BY 4.0. For the SE(3) benchmark, place the 14 HDF5 files listed in the [file manifest](./data/broad_hdf5/manifest.tsv) next to it. The second column is the Git blob ID.
 - **FineWeb-Edu**: the optional text benchmark expects `data/fineweb_edu/rows_0_1300.jsonl`, one object with a `text` field per line, in the order of training rows 0 through 1299 of `sample-10BT`. Obtain them from the [upstream dataset](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu) and follow its data and source-content terms.

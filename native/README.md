@@ -2,6 +2,8 @@
 
 The CLI consumes a program and a batch of tapes. It does not import Python, load a model, download anything or execute bytes as CPU instructions. The optional Python bridge runs the CPU core in process. Read the [M4 evaluation](./evaluation.md) before choosing a backend.
 
+For exact nearest-neighbor recall over tapes or four-feature rules compiled to SME2 LUTI4, see the separately built [M4 kernels and held-out evaluation](./m4/README.md). These are opt-in extensions, not new default VM opcodes.
+
 ## Run a complete example
 
 From the repository root, with a C++17 compiler:
