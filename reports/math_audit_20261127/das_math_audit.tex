@@ -1,0 +1,187 @@
+% !TeX program = xelatex
+\documentclass[UTF8,11pt,a4paper,fontset=none]{ctexart}
+\usepackage[a4paper,top=23mm,bottom=23mm,left=23mm,right=23mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,xcolor}
+\usepackage{hyperref}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{}
+\IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=MatchLowercase]}{}
+\IfFontExistsTF{Songti SC}{\setCJKmainfont{Songti SC}}{\setCJKmainfont{FandolSong-Regular}}
+\IfFontExistsTF{PingFang SC}{\setCJKsansfont{PingFang SC}}{\setCJKsansfont{FandolHei-Regular}}
+\definecolor{ink}{HTML}{154B56}
+\hypersetup{colorlinks=true,urlcolor=ink,linkcolor=ink,citecolor=ink,
+ pdftitle={从方向翻转到次序记忆：DAS-AGI 数学实现审计与研究进度},
+ pdfauthor={DAS-AGI 项目研究记录}}
+\newcommand{\tagline}[1]{\noindent{\sffamily\color{ink}\bfseries #1}\par}
+\newcommand{\hd}[1]{\par\medskip\noindent{\sffamily\bfseries\color{ink}#1}\par\nobreak}
+\newcommand{\file}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\RR}{\mathbb R}
+\newcommand{\HH}{\mathbb H}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.24}
+\pagestyle{plain}
+\begin{document}
+\tagline{DAS-AGI 研究记录 \hfill 2026 年 11 月 27 日}
+\vspace{5mm}
+{\sffamily\LARGE\bfseries 从方向翻转到次序记忆\par}
+{\Large 数学实现审计与项目进度报告\par}
+\vspace{4mm}
+\noindent\textbf{摘要}\quad
+DAS 的方向群可以记录哪些坐标翻转了奇数次，但它不能分辨两次翻转的先后。项目同时实现了另一种乘法：在 Clifford 矩阵中，交换不同生成元会改变符号。本报告从这个区别出发，修正有向旋转错误，建立一个不依赖语言模型评分的次序记忆实验。对长度 12 的全部二元群词，预设四元数递推答对 $4096/4096$，而只读 XOR 状态的最佳分类器至多答对 $2080/4096$。如果目标只要求忽略符号的商群，两者都不需要区分这个次序差异。结果支持一种可检验的表示选择，不支持“已获得通用推理或自主发现了四元数”。
+
+\section*{1．项目到达了哪一步}
+\noindent\begin{tabular}{@{}p{26mm}p{61mm}p{66mm}@{}}
+\toprule
+研究环节 & 已有证据及来源 & 进度应如何解释\\
+\midrule
+知识与记忆 & 10 月 11 日运行报告：14 维、1018 个概念、2300 个记忆结，知识项 44。 & 能建立与记录结构；结数不是拓扑结型数，也不是延迟召回分数。\\
+代码与推理 & 同份报告记录代码采纳 16651 次、推理调度 16925 轮；状态字段中的总推断数却为 0。 & 这些字段口径不同，不宜当作本轮新增，更不能相除估计正确率。\\
+结构与论文 & 自报健康分 55.0，生成论文计数 2018；带日期的报告及快照存在。 & 能调度、能生成文件；未逐篇评审，也未验证云端采纳提升了外部成绩。\\
+可测的数学能力 & 旧谱实验中三种奇偶任务 OMP 均为 1.00；随机密集任务约 0.514。此次另做独立群词核验。 & 前者是既有合成任务记录，后者是本次穷举；两者均非开放世界能力测评。\\
+\bottomrule
+\end{tabular}
+\hd{证据口径}
+“历史”指读取带日期的项目产物，不是今天重跑；“实测”指本次在本机的确定性计算；“推导”列明假设；“待证”不计为已完成工作。审计覆盖方向群、Clifford、Walsh 谱、记忆检测、一个类比评估入口及快照读写，不是所有模块的认证。未启动长期引擎，未调用项目的云端模型或改写存量状态。
+
+\newpage
+\tagline{数学实现 \hfill 01 / 代数接口}
+\section*{2．同一套下标，两种不同的乘法}
+\noindent\textbf{原命题的问题。}
+Ma Kai 原稿定理 3.12 \cite{ma} 把 $G=(\mathbb Z_2)^n$ 的生成元同时当作反交换的 Clifford 生成元。若 $\rho$ 是普通群表示，因 $g_i g_j=g_j g_i$，必有 $\rho(g_i)\rho(g_j)=\rho(g_j)\rho(g_i)$。在实数域上，两个可逆矩阵不可能既交换又反交换。因此当 $n\ge2$，不能仅从群的直积推出这些关系。两种代数的维数都为 $2^n$ 也不足以证明同构。
+
+\hd{可以保留的桥梁：明确添加一个符号}
+对位掩码 $a,b\in\{0,1\}^n$，按升序取刃基 $E_a$。对欧氏签名 $e_i^2=1$，规定
+\[
+ B(a,b)=\sum_{r>s}a_rb_s\pmod 2,\qquad
+ E_aE_b=(-1)^{B(a,b)}E_{a\oplus b}.
+\]
+每把右因子的一根轴移过左因子的一根异轴，贡献一个负号；重复轴相消。$B$ 的双线性给出
+$B(a,b)+B(a\oplus b,c)=B(b,c)+B(a,b\oplus c)$，故此乘法结合。单轴平方为正、异轴反交换，得到实 Clifford 代数的扭曲群代数模型。忽略符号后才回到 XOR。源码走的是等价关系的矩阵构造，不是这个位运算公式；\file{core.py} 的坐标翻转不需要修改。
+
+\hd{已修复：反向平面原本给出了同一个旋转}
+零基指标下 $B_{20}=e_2e_0=-e_0e_2$。旧 \file{bivector} 先排序再查表，使 $B_{20}=B_{02}$。取 $R_{ij}(\theta)=\cos(\theta/2)I-\sin(\theta/2)B_{ij}$，误差用最大元素绝对值：
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+$\mathrm{Cl}(3,0)$，$\theta=\pi/2$ & 修改前 & 修改后\\
+\midrule
+$\max|B_{20}-e_2e_0|$ & 2 & 0\\
+$\max|R_{02}R_{20}-I|$ & 1 & $1.02\times10^{-17}$ 以下\\
+\bottomrule
+\end{tabular}
+\end{center}
+现实现保留指标次序，外积 $B_{ii}=0$；旋转平面用两根相同轴报错，越界不再默认为零。原四元数表\emph{本来就是正确的}：旧查表实际取的是 $e_0e_2$，不是注释所写的 $e_2e_0$。新实现显式选取
+\[
+ \mathbf i=e_1e_2,\qquad \mathbf j=e_0e_2,\qquad \mathbf k=e_0e_1,
+\]
+保留原矩阵值且 $\mathbf i\mathbf j=\mathbf k$。四元数在三维\emph{偶子代数}中，不等同于整个八维代数。\par
+\noindent 源码：\file{das_agi/clifford.py} 的 \file{bivector}、\file{rotor}、\file{quaternion_basis}。
+
+\newpage
+\tagline{本次实验 \hfill 02 / 完整枚举}
+\section*{3．怎样测量“记住了次序”}
+输入为 $w=s_1\cdots s_L$，每个 $s$ 为 $\mathbf i$ 或 $\mathbf j$；目标是 $Q_8=\{\pm1,\pm\mathbf i,\pm\mathbf j,\pm\mathbf k\}$ 中的积。约定从左侧更新，故先读 $\mathbf i$ 后读 $\mathbf j$ 的标签为 $-\mathbf k$，反之为 $+\mathbf k$。这是\emph{记住足以算出积的信息}，不是无损记下整串字符。
+
+\hd{协议}
+真值由独立编写的整数 Hamilton 左乘表给出。实验通道从单位矩阵起逐步左乘项目的 $8\times8$ Clifford 矩阵，终态与八个互异标签矩阵精确比较。对照使用项目的二维方向群，保存两种字母的次数奇偶。对每个长度，允许 XOR 对照在\emph{全部真值}上为每个终态挑选最频繁标签：这是该状态任何读出的经验上限，不是故意选弱分类器。正对照把任务改为 $Q_8/\{\pm1\}$。无训练、抽样或随机种子。
+
+\begin{center}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$L$ & 全部词数 & 矩阵正确数 & XOR 最佳正确数 & XOR 在商群上正确数\\
+\midrule
+0 & 1 & 1 & 1 & 1\\
+1 & 2 & 2 & 2 & 2\\
+2 & 4 & 4 & 3 & 4\\
+4 & 16 & 16 & 10 & 16\\
+8 & 256 & 256 & 136 & 256\\
+12 & 4096 & 4096 & 2080 & 4096\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\hd{为何恰好是 2080，而不只是“约一半”？}
+对偶数 $L\ge2$，XOR 状态把词分为两类：标签可能为 $\pm1$，或为 $\pm\mathbf k$。按双线性在 $\HH$ 中求所有词的标签之和：
+\[
+ \sum_{|w|=L}Q(w)=(\mathbf i+\mathbf j)^L=(-2)^{L/2}.
+\]
+反序同样遍历全体词。等式右侧没有 $\mathbf k$ 分量，故第二类正负同数；第一类正负计数之差的绝对值为 $2^{L/2}$。两类各选多数，恰有
+\[
+ N^*_{\mathrm{XOR}}(L)=\tfrac12(2^L+2^{L/2}).
+\]
+长度 12 的最优率为 $50.78125\%$。若丢掉中心符号正是任务所需，商群与 $(\mathbb Z_2)^2$ 同构，XOR 就足够了。矩阵法任意长度正确来自生成元关系与对词长的归纳；机器实测限于表中六个长度。没有比较训练成本、同预算效率或自然语言泛化，也没有把这个实验接入长期调度。
+
+\newpage
+\tagline{研究对照 \hfill 03 / 文献与手稿}
+\section*{4．哪些文献支持这个实验，哪些不支持}
+\hd{线性递推：从 2026 年预印本取一个可核对的命题}
+Shikder 等 \cite{time} 的定义 1、定理 1 要求所有长度上连续读出，目标群紧，通道可达状态落在结合代数可逆元的一个紧子集中。若通道能追踪 $K$，其可达闭包 $C$ 是紧群，且 $K\simeq C/N$，其中 $N$ 为闭正规子群；反向是适当转移与读出的\emph{存在性}。本实验全标签取 $C=Q_8,N=\{1\}$；仅需轴标签则取 $N=\{\pm1\}$。因此“丢失次序”既与乘法有关，也与任务读出有关。不能由此断言所有带输入偏置、分层或注意力的模型都对顺序不敏感。
+
+该文作者报告 HyperSSM 在若干训练任务上学到群运算并外推到训练长度的 25 倍；本文用的是固定规则，不是对其训练结果的复现。Siems 等的 DeltaProduct \cite{delta} 用广义 Householder 矩阵乘积增加状态转移表达力，是有意义的替代解释：优势可能来自非交换转移，而不专属于某种数系。
+
+\hd{七份随附研究笔记：把类比改写成可判定的问题}
+\noindent\begin{tabular}{@{}p{40mm}p{116mm}@{}}
+\toprule
+材料（略写题名） & 本项目可以采纳的结论或应保留的边界\\
+\midrule
+《哲学与逻辑源头》《对 AI 核心技术命题的重新诊断》 & 谓词签名定义观测等价类；$k$ 个二元谓词至多产生 $2^k$ 类，不保证全部可达。本例的符号细化使同一旧状态可给两个答案。尚非系统自主发明新谓词。\\
+《人类到底是什么？》《重审“濠梁之辩”》 & 把“旁观者如何确认同一关系”落实为独立真值表，而非复述模型结论。注意力的内积权重本身没有给出路径上的平行移动律；不能据此测量意识或人类认知。\\
+《数学上如何表达因果性？》 & 交换两次操作会改变输出，这是顺序效应。两次操作都可逆；非交换不等于不可逆，更不等于从观察数据辨识干预效应。实验没有因果图或反事实标注。\\
+《论文习作》 & 度规相容且无挠的 Levi--Civita 联络需要光滑黎曼结构。证明曲面内、外曲率的关系还需高斯方程；坐标符号翻转保持距离，不足以证明这套几何已在项目中实现。\\
+《纯解析四色问题证明框架》 & $g_i=(1+\mathbf i)/\sqrt2$ 等满足局部编织关系，不给出无限编织群到有限群的同构。颜色轴置换也不指定哪一条连通 Kempe 链可以翻转。手稿步骤 3 的五度边界延拓仍缺证明。\\
+\bottomrule
+\end{tabular}
+
+\newpage
+\tagline{交叉核验 \hfill 04 / 反例与运行证据}
+\section*{5．哪些结果仍不能计作项目完成}
+\hd{对偶与类比：绿灯未必验证了定义}
+对单位向量 $v$，第零轴翻转 $D_0$ 满足 $\langle v,D_0v\rangle=1-2v_0^2$。在 \file{core.py} 的 \file{generate_dual_pair} 中设维数 2、输入 $(0,1)$，得到两个向量相同、余弦 $+1$，并非接口文档所称的约 $-1$。这是选择“对偶指单轴反射还是全体取负”的契约问题；本次没有改变历史概念语义。度规不变性对任意符号翻转可由 $D^\top D=I$ 证明；程序的验证只取前 20 个概念、前 8 个群元，不能当作全枚举。
+
+对 \file{AnalogicalReasoner.find_analogy} 取 $A=e_0,B=e_1,C=e_2$。平面旋转应保留 $C$；事实上任何正交变换都应保范。实测输出约 $(0,0,6.12\times10^{-17})$，置信度却为 $0.999919$。该路径把角度加倍，单侧计算 $RC$ 再只取一阶分量；通常旋转向量应使用 $RCR^{-1}$。\file{validate.py} 的 L4 类比项按置信度阈值而非答案判定。这一反例不因底层有向双向量修复而消失；上层类比仍是待修项。
+
+\hd{谱、结和物理：测到的到底是什么}
+对 $f=x_0\mathbin{\mathrm{XOR}}x_j$ 的 $0/1$ 编码，$f=(1-\chi_{\{0,j\}})/2$，有两个非零 Walsh 项，最高阶为 2 而非 1。\file{spectral_natural.py} 的 LFSR 与加法最低位分别查得非恒定掩码 $9,17$；已修正谱阶说明。对 4+4 位加法，最低位、次低位、最高进位的支撑数为 $2,5,46$，阶为 $2,4,8$；本次不从单个位宽推断复杂度增长率。
+
+\file{memory.py} 的 \file{detect_knots} 查找余弦绝对值超过阈值的三角形，指标为三条边相似度绝对值的几何平均。它可以用作聚类特征，不给出三维空间中闭曲线的同痕类型。Nielsen 的 Hopf 稿 \cite{hopf} 与项目共享对称性语言，但没有在这些三角形与纤维丛之间建立映射。Deng 等 \cite{fluid} 处理的是带具体尺度极限的粒子到流体方程推导，不能替 DAS 补出从离散作用到连续动力学的极限。
+
+\hd{状态持久性：现存快照是一个可检查的反例}
+11 月 27 日只读检查：\file{das_agi_state/state_latest.json} 长 2\,698\,708 字节，Python 在第 92262 行第 25 列报 JSON 解析错误，\file{jq} 亦报文件结束时结构未闭合。同目录 \file{state_20261019_022308.json} 可完整解析，不代表已成功恢复。\file{autonomous.py} 保存时直接以写模式打开 latest 文件；只凭残件不能断言中断原因。未修补、替换或删除快照，亦未把旧报告中的计数填成“当前状态”。
+
+\newpage
+\tagline{研究决策 \hfill 05 / 验收与复现}
+\section*{6．下一阶段如何决定是否继续}
+\noindent\textbf{优先级 0：可恢复，才谈长期进化。}
+在隔离目录验证带日期快照能导入并继续同一确定性任务；比较概念向量、对偶引用和群词输出。写入改为同目录临时文件、校验后原子替换；注入中断时，旧版或新版至少有一版可完整读取。验证前不覆盖现用状态。
+
+\noindent\textbf{优先级 1：使类比可证伪。}
+先约定最小平面旋转、多解及反向向量的处理；对正交基、随机单位向量、正交补设独立真值，分别要求映射方向、保范残差低于 $10^{-10}$，并让失败样本使验证项失败。对偶契约选定后同样检查固定点，而不是用名称配对代替几何检验。
+
+\noindent\textbf{优先级 2：把“存在表示”推进到“能学会选择”。}
+仅在长度 1--8 上训练，冻结参数后测试未见的长度 16、32、64；隔离任务带符号与去符号两套标签。比较同参数或等状态预算的交换通道、可学习非交换通道和有限状态表，另列硬编码上界；至少五个种子，报告每长度准确率、最差种子和状态开销。若优势只在写死规则时出现，则不主张自主扩维。
+
+\noindent\textbf{四色问题单列。}
+Inoue 等 \cite{four} 证明的是可约构型或阻碍圈的大量存在并给出近线性时间算法，而非四元数流的全局收敛。先指定边界着色、可用局部操作和延拓判据，找不延拓的边界反例；不能从局部编织恒等式直接宣告新的四色证明。
+
+\hd{复现入口（在工程根目录执行）}
+{\small\begin{verbatim}
+python3 -m unittest discover -s tests -p 'test_order_audit.py' -v
+python3 -m das_agi.order_audit
+tectonic reports/math_audit_20261127/das_math_audit.tex
+\end{verbatim}}
+\begingroup\small\raggedright
+\noindent 环境：macOS；Python 3.12.2，NumPy 2.4.0，Tectonic 0.16.9。四项回归测试均通过，复跑计数与同目录 \file{q8_results.json} 一致。历史日志位于 \file{das_agi_logs/}：\\
+\file{unified_report_20261011_013115.json}；\file{spectral_experiments_20260818_195336.json}。\par
+\endgroup
+
+\begingroup\small
+\begin{thebibliography}{6}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\bibitem{ma} Ma Kai. \textit{An Axiomatic System for Directional Construction Based on Group Theory}. 项目原稿，2026-01，定理 3.12、引理 3.14。
+\bibitem{time} A. N. Shikder, R. Dey, J. Mináč, L. E. Muller. \textit{Symmetry in Time: A Representation Theory of Linear Recurrent Memory}. \href{https://arxiv.org/abs/2611.17162v1}{arXiv:2611.17162v1}，2026-11-12，定义 1、定理 1、补充材料 S2--S4。
+\bibitem{delta} J. Siems et al. \textit{DeltaProduct: Improving State-Tracking in Linear RNNs via Householder Products}. NeurIPS 2025. \href{https://doi.org/10.52202/085713-5141}{会议论文 DOI}。
+\bibitem{four} Y. Inoue et al. \textit{The Four Color Theorem with Linearly Many Reducible Configurations and Near-Linear Time Coloring}. \href{https://arxiv.org/abs/2603.24880v3}{arXiv:2603.24880v3}，2026-10-01。
+\bibitem{fluid} Y. Deng, Z. Hani, X. Ma. \textit{Hilbert's sixth problem: derivation of fluid equations via Boltzmann's kinetic theory}. \href{https://arxiv.org/abs/2503.01800v1}{arXiv:2503.01800v1}，2025。
+\bibitem{hopf} J. L. Nielsen. \textit{The Complex Hopf Fibration as the Canonical Space for Gauge-Gravity Unification: The Field, Universal Action, and Particle Spectrum}. 项目内 PDF，封面日期 2026-04-17。
+\end{thebibliography}
+\endgroup
+\end{document}

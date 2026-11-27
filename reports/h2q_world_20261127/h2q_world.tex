@@ -1,0 +1,168 @@
+% !TeX program = xelatex
+\documentclass[UTF8,11pt,a4paper,fontset=none]{ctexart}
+\usepackage[a4paper,top=23mm,bottom=23mm,left=24mm,right=24mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,xcolor,hyperref}
+\IfFontExistsTF{Songti SC}{\setCJKmainfont{Songti SC}}{\setCJKmainfont{FandolSong-Regular}}
+\IfFontExistsTF{PingFang SC}{\setCJKsansfont{PingFang SC}}{\setCJKsansfont{FandolHei-Regular}}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{}
+\IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=MatchLowercase]}{}
+\definecolor{ink}{HTML}{164D58}
+\hypersetup{colorlinks=true,urlcolor=ink,linkcolor=ink,citecolor=ink,
+pdftitle={把轨迹识别变成动作条件预测：H2Q-Evo、MicroStream 与 DAS 的本地世界模型}}
+\newcommand{\hd}[1]{\par\medskip\noindent{\sffamily\bfseries\color{ink}#1}\par\nobreak}
+\newcommand{\barhead}[2]{\noindent{\sffamily\bfseries\color{ink}#1\hfill #2}\par}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\setlength{\parskip}{4pt}\renewcommand{\arraystretch}{1.21}
+\pagestyle{plain}
+\begin{document}
+\barhead{本地世界模型实验}{2026 年 11 月 27 日}
+\vspace{5mm}
+{\LARGE\sffamily\bfseries 把轨迹识别变成动作条件预测\par}
+{\large H2Q-Evo、H2Q-MicroStream 与 DAS 的集成、训练及消融\par}
+\vspace{3mm}
+\noindent\textbf{摘要}\quad
+能识别已经发生的旋转，不等于能预测换一批控制输入后物体会如何运动。我们从两个开源项目中分别复用 H2Q-Evo 的预测头与 H2Q-MicroStream 的二值哈希编码器，并用本地 DAS 的 Clifford 乘法逐步合成姿态。在一个带情境扰动的受控旋转模拟器中，模型只接收初态、情境和候选动作，不接收未来观测。在 160 条独立测试轨迹上，加入哈希残差记忆使 32 步平均角误差从 $65.26^\circ$ 降到 $54.44^\circ$；保留同一记忆和网络而改用向量加法，误差升至 $78.47^\circ$。但在同一记忆库中直接找余弦最近邻更好，误差为 $32.25^\circ$。当动力学函数族事先已知，线性拟合其系数几乎能精确预测。由此得到的不是某种通用架构获胜，而是三个可分验的部件和一条选择准则。
+
+\hd{此处“世界模型”的验收标准}
+令 $x_t=(q_t,w_t,c)$，其中 $q_t$ 是姿态，$w_t$ 是每步的机体系旋转向量，$c$ 是轨迹内不变、可观测的环境描述。我们检验从初态 $x_0$ 与给定的控制计划 $a_{0:H-1}$ 预测未来姿态 $q_{1:H}$。训练时可见轨迹；评估时中途不以真实状态替换预测。另从同一初态分支比较八个可选计划，检验模型能否选出接近目标的动作。模型不发现动作空间、不产生活动目标，也不建模未观测物体。
+
+\hd{此次贡献与边界}
+\begin{enumerate}
+\item 两个仓库各有一段固定版本源码真正进入计算图或检索路径，而非只借用术语；已有 DAS 推理默认行为不变。
+\item 在相同轨迹上分离动力学拟合、情境检索、非交换复合的影响；另外报告正确模型族已知时的对照，以及隐藏执行器增益变化时的退化。
+\item 保存权重、检索表及逐轨迹误差，可离线重放。所有本轮训练和规划均为模拟实验；没有把以往 BROAD 的陀螺仪积分或 $A_5$ 的分类准确率当作本轮真实控制效果。
+\end{enumerate}
+
+\newpage
+\barhead{从源码到模型}{01 / 哪些部件真正被复用}
+\section*{1．三个工程，三个数学职责}
+\hd{Evo：把标量头用作动作条件动力学}
+固定源码 \cite{evo} 中，\code{H2QWorldModelPredictor.forward} 展平四元数外形的输入，经 Linear、LayerNorm、SiLU 等输出一个标量；另有三维投影，但其方法带 \code{no_grad}。原接口没有未来动作，不直接输出下个姿态。本地保持该类不变，设置 \code{manifold_dim=3}、\code{hidden_dim=48}。将 $w/0.2$、动作 $a$、二维情境、三维坐标指示和一位填充拼成 12 个数。共享同一标量头查询三次，得到三个增量坐标。这里的 $3\times4$ 是接口打包，不是三个物理四元数。仅优化 \code{phi} 的 1921 个参数，不移植上游的谱标签或既有权重。
+
+一个重要反例：原接口可用 $\eta=\arg\det S/\pi$ 表示谱移；在严格 $S\in SU(2)$ 时，$\det S=1$，所以 $\eta=0$。即使从单位姿态转到半周旋转，$\eta$ 仍可为零。这不否定一般散射矩阵上的定义，却排除了用它评分本试验的姿态方向。本文始终以忽略双覆盖符号的角距离计分。
+
+\hd{MicroStream：复用哈希编码器，改变记忆的可见范围}
+上游 TCRH \cite{micro} 对随机超平面投影取符号：
+$b_j(c)=\mathbf1\{c^\top p_j>0\}$。先用前若干位分桶，再用汉明距离阈值筛选，同权聚合。原成对实现的连接条件没有显式的时间三角掩码；如果把全条待预测轨迹送入，会破坏开环实验。这里直接调用原编码器，设置 16 位、4 桶。只在训练轨迹的情境上建库；同桶且距离不超过 2 的项参与均值，空桶返回零校正。没有复制上游注意力的值/输出投影，也不运行语料采集或自治守护进程。当前实现仍扫描全部 192 个键，未声称哈希带来速度优势。
+
+\hd{DAS：把增量变成有序姿态，而非群词的类别}
+复用上一项研究的 \code{rotation_memory.compose}，其乘法常数来自本地三维 Clifford 偶子代数的四元数基。对于网络预测的旋转向量 $\hat w$，令
+\[
+ E(\hat w)=\left(\cos\frac{\|\hat w\|}{2},
+ \frac{\sin(\|\hat w\|/2)}{\|\hat w\|}\hat w\right),\qquad
+ \hat q_{t+1}=\hat q_t E(\hat w_{t+1}).
+\]
+零向量按连续极限处理；机体系增量从右侧相乘。此处没有沿用群词分类的左作用，也没有把连续旋转投影到有限群格点。三个公开/本地接口因此可以分别替换与检验。
+
+\newpage
+\barhead{可复现实验}{02 / 世界、数据与训练}
+\section*{2．模拟器与隔离协议}
+设 $c=(\cos\theta,\sin\theta)$，其中 $\theta$ 在 $[-\pi,\pi]$ 均匀抽样。一条轨迹内情境固定；离散步长定义为一个仿真步，不映射为真实秒数。真值为
+\begin{align*}
+ d(\theta)&=0.012(\sin5\theta,\ \cos4\theta,\ \sin(3\theta+0.3)),\\
+ w_{t+1}&=0.76w_t+0.052g a_t+0.009(w_t/0.2)\times a_t+d(\theta),\\
+ R_{t+1}&=R_t\exp([w_{t+1}]_\times).
+\end{align*}
+模拟器用 SciPy 的旋转实现，独立于被测 Clifford 乘法。$R_0$ 随机，$w_0$ 各分量来自 $\mathcal N(0,0.06^2)$；动作各分量在 $[-1,1]$ 均匀采样，每个动作保持四步。通常 $g=1$。偏移测试保持同一组初态、情境和输入，把未告知模型的 $g$ 改为 0.55。它测的是隐藏执行器增益变化，不是对所有分布外情形的测量。
+
+\begin{center}\small
+\begin{tabular}{@{}lrrl@{}}
+\toprule 划分 & 轨迹/场景数 & 步 & 用途（生成种子）\\\midrule
+训练 & 192 & 16 & 3072 个转移及训练残差库（4001）\\
+验证 & 48 & 16 & 比较检查点的单步均方误差（4002）\\
+测试 & 160 & 32 & 模型共享轨迹；对增益偏移成对重算（4003）\\
+规划 & 64 & 16 & 每场景 8 个候选与第 9 条目标分支（4004）\\
+\bottomrule
+\end{tabular}
+\end{center}
+\hd{监督、模型选择与评估}
+训练标签从相邻观测姿态重新计算，即 $\log(R_t^{-1}R_{t+1})$ 的旋转向量，而非读取模拟器的参数。训练头拟合 $w_{t+1}/0.2$，Adam 学习率 0.002，批量 128，共 800 步。分别使用种子 7、19、43；每 100 步用独立验证轨迹选检查点，三个种子均选到第 800 步。单步分量验证 MSE 分别为 $5.61,6.62,5.13$ 乘 $10^{-5}$（未缩放的转角单位）。
+
+对每条训练轨迹，保存固定情境与其 16 个一步残差的平均向量。推演时只在初始情境上查询一次，之后每步把同一校正加到网络输出。测试真值不进库。未来动作允许已知；未来 $w$ 和 $R$ 一律不提供。对时距 $h$ 的误差为 $e_h=2\arccos(|\langle\hat q_h,q_h\rangle|/(\|\hat q_h\|\|q_h\|))$，换成角度。每条轨迹等权，之后对三个训练种子等权。
+
+\newpage
+\barhead{长程推演}{03 / 主结果与反例}
+\section*{3．哪一个部件改善了预测}
+\noindent 表内单位均为度，越小越好。最后一栏与前三栏使用完全相同的初态和动作，只有模拟器的真实增益变化。向量累加使用 $q_0E(\sum_t\hat w_t)$，不改变预测增量。灰箱使用已知形式的三角基与交叉项，从同一批训练数据最小二乘估计系数；它有结构先验，并非盲学网络。
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule 模型 & $e_1$ & $e_8$ & $e_{32}$ & 偏移 $e_{32}$\\\midrule
+保持初始姿态 & 4.80 & 50.02 & 126.37 & 112.41\\
+线性回归＋有序复合 & 0.86 & 17.62 & 77.81 & 97.60\\
+线性＋哈希残差＋有序复合 & 0.72 & 14.24 & 60.52 & 87.44\\
+Evo，无检索，向量累加 & 0.78 & 16.61 & 85.14 & 90.48\\
+Evo，无检索，有序复合 & 0.78 & 15.55 & 65.26 & 87.48\\
+Evo，哈希检索，向量累加 & 0.69 & 14.60 & 78.47 & 84.29\\
+\textbf{Evo，哈希检索，有序复合} & \textbf{0.69} & \textbf{13.38} & \textbf{54.44} & \textbf{80.92}\\
+Evo，余弦最近邻，有序复合 & 0.51 & 8.41 & 32.25 & 68.98\\
+联合模型，反序提供动作 & 4.18 & 66.47 & 110.95 & 106.61\\
+结构已知的灰箱 & ＜0.000001 & ＜0.000001 & ＜0.000001 & 53.96\\
+\bottomrule
+\end{tabular}
+\end{center}
+\hd{对照只改变一个因素时}
+第一，同一 Evo 权重和有序乘法下，开启哈希记忆，32 步误差减少 $10.82^\circ$；按测试轨迹配对、保留各模型种子的一致取样，4000 次 bootstrap 的条件 95\% 区间为 $[8.89,12.80]^\circ$。这不包括重新抽取训练集或再训练种子的方差。三个种子的联合模型结果依次为 $51.15^\circ,60.19^\circ,51.96^\circ$，无一个种子改变改善方向。
+
+第二，保留网络和哈希校正，单步两种复合方式按定义等价，32 步却相差 $24.04^\circ$。因此不能用单步拟合证明轨迹推演正确。反序动作是相对于原真值的错配对照，而不是新计划本身有“错”。
+
+第三，同容量记忆库用普通最近邻替代哈希路由，胜过联合模型；二维圆周上，余弦精确保存近邻关系。实验与“粗分桶混合了不同扰动”相容，但未进一步分离位数、桶界与阈值的影响。灰箱在无噪声同分布上近乎精确，也说明不应以这项任务作为深度模型必要性的论据。即使选经验最优的非特权模型，32 步误差仍有 $32.25^\circ$。
+
+\newpage
+\barhead{功能验证}{04 / 从同一观测比较未来的选择}
+\section*{4．能否挑出更好的动作计划}
+对每个场景固定 $(q_0,w_0,c)$，独立生成九个 16 步控制计划。用第九条的\emph{真实终态}当作给定目标，不向选择器提供其动作，不允许选择第九条。模型只按八个候选的预测终态到目标的距离选一个；评估者再用模拟器计算所选计划的真实代价。若 $C_i$ 为真实角距离，指标为
+\[
+ i^*_{\rm model}=\arg\min_{i\le8}\widehat C_i,\qquad
+ \text{遗憾}=C_{i^*_{\rm model}}-\min_{i\le 8}C_i.
+\]
+这里比较的是给定候选集内的决策，不是在线控制或全局最优规划。均匀随机选择的条件期望遗憾为 $50.05^\circ$；保持姿态的模型对于所有候选同分，取第一个，故其实际遗憾不必等于随机期望。
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule 方法 & 命中真实最优候选 & 平均遗憾（度）\\\midrule
+保持初始姿态 & 12.50\% & 43.50\\
+线性回归＋有序复合 & 53.13\% & 7.53\\
+Evo，无检索，有序复合 & 60.94\% & 6.09\\
+Evo，哈希检索，向量累加 & 44.27\% & 10.43\\
+Evo，哈希检索，有序复合 & 64.58\% & 5.47\\
+Evo，最近邻，有序复合 & 77.08\% & 2.11\\
+联合模型，反序提供动作 & 15.63\% & 29.24\\
+结构已知的灰箱 & 100.00\% & 0.00\\\bottomrule
+\end{tabular}
+\end{center}
+\hd{从实验到应用}
+在校准过的数字孪生中，可以先尝试“多种候选动作的短时回放与排序”；它并不要求系统能无误复原很久以后的姿态。低维、可解释的环境优先尝试灰箱辨识；不知道函数族但情境低维时先用精确近邻。高维遥测才有比较哈希与近邻的理由，并须同时记录内存、查询时延、命中率和预测误差。
+
+本轮不具备验证真实机器人闭环控制的证据。既有 BROAD 只有运动读数和光学姿态，陀螺仪测量的是\emph{已经发生的动作结果}，不能直接当未来可选的控制指令。下一步应采集时间对齐的控制命令、执行器状态和独立姿态真值，按设备与试次隔离训练/测试；验证已知控制优于无控制，且校正不依赖测试时的未来观测，再考虑接入长期引擎。
+
+\newpage
+\barhead{复现索引}{05 / 从固定提交到逐轨迹记录}
+\section*{5．如何检验或推翻结果}
+\hd{离线入口（在项目根目录执行）}
+{\small\begin{verbatim}
+D=reports/h2q_world_20261127
+python3 -m unittest discover -s tests -v
+python3 run_h2q_world.py "$D" --replay
+python3 run_h2q_world.py /tmp/h2q-world-new-run
+tectonic "$D/h2q_world.tex"
+\end{verbatim}}
+重放从三个 NPZ 文件读取预测头参数、固定投影、线性/灰箱系数、训练情境与残差；按确定性种子重建轨迹，逐项比对 \code{per_episode.json} 中的误差与规划记录。另有 \code{results.json} 保存汇总。不同软件版本的最后几位浮点数可能不同；严格相等的重放检查针对本次环境。训练入口写入给定目录；复验时请用新路径，不覆盖冻结产物。
+
+\hd{环境与源码归属}
+macOS arm64，Python 3.12.2，NumPy 2.4.0，SciPy 1.16.3，PyTorch 2.9.1，CPU 单线程训练。上游类的原文件与各自 MIT 许可证保存于
+\code{das_agi/_h2q_sources/}；固定提交见文末。适配器在 \code{das_agi/h2q_local_world.py}；模拟器、训练、动作分支和统计在 \code{run_h2q_world.py}。本地九项回归测试通过，其中两项新增测试覆盖开环前缀不依赖后续动作、相反的乘法次序、同桶均值和空桶回退。
+
+\hd{下一轮实验的停止条件}
+\begin{enumerate}
+\item \textbf{情境是否可辨识？} 本次 $c$ 直接可见、整轨迹不变。用短历史估计隐藏负载，严格禁止在分支后读取真值；若各计划在观测历史下无法区分，应输出不确定性，而非硬选一个校正向量。
+\item \textbf{检索是否值得复杂化？} 保持容量、训练数据和计算预算相同，逐步增加情境维数及不相关通道。哈希若不能在同精度下降低资源成本，就保留近邻，不移植更重的完整注意力层。
+\item \textbf{能否跨设备选动作？} 真实配对命令--状态日志上按设备留一，预先固定时距和候选采样规则，同时报告平均与尾部误差以及规划遗憾。当前的合成结果不构成真实设备上线或安全承诺。
+\end{enumerate}
+\begingroup\small
+\begin{thebibliography}{3}
+\bibitem{evo} makai891124-prog. \href{https://github.com/makai891124-prog/H2Q-Evo/blob/0c15c8e81fe562dad86fd67b652aac6e56149fcb/h2q_project/h2q/models/h2q_world_model.py}{H2Q-Evo：H2QWorldModelPredictor}. 固定提交 \code{0c15c8e8}，MIT。
+\bibitem{micro} makai891124-prog. \href{https://github.com/makai891124-prog/H2Q-MicroStream/blob/f5be5467a435065b5006f5e3dabc487702a2a908/tcrh_layer.py}{H2Q-MicroStream：TCRH 哈希编码和路由}；\href{https://github.com/makai891124-prog/H2Q-MicroStream/blob/f5be5467a435065b5006f5e3dabc487702a2a908/AGI_SELFDRIVEN_WORLD_MODEL.md}{自治世界模型设计说明}。固定提交 \code{f5be5467}，MIT。
+\bibitem{ssm} A. N. Shikder et al. \emph{Symmetry in Time: A Representation Theory of Linear Recurrent Memory}. \href{https://arxiv.org/abs/2611.17162v1}{arXiv:2611.17162v1}, 2026。本地前序研究据此验证旋转乘法和群词读出；本轮不复用其分类权重。
+\end{thebibliography}
+\endgroup
+\end{document}

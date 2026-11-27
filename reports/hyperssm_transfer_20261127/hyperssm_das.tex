@@ -1,0 +1,191 @@
+% !TeX program = xelatex
+\documentclass[UTF8,11pt,a4paper,fontset=none]{ctexart}
+\usepackage[a4paper,top=22mm,bottom=23mm,left=24mm,right=24mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,xcolor,hyperref}
+\IfFontExistsTF{Songti SC}{\setCJKmainfont{Songti SC}}{\setCJKmainfont{FandolSong-Regular}}
+\IfFontExistsTF{PingFang SC}{\setCJKsansfont{PingFang SC}}{\setCJKsansfont{FandolHei-Regular}}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{}
+\IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=MatchLowercase]}{}
+\definecolor{teal}{HTML}{105866}
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal,citecolor=teal,
+ pdftitle={把学到的旋转迁移到 DAS：HyperSSM 的开源复现、有限阶校准与真实惯性验证}}
+\newcommand{\hd}[1]{\par\medskip\noindent{\bfseries\sffamily\color{teal}#1}\par\nobreak}
+\newcommand{\labelbar}[2]{\noindent{\bfseries\sffamily\color{teal}#1 \hfill #2}\par}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\RR}{\mathbb R}
+\newcommand{\HH}{\mathbb H}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.21}
+\begin{document}
+\labelbar{DAS-AGI 项目研究报告}{2026 年 11 月 27 日}
+\vspace{5mm}
+{\sffamily\LARGE\bfseries 把学到的旋转迁移到 DAS\par}
+{\Large HyperSSM 的开源复现、有限阶校准与真实惯性验证\par}
+\vspace{4mm}
+\noindent\textbf{摘要}\quad
+先前的 DAS 实验用预设四元数追踪八元群 $Q_8$，并未检验能否从答案学出转移。本研究使用 Shikder 等的开源 HyperSSM 生成器和训练器，从短词的终态标签训练三个模型，把权重移植到本地 Clifford 偶子代数。对于五元交错群 $A_5$ 的 60 分类，三个长度区间共 4\,608 次“模型--词”预测与上游实现逐项相同；但在长度 256--1000 上，三个种子的平均正确率为 92.12\%，并非全对。利用\emph{已知任务群}的元素阶进行事后校准，在另外 1\,024 个新长词上，把三种子平均从 92.84\% 提高到 99.35\%。在 BROAD 两条真实惯性记录上，不训练校准器，仅按机体坐标系复合，2 秒相对姿态中位误差为 $1.19^\circ$ 和 $1.59^\circ$，均明显低于反序复合。证据支持在有旋转或置换结构的任务上使用这个模块，不支持用其替代通用语义记忆。
+
+\hd{研究问题与可否定的结论}
+\noindent\begin{tabular}{@{}p{37mm}p{114mm}@{}}
+\toprule
+问题 & 本次得到的回答\\
+\midrule
+能否移植学习结果？ & 能。在首轮三个测试集上，NumPy 本地实现与上游 PyTorch 的分类一致，而非重新写入群乘法表。\\
+什么时候值得升级？ & XOR 对奇偶任务已经足够；在 $A_5$ 长词上，丢掉输入次序或只保留次数奇偶都会显著降低正确率。\\
+本地有独立改进吗？ & 有。固定读出、仅校准每个生成元的旋转角，在新样本上取得可复验提升。增加更多代数约束却不一定更好。\\
+是否已经通用？ & 没有。架构由人选择，校准知道群的可能元素阶；真实传感器验证用的是物理积分而非群词权重。\\
+\bottomrule
+\end{tabular}
+\hd{证据边界}
+下文将原文报告、本地复跑、探索后独立样本检验及未测试应用分别标明。上游是 2026 年 11 月的预印本与对应软件，不把其摘要中的最佳结果当作本地结果。本次没有修改在线调度、既有记忆快照或外部服务。
+
+\newpage
+\labelbar{方法研读}{01 / 表示、训练与开源实现}
+\section*{1．模型究竟记住什么}
+设每个输入符号 $s$ 选择结合代数中的可逆元 $a_s$。在论文实验的追踪模式中，初态为单位元，不加输入偏置，递推为
+\[
+ q_t=a_{s_t}q_{t-1},\qquad q_T=a_{s_T}\cdots a_{s_1}.
+\]
+交换转移只记住各符号的重数，不记住排列；非交换转移使一些次序可区分，但并非记住整段历史。文献 \cite{time} 的定义 1 和定理 1 对所有长度要求连续读出，且可达状态处在可逆元的紧子集中。若能追踪紧目标群 $K$，则可达闭包 $C$ 为紧群且 $K\simeq C/N$；反方向是存在一种通道及读出。命题 1 分解的是 $\operatorname{span}_{\RR}C$，块是实、复或四元数上的\emph{矩阵代数}，不是说任意带遗忘、带重置的网络都可化为三个标量通道。
+
+\hd{决定表达力的是转移与读出的配合}
+实符号通道在前向取严格的 $\pm1$，训练以光滑替代梯度传递；复通道可在验证集上选择最小的近优单位根格点。四元数通道以三维向量 $v$ 产生单位转移
+\[
+ a=\cos\|v\|+\frac{\sin\|v\|}{\|v\|}\,v.
+\]
+两次旋转一般不能交换。对 $A_5$，二元二十面体群 $2I$ 在模去中心 $\{\pm1\}$ 后给出所需的旋转群。读出取 $qq^\top$ 的十个上三角元素，故 $q$ 与 $-q$ 给出相同预测。旧 $Q_8$ 实验恰要辨认这个负号，不能照搬新读出。对 $S_5$，论文在四元数层下加实符号层，用前一时刻的奇偶性选择上层转移；本研究没有训练或宣称复现 $S_5$。
+
+\hd{上游软件与论文的对应}
+固定 MIT 仓库提交 \cite{code}。包内 \code{tasks.py} 动态生成词和终态标签，\code{train.py} 提供轻量训练器；正式 benchmark notebook 另有更大训练预算、重启和复格点微调，不能把小包的默认参数等同于论文全表。固定提交内未发现已保存的模型权重文件，因此本次从头训练，并保留自己导出的权重。公开任务不是一份静态官方盲测文件；本文的固定样本是用\emph{原生成器}抽取的，不称为作者当时的逐条样本。
+
+补充材料 S9 中，作者对规则语言按五次训练汇总，对群词主表报告三次中的最佳，较长区间的部分种子会退化。代码的倍增前缀扫描有 $O(\log T)$ 并行深度，但该具体实现每层更新约 $T$ 个位置，总乘法为 $O(T\log T)$；不要把可用的线性工作量扫描算法等同于仓库的这段实现。我们只取终态，以相邻对归约恰用 $T-1$ 次乘法。
+
+\newpage
+\labelbar{实验设计}{02 / 数据流与对照}
+\section*{2．把训练器与 DAS 分开验证}
+\hd{迁移接口}
+上游对每个非填充 token 学一个转移，并学 60 路线性读出。导出的 NPZ 只含转移、读出权重及偏置；没有转移标签、真值表或逐步监督。本地从 \code{CliffordAlgebra(3).quaternion_basis()} 取 $B=(1,\mathbf i,\mathbf j,\mathbf k)$，以
+\[
+ c_{abk}=\operatorname{Re}\operatorname{tr}(B_k^\dagger B_aB_b)/8,\qquad
+ (uv)_k=\sum_{a,b}u_av_b c_{abk}
+\]
+得到四坐标乘法。这样读出和输入次序可独立审计，而不必在每个时间步存 $8\times8$ 的矩阵。填充符 0 为单位元；奇数长度保留未配对项。移植前后的分数并非位级相同：上游用单精度前缀扫描，本地用双精度树归约。评估直接比较冻结模型的 logits 与预测类别。状态维数为 4，不表示整个模型只有 4 个参数：官方模型还有生成器及 $60\times10$ 的读出矩阵和偏置。
+
+\hd{协议与防止泄漏}
+\begin{itemize}
+\item \textbf{生成器。}调用上游 \code{get_task("A5_2")}。两个标准置换为 $(0\,1\,2)$ 与 $(0\,1\,2\,3\,4)$；每个词的标签来自按输入左复合的实际置换。正对照 \code{parity} 为第二种符号出现次数的奇偶。评估时模型只接收 token。
+\item \textbf{训练与选择。}三个种子 0、1、2；仅末位交叉熵、AdamW，学习率 $10^{-2}$，批量 64，最多 2000 步，无重启。前 30\% 步为短词课程，随后长度上限升至 40。每 200 步按另外 256 个长度 40--256 的验证词留存最优权重；种子分别以 $10000+s$ 生成验证集。未按测试成绩挑选种子。
+\item \textbf{首轮测试。}三个长度区间各抽 512 个词，随机种子依次为 62001、62002、62003。各方法共享相同样本；短词来自训练长度范围，可能自然重合，不据此主张外推。另用种子 61000 生成 8192 个短词，拟合二维 DAS 方向群的每个 XOR 状态的多数读出。
+\item \textbf{公平性。}XOR 对照不是等参数神经网络。另给出针对同一测试批、允许看答案后选择最佳 XOR 读出的上限；它不受训练不足影响，但只是这四个状态在本批的上限。再保留全部模型参数，仅反转 token，仍对原标签评分，以隔离次序的作用。
+\end{itemize}
+可复核的分工：PyTorch 负责上游训练；仅 NumPy 也能重放 DAS 的正式词任务；物理传感器的光学参照由第三方 SciPy 旋转库独立计算。三类数据流不共享标签或参数。
+
+\newpage
+\labelbar{首轮结果}{03 / 泛化与迁移等价性}
+\section*{3．从手工规则到学习得到的转移}
+\noindent 单元格是对同一批 512 个词的\textbf{正确数}，最后两栏为百分数。标准差按三个模型计算，不把共享测试集当作三个独立数据集。
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+$A_5$ 长度 & XOR & XOR 上限 & 种子 0 & 种子 1 & 种子 2 & 均值 $\pm$ 标准差 & 反序均值\\
+\midrule
+3--40 & 10 & 26 & 512 & 499 & 512 & $99.15\pm1.47$ & 25.26\\
+40--256 & 15 & 23 & 508 & 500 & 512 & $98.96\pm1.19$ & 25.59\\
+256--1000 & 4 & 26 & 444 & 461 & 510 & $92.12\pm6.69$ & 24.15\\
+\bottomrule
+\end{tabular}
+\end{center}
+\hd{迁移忠实度，不是测试正确率}
+对每个模型的 1536 个词，上游与本地预测的类别逐条相同，合计 4608/4608。最大 logit 绝对差为 $2.02\times10^{-4}$（四舍五入），对应长词区间种子 0。即使是错误答案也会一起出错。这一结果排除了“本地改变乘法方向造成长词掉分”的解释；它不证明移植前后的函数在任意输入上等价。
+
+\hd{有意义的负对照}
+在奇偶任务，简单 XOR 状态和短词多数读出在三个区间分别答对 512/512，不需要四元数。反过来，在 $A_5$ 长词上，哪怕按答案给四个 XOR 状态选读出，也只有 26/512。保留训练好的四元数模型，倒序输入但保持原标签，平均由 92.12\% 降至 24.15\%；后者不是随机猜测率，部分原词与反序词本就可能有相同标签。这说明应按目标是否需要次序来选择通道，而不是一律扩维。
+
+\hd{与论文的相同与不同}
+论文表 II 的 $A_5$ 最佳训练可达到满分。我们的最佳长词结果为 $510/512=99.61\%$，最差仅 $444/512=86.72\%$，没有复现每个种子的完美外推。简化训练器、较小批量、不重启及按中长度而非长长度选模都是协议差异，当前不是用来分离这些因素的实验。验证集满分也不意味着 1000 步运行无漂移。下一节不换模型和读出，而是检验能否修正小角度误差的累积。
+
+\newpage
+\labelbar{本地方法}{04 / 独立确认与反例}
+\section*{4．有限阶角度校准是否值得保留}
+这是看到首轮长词掉分后提出的\textbf{探索性改进}。论文对复相位使用单位根吸附，但其四元数通道保持连续；以下不是论文训练步骤。我们使用一个额外先验：$A_5$ 的元素阶为 $1,2,3,5$。写学到的单位转移 $a=(w,\sqrt{1-w^2}\,u)$。若对应旋转的阶为 $m$，其提升的标量部落在
+\[
+ \mathcal S=\{\cos(\pi k/m): m\in\{1,2,3,5\},\,0\le k\le m\}.
+\]
+\textbf{仅角度：}将每个生成元的 $w$ 换为 $\mathcal S$ 中最近值，保持转轴 $u$。不再训练，不更改分类头。种子 0 的两个标量部为 $-0.50236,-0.30687$，靠近 $-1/2$ 与 $\cos(3\pi/5)$。这只利用了有限阶，并未向读出提供任何类别。
+
+\textbf{联合校准：}再投影乘积的标量部 $w_{ba}$。由 $w_{ba}=w_aw_b-s_as_b(u_a\cdot u_b)$，其中 $s_j=\sqrt{1-w_j^2}$，可反求夹角，保留第二根轴在第一根轴正交补上的方向。它可能使原分类头的几何关系变差；仅匹配三个迹也不是群表示的全局正确性证书。
+
+\hd{冻结两个方案后，在新样本上比较}
+上游原生成器、独立种子 71001，1024 个长度 257--1000 的词。三个模型都预测同一组词，没有用这些标签重新选参数。最后两栏是联合校准与原模型逐词比较。
+\begin{center}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+种子 & 原模型 & 仅角度 & 联合校准 & 改正 & 新增错误\\
+\midrule
+0 & 921 & 1023 & 1024 & 103 & 0\\
+1 & 917 & 1005 & 989 & 90 & 18\\
+2 & 1014 & 1024 & 1024 & 10 & 0\\
+\midrule
+平均正确率 & 92.84\% & 99.35\% & 98.86\% & &\\
+\bottomrule
+\end{tabular}
+\end{center}
+仅角度相对原模型提高 \textbf{6.51 个百分点}。以词为单位、保留每词三个配对结果，2000 次 bootstrap（种子 72001）得到条件 95\% 百分位区间 $[5.63,7.46]$ 个百分点。区间未计入重新训练、换生成元或换群的不确定性。联合方案在种子 1 上比仅角度少答对 16 个词；约束更多不是更好的证据。接口保持显式启用，不能把已知 $A_5$ 的结论用于一般连续旋转或称为自主发现群结构。
+
+\newpage
+\labelbar{真实数据}{05 / 惯性与光学配对}
+\section*{5．同一乘法核能否处理真实运动}
+BROAD \cite{broad} 提供惯性测量与同步光学动捕姿态。我们选择论文测试名单中无干扰的慢旋转 03-C 和快旋转 07-B，分别含 58412、52518 个原始采样点。不是使用仿真数据，也没有从测试试次拟合参数。原始 HDF5 按 Git 对象逐文件核验，保留原件与许可说明。
+
+\hd{坐标与测量协议}
+角速度在机体坐标系中，按 5 个样本取均值，从 285.714 Hz 降至约 57.143 Hz，$\Delta t=0.0175$ 秒。对每个窗口计算 $a_t=\exp(\omega_t\Delta t/2)$。机体系须\emph{右乘}，即 $q=a_1a_2\cdots a_T$，与群词的输入左作用不同。光学真值用窗口端点 $q_0^{-1}q_T$；误差为 $2\arccos|\langle \widehat q,q_{\rm opt}\rangle|$，以度报告，消除 $q$ 和 $-q$ 二义性。不用真值重设窗口内部状态。
+
+每条试次从首块开始，在每个时长上遍历不重叠窗口，剔除任一端点光学姿态缺失者；不同窗长之间会复用记录。相对于论文随机取窗，本方法使采样可重复。下表为\textbf{各试次内}中位误差，不把一个设备的多个窗口当作多台独立设备。
+\begin{center}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+试次 & 时长（秒） & 有效窗 & 剔除 & 正序 / 度 & 逆序 / 度 & 恒等 / 度\\
+\midrule
+03-C 慢 & 2 & 94 & 8 & 1.19 & 12.22 & 47.50\\
+ & 10 & 18 & 2 & 5.61 & 81.57 & 92.00\\
+ & 30 & 5 & 1 & 12.92 & 108.91 & 103.75\\
+07-B 快 & 2 & 88 & 4 & 1.59 & 14.02 & 13.66\\
+ & 10 & 17 & 1 & 4.29 & 36.99 & 50.26\\
+ & 30 & 5 & 1 & 10.06 & 97.32 & 24.01\\
+\bottomrule
+\end{tabular}
+\end{center}
+\hd{这组结果能说什么}
+与其他两种乘法/输出约定相比，物理上正确的顺序在两条记录、三个时长上均有最低中位误差。两条 30 秒记录各只有 5 个有效窗口，不宜给出总体结论。这里没有把 $A_5$ 的权重应用于陀螺仪，也没有训练论文中 12 参数的 $W\omega+b$：迁移的是乘法核及其坐标约定，不是跨域学习能力。论文的 28/3/8 试次划分及 120 秒长期校准结果尚未本地复现。
+
+\newpage
+\labelbar{研究决策}{06 / 下一步应用与复现}
+\section*{6．以哪类应用继续投入}
+\noindent\textbf{首先：受约束的设备姿态或操作回放。} 两条真实试次已有外部光学参照，且逆序能被检测。下一步固定论文的 28/3/8 划分，仅在训练试次拟合 $W,b$；锁定校准器后报告每试次 2、30、120 秒误差，与原始积分及无旋转对照。同一台设备的窗口不得跨训练与测试。若长窗只在个别试次改善，不将校准接入默认路径。
+
+\noindent\textbf{其次：可解释的流程状态追踪。} 对置换式操作、可逆指令序列或仿真器动作，先规定目标状态与独立判题器。用 XOR 作廉价对照、逆序作干预，再考虑四元数或矩阵通道。将有限阶校准扩到新的生成元、负对照群和更多训练种子；只有在未知生成元的独立集上仍有收益，才考虑自动启用。其他可比较的非交换转移包括 DeltaProduct 的 Householder 乘积 \cite{delta}；本研究未与其做同预算训练，不能宣称四元数优于所有序列模型。
+
+\noindent\textbf{暂不支持：一般语义推理、全任务自主选代数。} 当前接口接收符号或角速度，不含自然语言语义标注。严格按任务先验校准能提高长词成绩，却不能说明系统发现了公理。建议把候选通道的参数预算、读出复杂度和验证集选择规则先固定，再与同状态数的实矩阵及有限状态基线比较。
+
+\hd{在项目根目录复现}
+{\small\begin{verbatim}
+D=reports/hyperssm_transfer_20261127
+python3 run_rotation_evaluation.py "$D/bundle"
+python3 run_broad_rotation.py "$D/broad_inputs"
+python3 -m unittest discover -s tests -v
+tectonic "$D/hyperssm_das.tex"
+\end{verbatim}}
+\noindent 若需重训，取参考文献 \cite{code} 中的固定提交到本地目录，
+用 \code{run_hyperssm_transfer.py --upstream <checkout> --out <new_dir>}，
+再对新目录运行评估，勿覆盖本次结果。环境为 macOS arm64、Python 3.12.2、NumPy 2.4.0、PyTorch 2.9.1（CPU 单线程）；传感器重放另需 SciPy 1.16.3 和 h5py 3.15.1。上游测试 11 项通过，本地回归 7 项通过。数据目录带冻结输入、参数与上游预测；\code{benchmark.json} 含逐种子计数，\code{broad.json} 含窗起点和逐窗误差。
+
+\begingroup\small
+\begin{thebibliography}{4}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\bibitem{time} A. N. Shikder, R. Dey, J. Mináč, L. E. Muller. \emph{Symmetry in Time: A Representation Theory of Linear Recurrent Memory}. \href{https://arxiv.org/abs/2611.17162v1}{arXiv:2611.17162v1}, 2026-11-12；定义 1、命题 1、表 I--II、补充 S8--S10。
+\bibitem{code} A. N. Shikder et al. \href{https://github.com/anifshikder/HyperSSM/tree/787fe108b411413b92fbb8022d659dac95ec1de6}{HyperSSM 伴随代码，固定提交 787fe108}（MIT）；任务生成器、简化训练包、正式基准及陀螺仪 notebook。
+\bibitem{broad} D. Laidig, M. Caruso, A. Cereatti, T. Seel. \emph{BROAD---A Benchmark for Robust Inertial Orientation Estimation}. Data 6(7), 72, 2021. \href{https://doi.org/10.3390/data6070072}{DOI}；\href{https://github.com/dlaidig/broad/tree/7e2f8189bb4a3ac91eae32c69b6bc87f08a6e2ad}{数据固定提交 7e2f8189}（CC BY 4.0）。
+\bibitem{delta} J. Siems et al. \emph{DeltaProduct: Improving State-Tracking in Linear RNNs via Householder Products}. NeurIPS 2025. \href{https://doi.org/10.52202/085713-5141}{会议论文}。
+\end{thebibliography}
+\endgroup
+\end{document}

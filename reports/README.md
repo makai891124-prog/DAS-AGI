@@ -1,0 +1,40 @@
+# Reports / 研究报告
+
+These reports were written in Chinese. All measurements were taken on one Apple M4 Mac mini (16 GiB, macOS). Each PDF is a snapshot. Its `.tex` source and result files are kept next to it. The reports list failed and untested targets next to the passing ones; read those sections before reusing a number.
+
+以下报告均为中文，数字都来自同一台 Apple M4 Mac mini（16 GiB，macOS）。每份 PDF 是当时的快照，旁边附有 `.tex` 源文件和结果文件。各报告都同时写明通过、未达成和未测试的目标；引用数字前请先读对应章节。
+
+| Report / 报告 | Scope / 内容 | Main result / 主要结论 |
+|---|---|---|
+| [summary_20261128](./summary_20261128/das_agi_status.pdf) | Status of every subsystem against the original goals and the three goal briefs; all checks re-run on 2026-11-28 / 全项目功能与指标实现情况综合报告 | Tests, proofs and audits reproduce; speed gains are real but task-specific; no measured general AI capability gain. Lists five defects found during the re-run. / 测试、证明与审计均可复现；加速真实但依赖任务；没有测得通用 AI 能力提升；列出重跑中新发现的五处缺陷。 |
+| [math_audit_20261127](./math_audit_20261127/das_math_audit.pdf) | Order memory and spectral learning / 顺序记忆与谱学习数学审计 | Length-12 words: Clifford readout 4096/4096, best XOR 2080/4096. |
+| [hyperssm_transfer_20261127](./hyperssm_transfer_20261127/hyperssm_das.pdf) | HyperSSM transfer, $A_5$ extrapolation, BROAD orientation / HyperSSM 迁移与 BROAD 姿态 | 4,608 predictions identical to upstream; $A_5$ mean 92.12 % over 3 seeds; BROAD 2 s median error 1.19°/1.59°. |
+| [h2q_world_20261127](./h2q_world_20261127/h2q_world.pdf) | Quaternion world model, 160 test trajectories / 四元数世界模型 | 32-step angle error 65.26° → 54.44° with residual memory, but an untrained cosine nearest neighbour reaches 32.25°. |
+| [hyperworld_20261127](./hyperworld_20261127/hyperworld.pdf) | Quaternion kernel, group tasks, SE(3), streaming byte model, Lean / 四元数内核、群任务、SE(3)、流式字节模型 | 672-parameter model solves $A_5$ length extrapolation on 3/3 seeds where 25k–76k-parameter baselines reach only 1–7 %; the streaming byte model target is not met. |
+
+Related reports in the source tree / 源码目录中的相关报告: [native/evaluation.md](../native/evaluation.md), [native/m4/README.md](../native/m4/README.md), [native_aot/RESULTS.md](../native_aot/RESULTS.md), [btec/BENCHMARK_REPORT.md](../btec/BENCHMARK_REPORT.md).
+
+## Not included / 未包含的文件
+
+The following inputs to replay commands in the PDFs are **not** distributed. Re-run the training entry points to regenerate them, or obtain the data from the source named in [THIRD_PARTY.md](../THIRD_PARTY.md).
+
+- `h2q_world_20261127/s*.npz`: frozen predictor weights for `run_h2q_world.py --replay`. Run `python3 run_h2q_world.py <new_dir>` to retrain.
+- `hyperssm_transfer_20261127/bundle/`: locally trained parameters, samples and logs. Regenerate with `python3 run_hyperssm_transfer.py --upstream <pinned HyperSSM checkout> --out <new_dir>`.
+- `hyperssm_transfer_20261127/broad_inputs/`: two BROAD HDF5 files (CC BY 4.0).
+- `hyperworld_20261127/results/se3_dq_seed0.pt`: a local SE(3) checkpoint.
+
+The private run history, paper corpus, logs and state used for the history figures in the summary report are not included either. The report gives only aggregate counts from them. Local paths in `hyperworld_20261127/results/se3_log.txt` are replaced with `./` and `<python>/`.
+
+PDF 中部分重放命令所需的冻结权重、本地训练产物和第三方 BROAD 数据未随仓库发布，可按上述方法重新生成或自行获取。综合报告中的历史统计只给出私有运行记录的聚合计数，原始日志、语料与状态不公开。
+
+## Rebuild the summary report / 重建综合报告
+
+From the repository root, with matplotlib, [tectonic](https://tectonic-typesetting.github.io/) and a CJK font installed:
+
+```sh
+cd reports/summary_20261128
+python3 make_figures.py
+tectonic -X compile das_agi_status.tex
+```
+
+All plotted numbers come from [metrics.json](./summary_20261128/metrics.json), which records the command or source report for each value. The report marks each claim with an evidence level: A means re-run on 2026-11-28, B means taken from an earlier report, and C means an aggregate of private history that cannot be re-checked from this repository.

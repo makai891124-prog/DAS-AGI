@@ -1,0 +1,17 @@
+BROAD (Berlin Robust Orientation Estimation Assessment Dataset)
+Daniel Laidig, Marco Caruso, Andrea Cereatti and Thomas Seel, 2021.
+https://doi.org/10.3390/data6070072
+Data license: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Source: https://github.com/dlaidig/broad/tree/7e2f8189bb4a3ac91eae32c69b6bc87f08a6e2ad/data_hdf5
+The two HDF5 files in broad_inputs/ are unmodified copies. broad.json contains
+derived statistics and per-window results; the authors do not endorse this study.
+
+HyperSSM (Anif N. Shikder et al., 2026; MIT-licensed implementation)
+https://github.com/anifshikder/HyperSSM/tree/787fe108b411413b92fbb8022d659dac95ec1de6
+https://arxiv.org/abs/2611.17162v1
+bundle/ contains locally generated task samples, locally trained and exported
+model parameters, predictions and logs; not original author checkpoints.
+
+Public repository copy: bundle/ and broad_inputs/ are not included. Obtain the
+BROAD files from the source above; regenerate bundle/ with run_hyperssm_transfer.py.

@@ -24,12 +24,16 @@ __pycache__/
 /das_agi_os/
 /memory/
 /papers/
-/reports/
+# Published reports live in reports/; local weights and third-party inputs stay out.
+/reports/**/bundle/
+/reports/**/broad_inputs/
 /figures/
 *.log
 *.pid
 *.jsonl
 *.pdf
+!/reports/**/*.jsonl
+!/reports/**/*.pdf
 *.npy
 *.npz
 *.pkl

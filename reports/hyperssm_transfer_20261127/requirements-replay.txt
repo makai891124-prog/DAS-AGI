@@ -1,0 +1,5 @@
+# Frozen environment for all replay scripts, including the optional BROAD data.
+# Re-training additionally uses torch==2.9.1 and the pinned upstream checkout.
+numpy==2.4.0
+scipy==1.16.3
+h5py==3.15.1

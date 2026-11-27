@@ -1,0 +1,393 @@
+{
+ "about": "Evidence ledger for the DAS-AGI status report of 2026-11-28. Fresh numbers were re-run on 2026-11-28 on an Apple M4 Mac mini (16 GiB, macOS 27.2.1, Python 3.12.2, NumPy 2.4.0, torch 2.9.1, Lean 4 v4.36.0). Historical numbers are copied from the reports cited in each entry. The figure script reads only this file.",
+ "fresh_rerun": [
+  {
+   "id": "unit",
+   "label": "根目录单元测试",
+   "pass": 23,
+   "total": 23,
+   "seconds": 1.15,
+   "strength": "strong",
+   "command": "python3 -m unittest discover -s tests",
+   "note": "0.345 s inside unittest; 1.15 s wall"
+  },
+  {
+   "id": "local_validate",
+   "label": "das_agi.local_validate",
+   "pass": 32,
+   "total": 32,
+   "seconds": 0.37,
+   "strength": "medium",
+   "command": "python3 -m das_agi.local_validate"
+  },
+  {
+   "id": "lean",
+   "label": "Lean 定理 (lake build)",
+   "pass": 35,
+   "total": 35,
+   "seconds": 3.5,
+   "strength": "strong",
+   "command": "cd hyperworld_lean && lake build",
+   "note": "0 sorry, no Mathlib"
+  },
+  {
+   "id": "native",
+   "label": "native + native/m4 测试",
+   "pass": 12,
+   "total": 12,
+   "seconds": 1.23,
+   "strength": "strong",
+   "command": "make -C native all m4 && BTEC_TEST_METAL=1 python3 -m unittest native.test_btec native.m4.test_index"
+  },
+  {
+   "id": "btec",
+   "label": "BTEC 测试",
+   "pass": 17,
+   "total": 17,
+   "seconds": 1.0,
+   "strength": "strong",
+   "command": "cd btec && make && python3 -m unittest discover -s tests"
+  },
+  {
+   "id": "order_audit",
+   "label": "Q8 顺序审计 (长度 12)",
+   "pass": 4096,
+   "total": 4096,
+   "seconds": 0.19,
+   "strength": "strong",
+   "command": "python3 -m das_agi.order_audit",
+   "note": "best XOR readout 2080/4096"
+  },
+  {
+   "id": "spectral",
+   "label": "谱定理数值检查",
+   "pass": 5,
+   "total": 5,
+   "seconds": 1.83,
+   "strength": "strong",
+   "command": "python3 run_spectral_experiments.py",
+   "note": "completeness 8.88e-16, orthogonality 0, rigidity 2.78e-17, uncertainty equality, convolution 9.71e-16"
+  },
+  {
+   "id": "validate",
+   "label": "das_agi.validate L1-L7",
+   "pass": 20,
+   "total": 20,
+   "seconds": 1.46,
+   "strength": "weak",
+   "command": "python3 -m das_agi.validate",
+   "note": "lenient thresholds, see validate.py lines 215, 255, 302, 314, 360"
+  },
+  {
+   "id": "local_bench",
+   "label": "run_local_agi --benchmark",
+   "pass": 18,
+   "total": 18,
+   "seconds": 0.17,
+   "strength": "weak",
+   "command": "python3 run_local_agi.py --benchmark",
+   "note": "hand-built single instances, e.g. _bm_analogy"
+  },
+  {
+   "id": "capability_clean",
+   "label": "能力体系 (干净克隆)",
+   "pass": 107,
+   "total": 111,
+   "seconds": 8.7,
+   "strength": "medium",
+   "command": "CapabilitySystem(enable_llm=False).verify()",
+   "note": "3 FAIL + 1 ERROR, all caused by the private papers/ corpus being absent and Wikipedia being unreachable"
+  },
+  {
+   "id": "capability_corpus",
+   "label": "能力体系 (含本地语料)",
+   "pass": 110,
+   "total": 111,
+   "seconds": 27.0,
+   "strength": "medium",
+   "command": "same, with the local papers/ corpus copied in",
+   "note": "remaining FAIL: Wikipedia live fetch timed out"
+  }
+ ],
+ "capability_suites_clean_clone": [
+  [
+   "unified_math_physics",
+   30,
+   30
+  ],
+  [
+   "negation_knot",
+   14,
+   14
+  ],
+  [
+   "knot_growth",
+   8,
+   8
+  ],
+  [
+   "dual_reflection",
+   8,
+   8
+  ],
+  [
+   "metric_perturbation",
+   8,
+   8
+  ],
+  [
+   "real_corpus",
+   4,
+   7
+  ],
+  [
+   "static_time",
+   6,
+   6
+  ],
+  [
+   "organic_scheduler",
+   8,
+   8
+  ],
+  [
+   "os_layer",
+   8,
+   8
+  ],
+  [
+   "hmi",
+   6,
+   6
+  ],
+  [
+   "self_improvement",
+   7,
+   8
+  ]
+ ],
+ "unified_offline_run": {
+  "command": "python3 run_unified_agi.py --test-mode --no-wiki --no-llm --no-tee --hours 0.05",
+  "wall_seconds": 181.88,
+  "exit_code": 0,
+  "sessions": 10,
+  "concepts": 228,
+  "dimension": 14,
+  "code_evolutions": 6,
+  "code_accepted": 6,
+  "prompt_cycles": 0,
+  "health_checks": 8,
+  "papers": 1,
+  "health_first": 95,
+  "health_last": 70,
+  "benchmark_overall": [
+   74.9,
+   77.4,
+   79.7,
+   81.4
+  ],
+  "note": "offline acceptance rule: tests pass and dual_cc <= orig_cc (auto_evolve_core.py:231), so equal complexity counts as accepted"
+ },
+ "history_aggregates": {
+  "source": "private das_agi_logs and papers/ (counts only; no content published)",
+  "unified_report_files": 10,
+  "longest_run_hours": 52.255,
+  "run_hours": [
+   0.037,
+   0.057,
+   0.221,
+   0.399,
+   6.003,
+   52.255,
+   27.74,
+   0.173,
+   10.297,
+   1.232
+  ],
+  "capability_log_entries": 20225,
+  "capability_log_span": [
+   "2026-09-05",
+   "2026-10-19"
+  ],
+  "capability_pass_histogram": {
+   "111": 18198,
+   "102": 2009,
+   "110": 3,
+   "103": 1,
+   "88": 7,
+   "52": 7
+  },
+  "cumulative_code_evolutions": 16923,
+  "cumulative_code_accepted": 16651,
+  "paper_counter": 2018,
+  "generated_tex_files": 20309
+ },
+ "speed_ratios": {
+  "note": "ratio = baseline time / new time; values < 1 are slowdowns",
+  "items": [
+   {
+    "label": "Q8 融合核 vs NumPy (2,097,152 词)",
+    "ratio": 7.95,
+    "source": "native/evaluation.md"
+   },
+   {
+    "label": "谱模型 8,192 标签 (BTEC v1)",
+    "ratio": 114.4,
+    "source": "native/evaluation.md"
+   },
+   {
+    "label": "谱模型单样本 (BTEC v1)",
+    "ratio": 0.376,
+    "source": "native/evaluation.md"
+   },
+   {
+    "label": "Metal GPU 命令 vs 4 线程 CPU",
+    "ratio": 0.694,
+    "source": "native/evaluation.md"
+   },
+   {
+    "label": "NEON 4096 位检索 4,096×1",
+    "ratio": 4.87,
+    "source": "native/m4/README.md"
+   },
+   {
+    "label": "SME2 BMOPA 32,768×48",
+    "ratio": 13.97,
+    "source": "native/m4/README.md"
+   },
+   {
+    "label": "SME2 手写数字 450 张 vs SciPy L1",
+    "ratio": 3.52,
+    "source": "native/m4/README.md"
+   },
+   {
+    "label": "LUTI4 8,192 标签 vs 原谱模型",
+    "ratio": 303.4,
+    "source": "native/m4/README.md"
+   },
+   {
+    "label": "BTEC DNA vs PyTorch 同规模",
+    "ratio": 94.6,
+    "source": "btec/BENCHMARK_REPORT.md"
+   },
+   {
+    "label": "BTEC 喷注 vs hls4ml MLP",
+    "ratio": 3.81,
+    "source": "btec/BENCHMARK_REPORT.md"
+   },
+   {
+    "label": "Nuitka AOT: local_validate",
+    "ratio": 0.948,
+    "source": "native_aot/RESULTS.md"
+   },
+   {
+    "label": "Nuitka AOT: order_audit",
+    "ratio": 0.805,
+    "source": "native_aot/RESULTS.md"
+   },
+   {
+    "label": "Nuitka AOT: --help",
+    "ratio": 0.747,
+    "source": "native_aot/RESULTS.md"
+   }
+  ]
+ },
+ "btec": {
+  "source": "btec/BENCHMARK_REPORT.md",
+  "dna": {
+   "btec": 80.55,
+   "same_scale_fp32": 82.9,
+   "reference": 85.2,
+   "reference_label": "GB CNN",
+   "latency_us": 1.31,
+   "size_bytes": 34368,
+   "throughput_x": 94.6,
+   "rules": 10,
+   "train_acc": 82.38
+  },
+  "jets": {
+   "btec": 74.23,
+   "same_scale_fp32": 75.15,
+   "reference": 76.53,
+   "reference_label": "hls4ml MLP",
+   "latency_us": 1.99,
+   "size_bytes": 64064,
+   "throughput_x": 3.81,
+   "rules": 10,
+   "throughput_same_scale_x": 792.6
+  },
+  "gates": {
+   "dna": [
+    "pass",
+    "fail",
+    "pass",
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "jets": [
+    "pass",
+    "pass",
+    "borderline",
+    "partial",
+    "pass",
+    "pass"
+   ],
+   "names": [
+    "1 零浮点",
+    "2 精度 ≤1.5",
+    "3a <2 µs",
+    "3b ≥25×",
+    "3c <2 MB",
+    "4 ≥3 规则"
+   ]
+  }
+ },
+ "research_models": {
+  "h2q_world_angle_error_deg": {
+   "source": "reports/h2q_world_20261127",
+   "基线": 65.26,
+   "+哈希残差记忆": 54.44,
+   "向量加法变体": 78.47,
+   "余弦最近邻": 32.25
+  },
+  "group_extrapolation_A5_2": {
+   "source": "reports/hyperworld_20261127/generated/tab_group.tex",
+   "H 四元数 (672)": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "H-raw (312)": [
+    0.012,
+    0.02,
+    0.023
+   ],
+   "Complex-64 (25,276)": [
+    0.018,
+    0.018,
+    0.027
+   ],
+   "LSTM-128 (75,836)": [
+    0.07,
+    0.051,
+    0.068
+   ]
+  },
+  "hyperssm": {
+   "upstream_identical_predictions": 4608,
+   "a5_mean_3_seeds": 92.12,
+   "calibration_before": 92.84,
+   "calibration_after": 99.35,
+   "broad_median_deg": [
+    1.19,
+    1.59
+   ]
+  },
+  "order_memory": {
+   "clifford": 4096,
+   "best_xor": 2080,
+   "total": 4096
+  }
+ }
+}

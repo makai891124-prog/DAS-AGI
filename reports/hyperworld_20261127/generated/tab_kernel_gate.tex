@@ -1,0 +1,19 @@
+\begin{tabular}{lrrr}
+\toprule
+后端 & 测试损失 & 窗口/秒 & p99 (ms) \\
+\midrule
+\code{seq_f64_cpu} & 0.28803 & 7,689 & 216.84 \\
+\code{par_f32_cpu} & 0.28803 & 16,181 & 41.39 \\
+\code{seq_f32_cpu} & 0.28803 & 13,976 & 52.45 \\
+\code{par_f32_mps} & 0.28803 & 40,765 & 15.14 \\
+\bottomrule
+\end{tabular}\par\medskip
+\begin{tabular}{lrrrl}
+\toprule
+候选 vs 基线 & $|\Delta\text{loss}|$ & TPS 比 & p99 回退 & 判定 \\
+\midrule
+\code{par_f32_cpu_vs_seq_f32_cpu} & 7.89e-08 & 1.16 & -0.21 & \code{SWITCH} \\
+\code{par_f32_cpu_vs_seq_f64_cpu} & 6.48e-07 & 2.10 & -0.81 & \code{SWITCH} \\
+\code{par_f32_mps_vs_par_f32_cpu} & 4.50e-07 & 2.52 & -0.63 & \code{SWITCH} \\
+\bottomrule
+\end{tabular}

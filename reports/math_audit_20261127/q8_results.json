@@ -1,0 +1,49 @@
+{
+  "task": "Q8 left product; uniform exhaustive words; no training",
+  "python": "3.12.2",
+  "numpy": "2.4.0",
+  "rows": [
+    {
+      "length": 0,
+      "words": 1,
+      "clifford_correct": 1,
+      "xor_best_correct": 1,
+      "xor_quotient_correct": 1
+    },
+    {
+      "length": 1,
+      "words": 2,
+      "clifford_correct": 2,
+      "xor_best_correct": 2,
+      "xor_quotient_correct": 2
+    },
+    {
+      "length": 2,
+      "words": 4,
+      "clifford_correct": 4,
+      "xor_best_correct": 3,
+      "xor_quotient_correct": 4
+    },
+    {
+      "length": 4,
+      "words": 16,
+      "clifford_correct": 16,
+      "xor_best_correct": 10,
+      "xor_quotient_correct": 16
+    },
+    {
+      "length": 8,
+      "words": 256,
+      "clifford_correct": 256,
+      "xor_best_correct": 136,
+      "xor_quotient_correct": 256
+    },
+    {
+      "length": 12,
+      "words": 4096,
+      "clifford_correct": 4096,
+      "xor_best_correct": 2080,
+      "xor_quotient_correct": 4096
+    }
+  ]
+}

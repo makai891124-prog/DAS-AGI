@@ -1,0 +1,386 @@
+% !TeX program = xelatex
+% Build: tectonic das_agi_status.tex   (figures: python3 make_figures.py)
+\documentclass[UTF8,11pt,a4paper,fontset=none]{ctexart}
+\usepackage[a4paper,top=22mm,bottom=22mm,left=21mm,right=21mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,xcolor,hyperref,graphicx,longtable,array,colortbl,needspace}
+\IfFontExistsTF{Songti SC}{\setCJKmainfont{Songti SC}}{\setCJKmainfont{FandolSong-Regular}}
+\IfFontExistsTF{PingFang SC}{\setCJKsansfont{PingFang SC}}{\setCJKsansfont{FandolHei-Regular}}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{}
+\IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=MatchLowercase]}{}
+\definecolor{ink}{HTML}{164D58}
+\definecolor{warn}{HTML}{9A3B1B}
+\definecolor{good}{HTML}{2E7D32}
+\definecolor{amber}{HTML}{B07A00}
+\definecolor{shade}{HTML}{EEF4F5}
+\hypersetup{colorlinks=true,urlcolor=ink,linkcolor=ink,citecolor=ink,
+pdftitle={DAS-AGI 本地项目功能与指标实现情况综合报告},pdfauthor={DAS-AGI contributors}}
+\newcommand{\hd}[1]{\par\medskip\noindent{\sffamily\bfseries\color{ink}#1}\par\nobreak}
+\newcommand{\barhead}[2]{\needspace{12\baselineskip}\noindent{\sffamily\bfseries\color{ink}#1\hfill #2}\par}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\ok}{\textcolor{good}{\textsf{\textbf{达成}}}}
+\newcommand{\partok}{\textcolor{amber}{\textsf{\textbf{部分}}}}
+\newcommand{\no}{\textcolor{warn}{\textsf{\textbf{未达成}}}}
+\newcommand{\nt}{\textcolor{gray}{\textsf{\textbf{未测试}}}}
+\newcommand{\evA}{\textsf{A}}
+\newcommand{\evB}{\textsf{B}}
+\newcommand{\evC}{\textsf{C}}
+\setlength{\parskip}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\emergencystretch}{3em}
+\pagestyle{plain}
+\begin{document}
+\barhead{DAS-AGI 项目状态报告}{2026 年 11 月 28 日}
+\vspace{5mm}
+{\LARGE\sffamily\bfseries 本地项目功能与指标实现情况综合报告\par}
+{\large 全部可离线检查于同一天在 Apple M4 上重跑；历史数字逐项标注来源与证据等级\par}
+\vspace{3mm}
+
+\noindent\colorbox{shade}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small
+\textbf{总体判定。}项目的\emph{工程与数学部件}是可复现的：本次重跑中，23 个单元测试、35 个 Lean 定理、12 个原生/M4 测试、17 个 BTEC 测试、Q8 顺序审计 4096/4096 和 5 条谱定理数值检查全部通过。\emph{速度目标}部分兑现：在批量、查表和已知结构上，原生内核比原实现快 3.5--303 倍；单样本、小规模 GPU 调用和整项目 AOT 编译则变慢。\emph{AI 能力目标}没有被证实：没有任何一项实验显示同一任务上的准确率因“机器码化/M4 特化”而提高；BTEC 位电路在基因组任务上比同规模 FP32 模型低 2.35 个百分点，未过 1.5 的门禁。原项目自带的“AGI 能力”套件（L1--L7 20/20、本地基准 18/18、能力体系 111 项）大多是宽松阈值或手工单例，只能说明代码路径可运行，不能作为通用智能的证据。}}
+
+\vspace{2mm}
+\noindent\textbf{摘要}\quad
+本报告回答三个问题：项目现在有哪些功能；每个目标文档提出的指标实现到什么程度；哪些结论可以相信。我们在一个从公开仓库新克隆的目录里重跑全部离线检查（第 2 节），把四份目标文档逐条对照实测（第 3、6--8 节），并汇总此前四份研究报告与三轮原生工程的数字（第 4--5 节）。重跑发现了五个此前报告没有写出的问题：能力体系在干净克隆中只有 107/111，缺的 4 项全部来自私有语料和联网依赖；\code{local_llm.py} 无条件打印“DeepSeek API: $\checkmark$”；离线代码进化把“复杂度不变”也计为“采纳”；自动论文生成器不转义下划线，导致 PDF 编译失败；20,309 个自动生成的 \code{.tex} 中有 20,227 个共用同一模板标题。全部数字收录在随附的 \code{metrics.json}，图由 \code{make_figures.py} 从该文件生成。
+
+\hd{证据等级与判定词}
+\begin{description}\setlength{\itemsep}{0pt}
+\item[\evA] 2026-11-28 本次重跑，命令与输出见第 2 节和 \code{metrics.json}。
+\item[\evB] 此前报告中的实测，有脚本与结果文件，本次未重跑。
+\item[\evC] 私有运行日志的聚合计数（只统计数量，不公开内容），本次未复验。
+\end{description}
+判定词：\ok{} = 按目标文档自己的验收标准通过；\partok{} = 只有部分子项通过或只在部分条件下成立；\no{} = 实测未达到；\nt{} = 没有测量。
+
+{\setlength{\parskip}{0pt}\tableofcontents}
+\newpage
+
+%=====================================================================
+\barhead{全景}{01 / 项目是什么}
+\section{项目全景与时间线}
+
+DAS-AGI 起于一套“方向-对偶-群”（DAS）概念空间与自主进化引擎，随后逐轮加入数学审计、四元数状态空间模型、世界模型、原生位流执行核、M4 专用内核和 BTEC 逻辑电路。公开仓库 \href{https://github.com/makai891124-prog/DAS-AGI}{\code{makai891124-prog/DAS-AGI}} 以 MIT 许可发布，表~\ref{tab:map} 列出各部分。
+
+{\small
+\begin{longtable}{p{0.20\linewidth}p{0.17\linewidth}rp{0.40\linewidth}}
+\caption{模块地图。代码行数只计 Python/C++/Objective-C++/Metal/Lean 源文件。}\label{tab:map}\\
+\toprule
+模块 & 目录 & 代码行 & 内容与验证方式 \\
+\midrule\endfirsthead
+\toprule 模块 & 目录 & 代码行 & 内容与验证方式 \\ \midrule\endhead
+DAS 核心与进化引擎 & \code{das_agi/} & 20,923 & 概念空间、谱学习、五维进化引擎、能力体系、助手与 HMI；内置自检套件 \\
+运行脚本 & \code{run_*.py} & 2,526 & 18 个入口：24 小时运行、本地 AGI、各项实验 \\
+HyperWorld 内核 & \code{hyperworld/} & 1,048 & 四元数扫描、对偶四元数 $SE(3)$、保持/重置元；单元测试 \\
+Lean 形式化 & \code{hyperworld_lean/} & 479 & 35 个定理，无 Mathlib、无 \code{sorry} \\
+原生 BTEC v1 & \code{native/} & 1,407 & C++/NEON 位流执行核、Metal 后端、NEON/SME2/LUTI4 内核 \\
+整项目 AOT & \code{native_aot/} & 307 & Nuitka 白名单编译与对拍 \\
+BTEC 逻辑电路 & \code{btec/} & 4,499 & 位编码器、DiffLogic 训练、\code{.btec} 编译/反编译、无浮点运行时、MCP \\
+测试 & \code{tests/} & 400 & 根目录 23 个单元测试 \\
+\bottomrule
+\end{longtable}}
+
+\hd{时间线}
+{\small
+\begin{tabular}{p{0.22\linewidth}p{0.70\linewidth}}
+\toprule
+时间 & 事件（证据等级） \\
+\midrule
+2026-07-26 起 & 自动论文生成开始写入私有 \code{papers/}（\evC） \\
+2026-08-18 至 10-11 & 10 次统一进化引擎运行，最长 52.3 小时（\evC） \\
+2026-09-05 至 10-19 & 能力体系周期检查 20,225 次（\evC） \\
+2026-11-27 & 四份研究报告：数学审计、HyperSSM 迁移、H2Q 世界模型、HyperWorld（\evB） \\
+2026-11-28 00:10 & 提交 \code{8865157}：脱敏源码以 MIT 发布 \\
+2026-11-28 00:39 & 提交 \code{ab792ad}：原生位流执行核 v1、Metal 后端、Nuitka AOT（\evB） \\
+2026-11-28 00:55 & 提交 \code{71557d6}：M4 NEON / SME2 / 常驻 Metal 内核（\evB） \\
+2026-11-28 04:01 & 提交 \code{4de88f3}：BTEC 位流逻辑电路与四项门禁报告（\evB） \\
+2026-11-28 04:17--04:33 & 本报告的全部重跑（\evA） \\
+\bottomrule
+\end{tabular}}
+
+%=====================================================================
+\barhead{重跑}{02 / 今天还能复现什么}
+\section{本次重跑结果}
+
+环境：Mac mini（Apple M4，4 个性能核 + 6 个能效核，16 GiB），macOS 27.2.1，Python 3.12.2，NumPy 2.4.0，PyTorch 2.9.1，Lean 4 v4.36.0。会写状态文件的检查在公开仓库的新克隆中运行，未设置 \code{DEEPSEEK_API_KEY}。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.92\linewidth]{figures/fig_rerun.pdf}
+\caption{本次重跑的通过率。颜色表示这项检查作为证据的强度，而不是结果好坏。}\label{fig:rerun}
+\end{figure}
+
+{\small
+\begin{longtable}{p{0.27\linewidth}p{0.42\linewidth}rr}
+\caption{重跑命令与结果（全部为 \evA）。}\label{tab:rerun}\\
+\toprule
+检查 & 命令 & 结果 & 耗时 \\
+\midrule\endfirsthead
+\toprule 检查 & 命令 & 结果 & 耗时 \\ \midrule\endhead
+根目录单元测试 & \code{python3 -m unittest discover -s tests} & 23/23 & 1.15 s \\
+本地能力验证 & \code{python3 -m das_agi.local_validate} & 32/32 & 0.37 s \\
+Lean 定理 & \code{cd hyperworld_lean && lake build} & 35 个，0 \code{sorry} & 3.5 s \\
+原生与 M4 测试 & \code{make -C native all m4}；\code{BTEC_TEST_METAL=1 python3 -m unittest native.test_btec native.m4.test_index} & 12/12 & 1.23 s \\
+BTEC 测试 & \code{cd btec && make && python3 -m unittest discover -s tests} & 17/17 & 1.03 s \\
+Q8 顺序审计 & \code{python3 -m das_agi.order_audit} & 4096/4096 & 0.19 s \\
+谱定理与对抗实验 & \code{python3 run_spectral_experiments.py} & 5/5 & 1.83 s \\
+L1--L7 验证 & \code{python3 -m das_agi.validate} & 20/20 & 1.46 s \\
+本地 AGI 基准 & \code{python3 run_local_agi.py --benchmark} & 18/18 & 0.17 s \\
+能力体系（干净克隆） & \code{CapabilitySystem(enable_llm=False)} \code{.verify()} & 107/111 & 8.7 s \\
+能力体系（复制本地语料） & 同上，复制私有 \code{papers/} 后 & 110/111 & 27.0 s \\
+统一引擎离线测试 & \code{run_unified_agi.py --test-mode --no-wiki --no-llm --no-tee --hours 0.05} & 退出 0 & 181.9 s \\
+\bottomrule
+\end{longtable}}
+
+\hd{怎样读这些“满分”}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{强证据。}单元测试、Lean 证明、Q8 精确计数和谱定理检查比对的是确定的数学或逐位结果。Q8 长度 12 时，Clifford 读出 4096/4096，最优 XOR 读出只有 2080/4096，商群 4096/4096。谱完备性重构误差 $8.88\times10^{-16}$，卷积定理 $9.71\times10^{-16}$，谱刚性 $2.78\times10^{-17}$。
+\item \textbf{弱证据：L1--L7 验证。}平均 93.7 分、评级“S”，但阈值很宽：类比只要置信度 $>0.1$ 就通过（\code{das_agi/validate.py} 第 302 行），本次类比输出是“水:鱼 :: 空气:\code{dim4_+}”；问答只要回答长于 20 个字符（第 314 行）；跨域分离只要纽结数 $>0$（第 215 行），本项得分 30\%；巩固只要 \code{after >= before}（第 255 行），本次为 1.000$\to$1.000；多域类比只要答对 1 个（第 360 行）。
+\item \textbf{弱证据：本地 AGI 基准 18/18。}每一项是一个手工构造的单例。例如类比题（\code{das_agi/local_agi.py} 第 2106 行的 \code{_bm_analogy}）先为 man/woman/king/queen 植入独热向量，再在 2 个候选中选择。
+\item \textbf{能力体系 111 项。}11 个套件中 9 个满分。干净克隆缺的 4 项是：“真实语料”套件 3 项失败，因为私有 \code{papers/} 语料不在公开仓库（检出 0 个 \code{.tex}，测试名仍写“82 篇论文/1.9MB”）且 \code{zh.wikipedia.org} 15 秒内不可达；“自改进”套件 1 项报错，因为隔离探针要往 \code{papers/} 写文件而目录不存在。复制本地语料后为 110/111，只剩维基百科实时接入失败。另有测试并不真正调用模型：评估器阶梯测试直接把分数写成 0.95、0.92（\code{self_improvement.py} 第 104--121 行）。
+\item \textbf{联网核查。}能力体系里唯一的外部请求是读取 \code{zh.wikipedia.org} 的公开 API；\code{LocalLLM()} 只探测本机 \code{127.0.0.1:11434} 的 Ollama。没有密钥时 DeepSeek 调用会失败并回退到 Ollama。没有任何项目数据被发送到云端。
+\end{itemize}
+
+%=====================================================================
+\barhead{原始目标}{03 / 自主进化引擎}
+\section{原始功能目标：五维自主进化与能力体系}
+
+私有 README 把项目定义为五维自主进化引擎：知识（维基百科）、代码（DeepSeek，离线时确定性回退）、提示词进化、结构/健康、论文生成；外加 11 套 111 项能力体系、24 小时自主运行和 18 项本地基准。表~\ref{tab:orig} 逐项对照。
+
+{\small
+\begin{longtable}{p{0.17\linewidth}p{0.44\linewidth}p{0.22\linewidth}l}
+\caption{原始功能目标对照。}\label{tab:orig}\\
+\toprule
+目标 & 证据 & 主要限制 & 判定 \\
+\midrule\endfirsthead
+\toprule 目标 & 证据 & 主要限制 & 判定 \\ \midrule\endhead
+五维进化引擎可运行 & \evA：离线测试模式 181.9 s 退出 0；10 个会话、228 个概念（维度 14）、6 次代码进化全部采纳、8 次健康检查、1 篇论文；内部基准 74.9$\to$77.4$\to$79.7$\to$81.4 & 离线时提示词进化 0 次；维基百科被禁用 & \ok \\
+知识维度（维基百科） & \evA：本机到 \code{zh.wikipedia.org} 超时；\evC：历史运行累计 51,178 个概念（52 小时那次） & 本次无法联网复验 & \nt \\
+代码维度 & \evA：离线回退在 levenshtein、merge\_sorted、gcd 三个模板函数间循环，每个 3 个测试；\evC：历史累计 16,923 次进化、16,651 次采纳（98.4\%） & 采纳规则是测试通过且 \code{dual_cc <= orig_cc}，复杂度不变也计为采纳（\code{auto_evolve_core.py} 第 231 行），理由却写“CC improved” & \partok \\
+提示词进化（DeepSeek） & 本次未启用；\evC：历史累计 16,925 个周期 & 依赖云端，未复验 & \nt \\
+结构/健康 & \evA：健康分 95$\to$100，维基百科检查失败后降到 70 & 检查的是自身套件状态 & \ok \\
+论文生成 & \evA：本次生成 1 篇 \code{.tex}，PDF 编译失败；\evC：\code{papers/} 中 20,309 个 \code{.tex}，其中 20,227 个标题为同一模板“DAS\_AGI\_Evolution\_Report\_$N$\_Concepts”，只有 29 个 PDF & 下划线未转义导致 \texttt{Missing \$ inserted}；之后打印“No LaTeX engine available”，把编译错误误报为缺少引擎 & \partok \\
+能力体系 111 项 & \evA：干净克隆 107/111，复制语料 110/111；\evC：20,225 次历史检查中 18,198 次为 111/111 & 依赖私有语料与联网；多项为宽松或模拟检查 & \partok \\
+24 小时自主运行 & \evC：10 次运行中 2 次超过 24 小时（52.3 h、27.7 h） & 本次未复验长时运行 & \partok \\
+18 项本地基准 & \evA：18/18 & 手工单例，不测推广 & \partok \\
+\bottomrule
+\end{longtable}}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.95\linewidth]{figures/fig_history.pdf}
+\caption{私有运行日志的聚合（\evC）。左：10 次统一进化引擎运行的时长；右：20,225 次能力检查的通过项数分布。计数器跨“恢复运行”累加，因此历史累计值不能按单次运行解释。}\label{fig:history}
+\end{figure}
+
+\hd{本节结论}
+引擎是一个能长时间运转的自我检查循环：它确实能连续运行两天以上、不断加入概念并保持自检通过。但它的“进化”指标度量的是活动量（次数、篇数、通过数），而不是能力：代码采纳不要求改进，论文绝大多数套用同一模板，能力检查多为宽松阈值。要把它当作“自主进化”的证据，至少需要一个在留出任务上随运行时间单调改善的外部指标，而项目目前没有。
+
+%=====================================================================
+\barhead{数学}{04 / DAS 核心}
+\section{数学核心与谱学习}
+
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Q8 顺序记忆（\evA，并见 2026-11-27 数学审计报告 \evB）。}把词编码为四元数群 $Q_8$ 的乘积后，Clifford 读出在长度 12 的全部 4096 个词上 100\% 正确；任何 XOR 读出最多 2080/4096，接近一半。审计同时修正了一个有向旋转的实现错误。结论：非交换结构确实带来交换编码做不到的顺序记忆，这是项目最扎实的数学结果之一。
+\item \textbf{谱学习（\evA）。}五条定理（完备性、正交性、谱刚性、不确定性等号、卷积）数值误差在机器精度内。对抗实验与 \code{LEAP_AGI.md} 一致：奇偶函数（2--4 位）上 DAS 稀疏谱 OMP 留出准确率 1.000，1-NN 记忆只有 0.729/0.630/0.559；AND 与三位多数，线性模型同样 1.000；稠密随机函数 OMP 0.514，与随机 0.511 相当。
+\end{itemize}
+\textbf{判定。}谱方法的优势严格限于“目标函数在群特征基下稀疏”这一前提；对稠密函数没有免费午餐。这是一个被正确界定的数学事实，而不是通用学习能力。
+
+%=====================================================================
+\barhead{研究模型}{05 / 四元数与世界模型}
+\section{研究模型线（2026-11-27 报告汇总，\evB）}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.95\linewidth]{figures/fig_research.pdf}
+\caption{左：H2Q 世界模型的 32 步平均角误差（越低越好）；最好的是不需训练的余弦最近邻。右：$A_5$ 群字长度外推，点为 3 个种子；四元数通道 3/3 成功，但每个种子允许最多 9 次重启，实际用了 1、3、1 次。}\label{fig:research}
+\end{figure}
+
+{\small
+\begin{longtable}{p{0.16\linewidth}p{0.55\linewidth}p{0.12\linewidth}l}
+\caption{四份研究报告的核心结果。}\label{tab:research}\\
+\toprule
+课题 & 结果 & 报告 & 判定 \\
+\midrule\endfirsthead
+\toprule 课题 & 结果 & 报告 & 判定 \\ \midrule\endhead
+HyperSSM 迁移 & 4,608 个模型-词预测与上游逐个相同；$A_5$ 长度 256--1000 三种子平均 92.12\%；对 1,024 个新词做元素顺序校准后 92.84\%$\to$99.35\%；BROAD 2 秒相对姿态中位误差 1.19$^\circ$/1.59$^\circ$ & HyperSSM & \ok \\
+H2Q 世界模型 & 160 条测试轨迹 32 步平均角误差：基线 65.26$^\circ$，加哈希残差记忆 54.44$^\circ$，向量加法变体 78.47$^\circ$；不训练的余弦最近邻 32.25$^\circ$ 更好；已知动力学族时线性拟合几乎精确 & H2Q & \partok \\
+HyperWorld 内核 & 约 1,000 行，与上游前向差 $2.7\times10^{-6}$；35 个 Lean 定理；$A_5$：672 参数四元数通道 3/3 种子外推，25k 复数 SSM 与 76k LSTM 近随机；$S_5$ 只有部分种子成功 & HyperWorld & \partok \\
+BROAD $SE(3)$ & 机体系对偶四元数在 h30 比世界系黑盒好 2.0 cm、10.8$^\circ$；但与“旋转四元数 + 平移相加”消融无显著差异，收益来自机体系不变性 & HyperWorld & \partok \\
+流式字节模型 & M0--M6 消融：带重置变体与复数 SSM 持平但多用 7--28\% 参数；代码追踪 21 次中 14 次等于启发式；长度 $\geq$32 无变体高于随机，唯一例外是 M5Lo-pure（批量 64、学习率 $10^{-2}$）6 个种子中 2 个从 16 外推到 128 个字母（0.98/0.79），学习不稳定 & HyperWorld & \no \\
+备忘录核查 & UNGS 长程 A/B 存在学习率混杂；“5 个数精确解 $S_5$”是三次运行中最好的一次（平均 92.3\%） & HyperWorld & 已更正 \\
+\bottomrule
+\end{longtable}}
+
+\textbf{判定。}四元数结构在\emph{精确对称}与\emph{可分离状态追踪}任务上有清楚的参数效率优势；在真实传感器与字节流上，这一优势要么来自更朴素的不变性，要么尚未稳定出现。
+
+%=====================================================================
+\barhead{机器码}{06 / 目标书一}
+\section{《AGI 机器码纯化目标》对照}
+
+目标书主张：高级语言、结构化控制流、浮点与补码算术是“人类认知耦合层”，去掉后可释放算力；落地分三阶段——内核解耦验证、可微编译桥接（DiffLogic 或超维蒸馏，导出 \code{.btec} 64 位微码）、大模型直接生成 \code{.btec} 的自指闭环。
+
+{\small
+\begin{longtable}{p{0.22\linewidth}p{0.50\linewidth}l}
+\caption{机器码纯化目标对照（\evB，来自 \code{native/evaluation.md} 与 \code{native_aot/RESULTS.md}）。}\label{tab:mc}\\
+\toprule
+目标 & 实测 & 判定 \\
+\midrule\endfirsthead
+\toprule 目标 & 实测 & 判定 \\ \midrule\endhead
+64 位定长帧、8 位真值表立即数、模寻址槽位 & 原生 v1：16 个 256 位槽、三源一目的帧，所有源先读后写；BTEC v2：\code{op | LUT8 | A | B | C}，槽索引与“容量 $-1$”取与 & \ok \\
+阶段一：内核解耦 & 以 C++/NEON 与 Metal 实现（本机无 NVIDIA，未写 PTX）；Q8 完整审计 2,097,152 个词：NumPy 5.586 ms，通用执行 1.763 ms（3.17$\times$），精确融合 0.703 ms（7.95$\times$） & \ok \\
+阶段二：可微编译桥接 & 谱模型导出：8,192 标签 6.283$\to$0.055 ms（114.4$\times$），单样本反而慢 2.66$\times$；BTEC 用 DiffLogic 训练并硬坍缩为 \code{.btec}（第 8 节）。没有蒸馏任何大模型子模块 & \partok \\
+阶段三：大模型生成 \code{.btec} & 未开始 & \nt \\
+吸引子共振自停机 & 只实现了有限纸带与看门狗上界，不能保证收敛 & \no \\
+“释放算力” & 通用微帧四线程约 $1.16\times10^{11}$ 次逻辑位翻转/秒；Metal GPU 命令 0.529 ms，慢于四线程 CPU 的 0.367 ms；若公式已知，直接向量化 XOR 比编译模型再快约 8.8$\times$ & \partok \\
+整项目机器码化（AOT） & Nuitka：72 个第一方模块、54 个入口、9,618,008 字节，55.41 s 构建，输出与原版逐字节一致；但三项任务都更慢：+5.51\%、+24.19\%、+33.92\% & \no \\
+\bottomrule
+\end{longtable}}
+
+\textbf{判定。}“去掉人类层级就能释放算力”只在特定条件下成立：任务结构已知、批量足够大、表示能直接映射到位运算。把整个 Python 项目编译成机器码没有带来加速；同一函数在已知公式时，最朴素的向量化代码往往比通用位流机器更快。加速来自\emph{按任务选择表示}，不来自“去人类化”本身。
+
+%=====================================================================
+\barhead{M4}{07 / 目标书二}
+\section{《M4 工程特化目标》对照}
+
+目标书预测 M4 在位流改造后可达 CPU 40--70 TBOPS、GPU 约 64.6 TBOPS、960 G 门/秒、5--12 W 常驻，净加速 3--10 倍以上。表~\ref{tab:m4} 只列能与实测对上的项。
+
+{\small
+\begin{longtable}{p{0.26\linewidth}p{0.48\linewidth}l}
+\caption{M4 特化目标对照（\evB，来自 \code{native/m4/README.md}）。}\label{tab:m4}\\
+\toprule
+目标 & 实测 & 判定 \\
+\midrule\endfirsthead
+\toprule 目标 & 实测 & 判定 \\ \midrule\endhead
+用上 SME2 \code{BMOPA} & 精确 4096 位检索 32,768$\times$48：NumPy 55.289 ms，SME2 3.957 ms（13.97$\times$） & \ok \\
+用上 \code{LUTI4}/\code{ZT0} & 8,192 标签：原谱模型 11.227 ms，LUTI4 0.037 ms（303$\times$）；但比已有 BTEC v1 的 0.044 ms 只快 1.19$\times$，P95 尾延迟没有改善 & \ok \\
+NEON 三输入位逻辑 & 4,096$\times$1 检索：NumPy 0.151 ms，NEON 0.031 ms（4.87$\times$），小规模最佳 & \ok \\
+Metal 千路位并行 & 百万条 4096 位记录单查询：常驻 Metal 5.498 ms 最快，未达亚毫秒目标 & \partok \\
+40--70 TBOPS & 未按此口径测量；可比的通用微帧约 0.116 T 逻辑位翻转/秒，差两个数量级以上（口径不同，仅作量级参考） & \nt \\
+5--12 W 常驻 & 没有测功耗 & \nt \\
+ANE（神经网络引擎） & 没有使用 & \nt \\
+AI 能力提升 & 手写数字：二值化后 1-NN 正确 421/429/420，低于原始像素 441/447/441；同模型同候选库下质量不变。只在固定时间预算（事后选定 P95 $\leq$ 2 ms）下，SME2 能用更多候选而间接高 7.56 个百分点 & \no \\
+\bottomrule
+\end{longtable}}
+
+\textbf{判定。}M4 的 SME2、LUTI4 与 NEON 确实能把“相同计算”做得更快（3.5--303 倍），但\emph{没有提高同一模型的准确率}。目标书中的 TBOPS 和功耗数字是理论推算，本项目没有任何测量支持它们。
+
+%=====================================================================
+\barhead{BTEC}{08 / 目标书三}
+\section{《本地 Agent 目标》（BTEC 规范）对照}
+
+规范要求：禁止分词、确定性位编码、DiffLogic 训练后 100\% 硬坍缩为 \code{.btec}、运行核零浮点、四个 MCP 工具，并同时通过四项门禁。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.95\linewidth]{figures/fig_btec.pdf}
+\caption{左：测试准确率。参考模型在基因组任务上是 Genomic Benchmarks 的 CNN，在喷注任务上是 hls4ml 浮点 MLP。右：四项门禁（3 拆为 3a/3b/3c）。喷注 3b 对同规模模型为 792.6$\times$，对 hls4ml MLP 只有 3.81$\times$，故记“部分”。}\label{fig:btec}
+\end{figure}
+
+{\small
+\begin{longtable}{p{0.24\linewidth}p{0.52\linewidth}l}
+\caption{BTEC 交付物与门禁（\evB 实测，本次重跑 17 个测试与模型精度 \evA）。}\label{tab:btec}\\
+\toprule
+要求 & 实测 & 判定 \\
+\midrule\endfirsthead
+\toprule 要求 & 实测 & 判定 \\ \midrule\endhead
+位编码器 & DNA 每碱基 2 位、512 位位胞；喷注 16 级分位数温度计码、256 位；POSIX 共享内存零拷贝；重复打包 SHA-256 不变。WM-811K 与 CAN 只有编码器与单测，无数据无训练 & \partok \\
+训练与硬坍缩 & PyTorch MPS 上 DiffLogic（16 种双输入门）；\code{argmax} 后写成 64 位帧 & \ok \\
+反编译 & 两个任务各导出 10 条规则，测试集上互不相同的触发集合各 9 个 & \ok \\
+运行时 & C++20 NEON 单样本、64 行位切片批量、多线程、Metal；Python 参照与各后端逐行一致 & \ok \\
+MCP 四工具 & 官方 \code{mcp} 2.3.0 客户端协商到 2025-06-18 协议，4 个工具 \code{isError} 均为 false & \ok \\
+门禁 1：零浮点 & 整个 \code{kernels.o}：9 个函数、1,351 条指令、浮点类指令 0（\evA 重跑测试含该审计）。加载器有 28 条浮点指令，只在加载时运行 & \ok \\
+门禁 2：精度差 $\leq$ 1.5 & 基因组 80.55\% 对同规模 FP32 82.90\%，差 2.35；电路训练集也只到 82.38\%，属欠拟合。喷注 74.23\% 对 75.15\%，差 0.92 & \no{}/\ok \\
+门禁 3a：$<$ 2 µs & 基因组 1.31 µs；喷注 1.99--2.02 µs，7 次重复 6 次低于 2 & \ok{}/\partok \\
+门禁 3b：$\geq$ 25$\times$ & 基因组 94.6$\times$；喷注对 hls4ml 只有 3.81$\times$ & \ok{}/\partok \\
+门禁 3c：$<$ 2 MB & 34,368 B / 64,064 B & \ok \\
+门禁 4：$\geq$ 3 条规则 & 10 / 10 & \ok \\
+\bottomrule
+\end{longtable}}
+
+\textbf{判定。}交付物完整，可从公开仓库新克隆后构建与复现；但规范“必须同时满足”的验收定义\emph{未达成}：基因组任务精度门禁失败，喷注任务的延迟与吞吐门禁只是边界或部分通过。规范列出的 \code{EOR3}、\code{CNT}、\code{LUTI2}、\code{BMOPA} 原语在 BTEC 运行核中没有用到，因为逐门不同的 LUT 用统一的 \code{BSL} 选择树即可无分支求值。
+
+%=====================================================================
+\barhead{速度}{09 / 加速到底从哪里来}
+\section{全部速度对比}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.92\linewidth]{figures/fig_speed.pdf}
+\caption{所有已测的“新实现/基线”速度比（对数轴）。绿色是加速，红色是减速。来源见 \code{metrics.json}。}\label{fig:speed}
+\end{figure}
+
+规律很一致：\textbf{批量越大、结构越确定、越能查表，加速越大}；单样本、调用开销占主导或整项目层面的改动则变慢。所有加速都在“同一模型、同一结果”的前提下取得，没有一项伴随准确率提高。
+
+%=====================================================================
+\barhead{问题}{10 / 需要修正的地方}
+\section{综合发现（按重要性）}
+
+\begin{enumerate}\setlength{\itemsep}{2pt}
+\item \textbf{能力宣称与证据强度不匹配。}README 中“111 项能力”“评级 S”“18/18”主要来自宽松阈值与手工单例（第 2 节）。这些套件适合作回归测试，不应作为智能水平的证据。
+\item \textbf{BTEC 基因组精度门禁未过。}差 2.35 个百分点，约为测试标准误的 5.6 倍；训练集只到约 82.5\%，瓶颈在门树前端或硬坍缩，尚未区分。
+\item \textbf{“机器码化/M4 特化”没有带来能力提升。}所有准确率比较中，位化表示持平或更差（数字识别 421 对 441；BTEC 对同规模 FP32 低 0.92--2.35 个百分点）。速度提升真实，但只在批量与已知结构上。
+\item \textbf{整项目 AOT 变慢}5.5--33.9\%，不建议作为默认发布方式。
+\item \textbf{能力体系依赖私有语料与联网。}干净克隆只有 107/111；测试名写“82 篇论文/1.9MB”，而本地语料实为 20,309 个 \code{.tex}。
+\item \textbf{误导性状态输出。}\code{das_agi/local_llm.py} 第 90 行无条件打印“DeepSeek API: $\checkmark$”，即使没有密钥；\code{paper_writer.py} 把 LaTeX 编译错误报告为“No LaTeX engine available”。
+\item \textbf{代码进化的“采纳”不等于改进。}离线规则接受 \code{dual_cc <= orig_cc}，复杂度相等也采纳；理由字段却写“CC improved”。历史 98.4\% 的采纳率因此不能解读为 98.4\% 的改进率。
+\item \textbf{论文生成以模板为主。}20,227/20,309 个 \code{.tex} 套用同一标题模板，只有 29 个 PDF；本次生成的论文因下划线未转义而无法编译。项目后来加入的“论文多样性门控”测试只检查标题去重逻辑。
+\item \textbf{目标文档中的硬件数字未经测量。}TBOPS、功耗、“960 G 门/秒”等是推算值，与实测量级相差很大，引用时应注明。
+\end{enumerate}
+
+\section{未测试项与风险}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item 能耗与功率、ANE、热稳定性：没有测量。
+\item DeepSeek 与 Ollama 的语言模型路径、提示词进化：本次未启用，没有复验。
+\item 维基百科实时学习：本机网络不可达，没有复验。
+\item 长时运行：只有历史日志（\evC），本次只跑了 3 分钟的压缩测试模式。
+\item 推广性：BTEC 只在 2 个数据集上训练；WM-811K 与 CAN 接口没有数据；所有 M4 加速只在一台基础款 M4 上测得。
+\item 安全：代码进化会执行自动生成的 Python 代码；离线模式下是三个内置模板，联网模式下由云端模型生成，本报告没有审计其沙箱。
+\end{itemize}
+
+\section{建议的下一步}
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{先修正度量，再谈进化。}引入一组固定的留出任务（例如 Q8/A5 外推、BTEC 两个数据集、谱学习对抗集），在长时运行中按时间记录得分；把“采纳”改为严格改进（\code{dual_cc < orig_cc} 或基准提升）。
+\item \textbf{修正三处误导输出}：DeepSeek 状态改为真实检查；LaTeX 编译错误如实报告并转义下划线；能力体系对缺失的私有语料给出“跳过”而非“失败”，测试名去掉过时的“82 篇”。
+\item \textbf{BTEC 基因组}：区分前端容量与硬坍缩损失（比较软网络与硬电路在训练集上的准确率），尝试三输入 LUT 或更深的门树前端。
+\item \textbf{补测功耗}（\code{powermetrics}）与 ANE 对照，才能评价 M4 目标书中的能效主张。
+\item \textbf{默认后端按任务选择}：单样本走 NEON，批量走 SME2，已知公式直接向量化；不要把 AOT 设为默认。
+\end{enumerate}
+
+%=====================================================================
+\barhead{开源}{13 / 如何复现}
+\section{开源状态与复现}
+
+本报告与此前四份研究报告一起发布在公开仓库的 \code{reports/} 目录，许可为 MIT（报告中引用的第三方数据集与论文按其原许可）。
+
+\hd{公开了什么}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item 全部源码、测试、Lean 证明、原生与 M4 内核、BTEC 及其两个小模型（34 KB、64 KB）与结果 JSON。
+\item \code{reports/summary_20261128/}：本报告的 \code{.tex}、PDF、\code{metrics.json} 与 \code{make_figures.py}。
+\item \code{reports/} 下的四份研究报告（\code{.tex}、PDF 与自有结果文件）。
+\end{itemize}
+\hd{没有公开什么}
+私有语料 \code{papers/}、运行日志 \code{das_agi_logs/}、状态目录、个人配置文件、任何密钥；HyperSSM 报告中的第三方 BROAD 原始 HDF5 与本地训练的模型权重包（报告的 \code{NOTICE.txt} 给出来源与许可，可按其中链接自行获取）。
+
+\hd{复现本报告的重跑}
+{\small
+\begin{verbatim}
+git clone https://github.com/makai891124-prog/DAS-AGI.git && cd DAS-AGI
+python3 -m unittest discover -s tests          # 23 tests
+python3 -m das_agi.local_validate              # 32/32
+(cd hyperworld_lean && lake build)             # 35 theorems
+make -C native all m4 && BTEC_TEST_METAL=1 \
+  python3 -m unittest native.test_btec native.m4.test_index
+(cd btec && make && python3 -m unittest discover -s tests)
+python3 -m das_agi.order_audit
+python3 run_spectral_experiments.py
+python3 -m das_agi.validate
+python3 run_local_agi.py --benchmark
+python3 -c "from das_agi.capability_system import CapabilitySystem as C; \
+  r=C(enable_llm=False).verify(); print(r['total_pass'], r['total_fail'], r['total_error'])"
+python3 run_unified_agi.py --test-mode --no-wiki --no-llm --no-tee --hours 0.05
+cd reports/summary_20261128 && python3 make_figures.py && tectonic das_agi_status.tex
+\end{verbatim}}
+能力体系在干净克隆中应得到 107/3/1；联网与语料状态不同，结果会不同。
+
+\hd{相关报告}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \code{reports/math_audit_20261127/}：数学审计与 Q8 顺序记忆。
+\item \code{reports/hyperssm_transfer_20261127/}：HyperSSM 迁移与 BROAD 姿态。
+\item \code{reports/h2q_world_20261127/}：H2Q 世界模型。
+\item \code{reports/hyperworld_20261127/}：HyperWorld 内核、$SE(3)$、流式消融与 Lean。
+\item 原生与 BTEC 报告：\code{native/evaluation.md}；\code{native/m4/README.md}；\\ \code{native_aot/RESULTS.md}；\code{btec/BENCHMARK_REPORT.md}。
+\end{itemize}
+
+\end{document}

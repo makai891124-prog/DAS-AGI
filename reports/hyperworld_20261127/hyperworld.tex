@@ -1,0 +1,531 @@
+% !TeX program = xelatex
+\documentclass[UTF8,11pt,a4paper,fontset=none]{ctexart}
+\usepackage[a4paper,top=23mm,bottom=23mm,left=22mm,right=22mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,xcolor,hyperref,graphicx,longtable,array}
+\IfFontExistsTF{Songti SC}{\setCJKmainfont{Songti SC}}{\setCJKmainfont{FandolSong-Regular}}
+\IfFontExistsTF{PingFang SC}{\setCJKsansfont{PingFang SC}}{\setCJKsansfont{FandolHei-Regular}}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{}
+\IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=MatchLowercase]}{}
+\definecolor{ink}{HTML}{164D58}
+\definecolor{warn}{HTML}{9A3B1B}
+\hypersetup{colorlinks=true,urlcolor=ink,linkcolor=ink,citecolor=ink,
+pdftitle={H2Q-HyperWorld：用 Reality-First 标准检验代数结构化轻量世界模型内核}}
+\newcommand{\hd}[1]{\par\medskip\noindent{\sffamily\bfseries\color{ink}#1}\par\nobreak}
+\newcommand{\barhead}[2]{\noindent{\sffamily\bfseries\color{ink}#1\hfill #2}\par}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\HH}{\mathbb{H}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\verdict}[1]{\textsf{\small #1}}
+\setlength{\parskip}{4pt}\renewcommand{\arraystretch}{1.18}
+\setlength{\emergencystretch}{3em}
+\pagestyle{plain}
+\begin{document}
+\barhead{H2Q-HyperWorld 实验报告}{2026 年 11 月 27 日}
+\vspace{5mm}
+{\LARGE\sffamily\bfseries 把目标备忘录变成可证伪的实验\par}
+{\large H2Q-HyperWorld：$\R_\pm\to\HH$ 精确扫描、对偶四元数 $SE(3)$、带重置的流式消融与 Lean 4 形式化\par}
+\vspace{3mm}
+\noindent\textbf{摘要}\quad
+目标备忘录要求以 H2Q-Evo 自己的 Reality-First 标准收口项目：只保留经数学或实验双重检验的部件，在三类基准上做消融，并为扫描写形式化证明。我们照此执行，并把同一标准用在备忘录本身。
+\textbf{(1) 核查。}14 条事实陈述中，外部事件与论文数字基本属实。但有两条内部证据必须改写：MicroStream 的 UNGS 长程 A/B（3.307$\to$2.185）存在学习率混杂，对照组为 $10^{-5}$，UNGS 组为 $7.28\times10^{-4}$，且只有单种子，不能计为 UNGS 的证据；HyperSSM“5 个数精确解 $S_5$”是三次带重启运行中的最好一次，长度 256--1000 上的平均为 92.3\%。
+\textbf{(2) 内核。}我们实现了约 1000 行的 \code{hyperworld} 包，包括精确李指数、Hillis--Steele 结合扫描、符号不变读出 $qq^\top$、对偶四元数 $SE(3)$ 和仿射保持/重置元。在相同权重下，它与上游 HyperSSM 的前向输出差 $2.7\times10^{-6}$；21 个单元测试全部通过；另有 35 个 Lean 4 定理（无 Mathlib，无 \code{sorry}）证明了乘法结合律、括号无关性、仿射复合与重置等代数恒等式。
+\textbf{(3) 基准 1。}只有 672 个参数的单四元数通道在 $A_5$（2 与 32 生成元）上 3/3 个种子都在长度 256--1000 完全外推；25k 参数的复数对角 SSM 与 76k 参数的 LSTM 接近随机。$S_5$ 则仅部分种子成功；我们手工设置的 5 数构造在长度 1000 上精确，故失败来自优化而非容量。
+\textbf{(4) 基准 2。}在真实 BROAD 6 自由度轨迹上，机体系对偶四元数预测器在所有视界都优于同规模的世界系黑盒（h30：$+2.0$ cm、$+10.8^\circ$；换世界坐标后差距扩大到 22 cm、$54^\circ$）。但它与“旋转用四元数、平移直接相加”的消融在 h30 无显著差异，在 h10 反而差 0.4 cm。收益来自机体系不变性，而不是对偶四元数的平移耦合本身。
+\textbf{(5) 基准 3。}我们在 MicroStream 式字节流上做了 M0--M6 消融（3 个种子，统一学习率）。自然文本上，不带重置的四元数通道有害；带重置的 M5/M6 与复数对角 SSM（M2）持平，但多用 7--28\% 参数。代码追踪中，21 次运行有 14 次与“变量仍为初值”的启发式逐位相同。$A_5$ 重置词流中，M5 与 M2 在训练长度上达到 0.96--1.00，但没有任何变体在长度 $\geq$32 上高于随机。机制诊断找到三点：sigmoid 门学成了指数遗忘；上下文相关的生成元破坏了同态；即使这两条都满足、训练延长 3 倍、并去掉卷积与注意力（基准 3b），批量 16 时查询处的四元数状态也不是群元素的函数（组内方差比 0.71--0.81；精确追踪时恰为 0）。把批量提到 64、学习率提到 $10^{-2}$ 并按验证集选择检查点后，无捷径的 M5Lo-pure 6 个种子中有 2 个从 16 个字母外推到 128 个字母（L128 为 0.98 与 0.79），单通道组内方差比降到 0.002--0.13。这是本项目第一个在下一字节损失下学成群同态的流式模型。但学会是突变、不稳定的：种子 2 学到后又丢失，只靠检查点选择才保留下来；批量与数据量也相互混杂。把卷积与注意力加回去的 M5Lo 在同样条件下为 0/3，方向上与捷径竞争一致，但不显著。
+结论：四元数红利集中在\emph{精确对称}与\emph{可分离的状态追踪}任务上；在 CPU 规模的字节流里，这一结构本身不会自动转化为收益。只有表示、触发器与优化三个条件同时满足时，它才在 $A_5$ 词流上带来长度外推，且成功率只有三分之一。
+
+\hd{本报告的立场}
+所有结论都有对应的文件、命令和逐种子数据；能否被推翻都写明了判定规则。本机为 Mac mini（Apple M4，4 个性能核加 6 个能效核，16 GB，Apple MPS），无 NVIDIA GPU，因此备忘录要求的 Triton/CUDA 融合算子没有实现；我们用 CPU 并行扫描与 MPS 走同一精度门禁作为替代，并在第 6 节如实报告。
+
+\tableofcontents
+
+\newpage
+\barhead{核查}{01 / 先审备忘录}
+\section{目标备忘录的事实核查}
+备忘录以 2026 年 11 月 27 日为时间坐标。我们逐条核对其事实陈述（公开新闻与论文、两个仓库的源码与报告）。表~\ref{tab:fact} 汇总结论，“影响”一列说明它如何改变本轮工作。
+
+{\small
+\begin{longtable}{p{0.29\linewidth}p{0.30\linewidth}p{0.33\linewidth}}
+\caption{备忘录陈述核查。来源见第 10 节。}\label{tab:fact}\\
+\toprule
+陈述 & 核查结论 & 影响 \\
+\midrule\endfirsthead
+\toprule 陈述 & 核查结论 & 影响 \\ \midrule\endhead
+OpenAI 9--10 月的 Navier--Stokes、调和分析、复杂性、QFT 结果 & 属实；NS 为 9 月 8 日，其余三项为 10 月 26 日，均经 Lean 检查 & 仅为背景 \\
+Alpöge 与 Claude 的 RH Lean 证明约 1700 万行，11 月 20--21 日核验 & 属实；但尚无完整可读证明，265 页草稿归约为 13 个假设 & 形式化可验证，不等于人类理解；本文只形式化小而可读的引理 \\
+TheoPhysEval 49/50 & 属实（arXiv 2610.16733，现实赛道 98\%）；“极低成本”未核查 & 背景 \\
+Mamba-3 复数状态，状态减半同质量 & 属实（arXiv 2603.15569） & 我们以 Mamba-3 式复数对角层作为对照 M2 \\
+\emph{Symmetry in Time}（11 月 12 日）给出 $\R_\pm\to\HH$ 最小非可解保序记忆 & 属实（arXiv 2611.17162，命题 2、表 II） & 内核以此为蓝本 \\
+PD-SSM 128 复数在 $S_5$-32 上 1.07\%；HyperSSM 5 个数精确 & 数字属实；但“精确”为 3 次带重启运行取最好，256--1000 上的平均为 92.3\% & 我们按种子逐个报告，不取最好 \\
+12 参数陀螺仪模型胜过 LSTM 与复数 SSM & 属实；但相对原始积分仅为 $7.5^\circ$ 对 $8.6^\circ$（30 s） & 物理基准需要强解析基线 \\
+开放问题：与注意力、重置混合后在大规模序列上是否有益（V.D/V.F） & 属实 & 正是基准 3 的问题 \\
+对偶四元数在 V.B 指出且未做实验 & 部分属实：出现在第 IV 节与 S14，作者指出其非紧、在定理之外；确无实验 & 基准 2 做了这个实验 \\
+MicroStream UNGS：50 块验证损失 3.307$\to$2.185 & \textcolor{warn}{数字属实但有混杂}：对照学习率 $10^{-5}$，UNGS 为 $7.28\times10^{-4}$；对照的残差 0.142 $>$ 0.10 触发每周期学习率 $\times0.92$；单种子 & \textbf{不能作为 UNGS 有效的证据}；M1 用相同学习率重测 \\
+\code{cuda_ext} 快 1.8 倍但被门禁判 \code{KEEP_PACKBITS} & 属实于 4 个配置中的 3 个（10/30 步的 loss\_delta 为 0.1449/0.0698）；\code{aggressive.long} 判 SWITCH；主决策中 TPS 仅 1.01 倍 & 门禁规则被移植为 \code{kernel_gate} \\
+基线 1.78 平台、0.187 GB、18k tok/s & 属实（验证 1.7873 nats/byte $=$ 2.578 bits/byte） & 本机无 CUDA，无法复现该训练器；我们的小模型 bpb 与之不可比 \\
+\code{ema_last} 被判 REJECT & 属实（2.5337 $>$ 1.8051） & 门禁有效的又一例 \\
+H2Q-Evo README 的 Reality-First 自我否定 & 属实 & 本报告沿用该标准 \\
+\bottomrule
+\end{longtable}}
+
+\hd{两处需要更正的推理}
+备忘录说用户“在没读到论文前已把 $\Z_2$ 与 $SU(2)$ 绑在一起”，并以 UNGS 的 3.307$\to$2.185 作为“紧致约束使长程收敛”的证据。前一点是叙事，无法用代码证伪；后一点的数字来自一次学习率相差约 73 倍的对比，混杂足以单独解释该差异。所以本轮把“UNGS 有益”降级为待检验假设，在基准 3 中以 M1 和 M6 在相同学习率、三种子下重测。另外，备忘录把 \emph{Symmetry in Time} 概括为“长程保序的必要条件就是转移落在紧子群内”；论文的严格结论针对其定义的保序记忆族，并非对一切序列模型的必要条件。
+
+\newpage
+\barhead{目标映射}{02 / 目标、实现与状态}
+\section{备忘录目标与本轮实现的对应}
+{\small
+\begin{longtable}{p{0.25\linewidth}p{0.43\linewidth}p{0.23\linewidth}}
+\caption{备忘录第五节建议与实现状态。}\label{tab:map}\\
+\toprule
+目标 & 本轮实现与证据 & 状态 \\
+\midrule\endfirsthead
+\toprule 目标 & 本轮实现与证据 & 状态 \\ \midrule\endhead
+$\R_\pm\to\HH$ 精确李指数并行扫描 & \code{hyperworld/algebra.py}（\code{qexp}、\code{SignSTE}）、\code{hyperworld/scan.py}（Hillis--Steele）；与上游前向差 $2.7\times10^{-6}$；手工 $A_5$/$S_5$ 构造在长度 1000 上精确 & 完成 \\
+符号不变读出 $qq^\top$ & \code{quad_features}；Lean 定理 \code{outer_neg}；H 与 H-raw 消融（第 5 节） & 完成 \\
+Rank-8 / Packbits-STA 重置检索层 & \code{BinarySTA}：$\pm1$ 内积严格等于 $K-2\cdot$Hamming，即不打包位的 popcount 核；Rank-8 值/输出投影；符号用直通估计 & 部分：无位打包、无 CUDA \\
+UNGS 闭环 & \code{UNGS} 模块按上游结构与辅助损失权重移植；\emph{未}移植学习率控制器（正是它造成了混杂） & 部分 \\
+门禁纪律 & \code{kernel_gate}（\code{loss_delta}$\le0.05$、TPS$\ge1.10$ 倍、p99 回退$\le20\%$）与配对种子 \code{claim_gate} & 完成 \\
+基准 1：$A_5$/$S_5$ 外推 & \code{run_hyperworld_group.py}，48+6 次运行 & 完成 \\
+基准 2：真实刚体，对偶四元数 $SE(3)$ & \code{run_hyperworld_se3.py}，BROAD 14 个试次；MuJoCo 未做 & 完成（BROAD） \\
+基准 3：FineWeb-Edu 与代码轨迹的 M0--M6 消融 & \code{run_hyperworld_stream.py}：文本、Python 代码轨迹，以及新增的重置词流；\code{run_hyperworld_reset_diag.py} 与 \code{run_hyperworld_perm_long.py} 做机制诊断与优化探针（第 7 节）；无捷径的 M5Lo-pure 在批量 64 下 2/6 个种子外推到 L128 & 完成（CPU 规模） \\
+Lean 4 形式化 & \code{hyperworld_lean/}：35 个定理，覆盖结合律、括号无关、单位对偶四元数封闭、仿射重置 & 完成代数部分；误差界未做 \\
+Triton/CUDA 融合算子 & 本机无 NVIDIA GPU，无法实现或测试。用 CPU 并行扫描与 MPS 通过同一门禁代替 & 未做（硬件） \\
+归档 H2Q-Evo，去掉“AGI”标签 & 未修改两个上游仓库；本文统一称“代数结构化轻量世界模型内核” & 措辞已执行 \\
+\bottomrule
+\end{longtable}}
+
+\newpage
+\barhead{数学}{03 / 内核为何精确}
+\section{H2Q-HyperWorld 内核的数学}
+\subsection{精确李指数与非可解群}
+四元数按 $(w,x,y,z)$ 存储，取 Hamilton 乘法（$ij=k$）。对纯向量 $g\in\R^3$，
+\[
+\exp(g)=\Big(\cos\|g\|,\ \frac{\sin\|g\|}{\|g\|}\,g\Big)\in S^3\cong SU(2),
+\]
+代表绕 $g/\|g\|$ 旋转 $2\|g\|$。实现用 \code{torch.sinc} 计算 $\sin n/n$，零点处光滑。与 Euler 或一阶离散化不同，每步转移都精确落在单位球上，范数只受舍入影响。
+
+$A_5$ 同构于正二十面体旋转群 $I\subset SO(3)$，但它\emph{没有}嵌入 $SU(2)$ 的忠实表示；嵌入 $SU(2)$ 时它被提升为 120 阶的二元二十面体群 $2I$，$q$ 与 $-q$ 代表同一旋转。因此线性读出 $q$ 必然出错，因为 $\ell(-q)=-\ell(q)$。读出 $qq^\top$ 的上三角 10 个数则满足 $(-q)(-q)^\top=qq^\top$，并且 $qq^\top$ 唯一确定 $\pm q$，即在 $SO(3)$ 上是单射。H 与 H-raw 的消融（第 5 节）直接检验这一点。
+
+\subsection{$\R_\pm\to\HH$ 级联}
+$S_5=A_5\rtimes C_2$。符号通道 $s_t=\sigma_t s_{t-1}$，$\sigma_t=\operatorname{sign}(W_s u_t)\in\{\pm1\}$；前向为精确符号，反向用 $\tanh$ 的导数（直通估计，与上游相同）。四元数生成元依赖输入与\emph{上一步}符号：
+\[
+g_t=W_q\,[u_t;\ s_{t-1}u_t],\qquad q_t=\exp(g_t)\,q_{t-1},\qquad
+f_t=\big[\,\mathrm{triu}(q_tq_t^\top),\ s_t\,\mathrm{triu}(q_tq_t^\top)\,\big].
+\]
+手工构造（\code{tests/test_hyperworld.py} 中的 $S_5$ 手工构造测试）：取对换 $\tau$ 与陪集代表 $c(g)\in\{e,\tau\}$，令 $a(g)=c(g)^{-1}g\in A_5$。生成元 $g$ 作用在状态 $x$ 上时，$A_5$ 因子左乘 $c(gx)^{-1}\,g\,c(x)$，它只依赖 $g$ 与 $x$ 的符号，正好是 $W_q$ 的两列 $(v_++v_-)/2$ 与 $(v_+-v_-)/2$。读出取 $\text{logit}_h=(q\cdot p_h)^2(1+s\,s_h)/2$，它是 $qq^\top\otimes[1,s]$ 的线性函数；只有 $q=\pm p_h$ 且符号相同时取 1，其余在 $2I$ 中至多 $\cos^2 36^\circ\approx0.65$。在 $S_5$-32、长度 1000 的 64 条序列上，argmax 全对，最大 logit 与 1 的偏差小于 $10^{-9}$。$A_5$ 的单通道构造同理（测试 \code{test_hand_built_a5_channel_is_exact_at_length_1000}）。
+
+\subsection{结合扫描}
+$q_t=a_t\cdots a_1$ 是结合运算的前缀积。Hillis--Steele 做 $\lceil\log_2T\rceil$ 轮成批乘法：深度 $O(\log T)$，工作量 $O(T\log T)$。由于结合律，任意括号方式结果相同（Lean：\code{Tree.eval_eq_of_leaves_eq}、\code{pairReduce_eq_foldl}）；浮点下不同括号的舍入不同，第 6 节测量了这一差异。
+
+\subsection{对偶四元数与机体系不变性}
+刚体位姿 $T=(r,d)$，$d=\tfrac12 t\,r$（$t$ 为纯四元数）；复合 $(r_1,d_1)(r_2,d_2)=(r_1r_2,\ r_1d_2+d_1r_2)$，平移读出 $t=2\,d\,r^*$。单位对偶四元数满足 $|r|=1$、$\langle r,d\rangle=0$，且在乘法下封闭（Lean：\code{DQuat.IsUnitDual.mul}）。指数映射精确：
+\[
+\exp(\omega,v)=\big(\exp(\omega/2),\ \tfrac12\,[J(\omega)v]\,\exp(\omega/2)\big),\quad
+J(\omega)=I+\tfrac{1-\cos\theta}{\theta^2}[\omega]_\times+\tfrac{\theta-\sin\theta}{\theta^3}[\omega]_\times^2 .
+\]
+机体系扭量 $\xi_t=\log(T_{t-1}^{-1}T_t)$。若世界坐标整体变换为 $T'_t=GT_t$，则 $T'^{-1}_{t-1}T'_t=T_{t-1}^{-1}G^{-1}GT_t$ 不变；输入为 $\xi$、输出为相对位姿 $T_t^{-1}T_{t+h}$ 的模型因而对任意 $G\in SE(3)$ 严格不变。实测扭量的最大变化为 $2.9\times10^{-14}$。
+
+\subsection{仿射保持/重置：软门与硬门}
+开放问题 V.D/V.F 要求把群记忆与 Krohn--Rhodes 重置结合。我们用仿射元 $e=(\lambda,g,b)$ 作用 $h\mapsto\lambda\,g\,h+b$，复合规则为
+\[
+(\lambda_2,g_2,b_2)\circ(\lambda_1,g_1,b_1)=(\lambda_2\lambda_1,\ g_2g_1,\ \lambda_2g_2b_1+b_2),
+\]
+它是结合的，故可用同一并行扫描。$\lambda=0$ 时输出与输入无关（重置），$\lambda=1,b=0$ 时为精确群作用；Lean 定理 \code{Aff.act_comp}、\code{comp_assoc}、\code{act_reset}、\code{comp_reset_lam}、\code{act_pure} 逐一证明了这些性质。符号通道用标量版本 $s\mapsto\lambda\sigma s+(1-\lambda)$。
+
+实现中 $\lambda=\mathrm{sigmoid}(\cdot)$，$b=(1-\lambda)c$，$c$ 为单位锚点。我们在实验中发现这里有一个容易忽视的数学问题：\emph{软门不是 Krohn--Rhodes 的触发器}。初始偏置 $+4$ 给出 $\lambda\approx0.982$，状态每字节缩小约 1.8\%，半衰期约 38 字节；而且 $\lambda gh+(1-\lambda)c$ 是两个单位四元数的凸组合，范数小于 1，$qq^\top$ 被 $\|h\|^2$ 缩放。也就是说，软门把精确群记忆变成了指数遗忘的压缩映射。为此我们加入硬门变体（\code{RH-hardreset}）：前向 $\lambda\in\{0,1\}$，状态严格停留在 $S^3$ 上，符号严格为 $\pm1$；反向沿用 sigmoid 梯度（直通估计）。
+
+\subsection{表示条件：转移必须只依赖当前符号}
+HyperSSM 的定义 1 与我们的基准 1 都使用 $h_t=\rho(x_t)\,h_{t-1}$，其中 $\rho:\Sigma\to G$ 只依赖当前符号。$\rho$ 因而延拓为自由幺半群 $\Sigma^*$ 到 $G$ 的同态，任意长度的词都满足 $h_L=\rho(x_L)\cdots\rho(x_1)h_0$。若在短词上读出正确，且 $G$ 有限、读出在 $G$ 的像上正确，那么对\emph{任意长度}都正确。长度外推正是由这个代数事实保证的。
+
+字节流模型把同一扫描放在卷积和注意力\emph{之后}，生成元变为 $a_t=\exp(W c_t)$，其中 $c_t$ 依赖上下文（前 3 个字节与整个前缀上的注意力）。此时 $t\mapsto a_t$ 不再是 $\Sigma^*$ 的同态：同一个字母在不同位置、不同前缀下会得到不同的旋转。短词上的正确性推不出长词上的正确性，扫描的精确性也就失去了意义。重置的锚点 $c$ 同样依赖上下文，所以即使在 \texttt{\#} 处精确重置，之后的状态仍然记得 \texttt{\#} 之前的字节。我们实现了“符号局部”的变体（\code{-local}）：生成元只读当前字节的嵌入与级联下层的符号状态，符号、门与锚点只读当前字节的嵌入。我们验证了：在 float64 下，\texttt{\#} 之后的四元数状态与 \texttt{\#} 之前的字节\emph{完全无关}（差为 $0$）；非局部的 M5o 则差 $0.38$。第 7 节用它把“门学不会”和“表示不成立”两种失败分开。
+
+\newpage
+\barhead{一致性与形式化}{04 / 与上游对齐，与 Lean 对齐}
+\section{上游一致性、单元测试与 Lean 4}
+\hd{与 HyperSSM 上游对齐}
+上游为 \code{github.com/anifshikder/HyperSSM}，提交 \code{787fe108}（MIT）。我们的任务生成器在 $A_5$-2/8、$S_5$-2/8/32，三个种子、长度 3--300 上与上游逐位相同；把同一组权重复制进 \code{HyperWorldSeq} 后，$S_5$-32 的 R+H 堆叠在 32 条长度 3--200 的序列上，最大 logit 差为 $2.7\times10^{-6}$（float32）。
+
+\hd{单元测试（21 个，全部通过）}
+\code{tests/test_hyperworld.py} 的 12 个测试（float64）：Hamilton 约定与本地 DAS 后端一致；\code{qexp}/\code{qlog} 互逆且与 SciPy 旋转矩阵一致；$qq^\top$ 符号不变、在旋转上单射；对偶四元数结合律与刚体作用；\code{se3_exp} 与 $4\times4$ 矩阵指数一致（$\|\omega\|$ 从 $10^{-6}$ 到 2.5），\code{se3_log} 为其逆；并行扫描与分块扫描对顺序折叠的误差 $<10^{-10}$（$T$ 取 1--257，左右两种顺序）；仿射扫描等于逐步递推，$\lambda=0$ 时之前的输入被精确遗忘；群任务服从群律；手工 $A_5$ 与 $S_5$ 构造在长度 1000 精确；两个门禁的判定规则；流式模型中“逐字节转移 + 分隔符重置”（M5Lo）使 \texttt{\#} 之后的状态与之前的字节严格无关（差 $<10^{-12}$），而上下文生成元（M5o）不满足（3.6 节）。另 9 个为此前 DAS 工作的回归测试。
+
+\hd{Lean 4（v4.36.0，无 Mathlib）}
+\code{hyperworld_lean/} 在 \code{Lean.Grind.CommRing} 的任意交换环上定义四元数、对偶四元数、二叉树求值、成对归约和仿射元，共 35 个定理（另有 22 个 \code{simp} 投影引理）。主要定理如下：
+\begin{itemize}\itemsep1pt
+\item 四元数：\code{basis_mul}（$ij=k$ 等）、\code{mul_assoc}、\code{normSq_mul}（范数可乘）、\code{outer_neg}（$qq^\top$ 符号不变）、\code{rotate_neg}、\code{rotate_pure}、\code{inner_eq_mul_conj_w}；
+\item 对偶四元数：\code{DQuat.mul_assoc}、\code{inner_mul_eq_zero}、\code{IsUnitDual.mul}（单位对偶四元数乘法封闭）；
+\item 扫描：\code{eval_eq_of_leaves_eq}（结合运算下，叶子序列相同的任意两棵树求值相同，涵盖 Hillis--Steele 与 Blelloch 的一切括号方式）、\code{pairReduce_eq_foldl}（成对归约等于左折叠）；
+\item 仿射重置：\code{act_comp}、\code{comp_assoc}、\code{act_reset}、\code{comp_reset_lam}、\code{act_pure}。
+\end{itemize}
+公理审计显示所有定理只依赖 \code{propext}、\code{Classical.choice}、\code{Quot.sound}，部分不依赖任何公理；源码中无 \code{sorry}、\code{admit} 或新公理。
+
+\emph{未覆盖：}浮点误差界、$\exp/\log$ 的解析性质、Hillis--Steele 的下标算法本身（我们证明的是括号无关性，而不是 \code{prefix_scan} 的循环实现）、以及 PyTorch 代码与 Lean 定义的一致性（由单元测试间接覆盖）。
+
+\newpage
+\barhead{基准 1}{05 / 符号因果：$A_5$ 与 $S_5$}
+\section{基准 1：群词问题的长度外推}
+\hd{协议}
+沿用 HyperSSM S9：训练长度 3--40（前 30\% 的步数只用 3--5，然后线性放宽），只在末位计损失；在长度 40--256 上选检查点，在新采样的 256--1000 上测试（每次 512 条序列）。HyperWorld 模型学习率 $10^{-2}$，最多 9 次尝试：一半步数时验证准确率低于 0.9 则重启，达到 0.9995 时提前停止。基线学习率 $10^{-3}$，因算力限制最多 2 次尝试。\textbf{这一不对称对基线不利，必须说明}；但基线即使在训练长度内也没有接近解出（第二次尝试同样停在随机附近）。随机水平：$A_5$ 为 1/60，$S_5$ 为 1/120。
+
+\begin{table}[!htbp]\centering\small
+\caption{长度 256--1000 的测试准确率（逐种子）。“尝试次数”为每个种子用掉的尝试次数。}\label{tab:group}
+\input{generated/tab_group.tex}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{generated/fig_group.pdf}
+\caption{柱为三种子均值，点为单个种子。带 * 者每次尝试 20k 步。}
+\end{figure}
+
+\hd{结论}
+\begin{enumerate}\itemsep2pt
+\item \textbf{结构替代参数量。}在 $A_5$ 上，单四元数通道（672/762 参数）3/3 个种子精确外推到长度 1000；复数对角 SSM（25k--33k）与 LSTM（76k--91k）全部接近随机。这复现了论文的定性结论，参数比约为 1:40 到 1:110。
+\item \textbf{读出不可省略。}同样的扫描只换为原始 $q$ 读出（H-raw），在 27 次尝试中全部失败，与第 3.1 节的 $\pm q$ 论证一致。
+\item \textbf{$S_5$ 是优化问题。}只有 H 通道时全部失败，符合理论，因为奇置换无法由 $SU(2)$ 单通道表示。R+H 在 4k 步/次时，$S_5$-32 有 1/3 个种子解出；按上游的 20k 步/次，$S_5$-8 有 1/3 个种子解出，$S_5$-32 的种子 0 达到 0.941。手工设置的 5 数构造是精确的，所以失败的种子是训练没有找到这个解，而不是模型表示不了。这也是上游要用“最好一次”的原因。我们逐种子报告。
+\end{enumerate}
+
+\newpage
+\barhead{基准 2}{06 / 真实刚体：BROAD 6 自由度}
+\section{基准 2：对偶四元数 $SE(3)$ 预测与内核门禁}
+\hd{数据与协议}
+BROAD（光学动捕真值的刚体 6 自由度轨迹）14 个试次，逐个文件 SHA 校验。降采样到 28.57 Hz；用过去 30 个位姿（1.05 s）预测未来 30 个位姿。训练试次 10、11、13、15、16、17、19、20、22（其中 15\% 的窗口作验证），测试试次 12、14、18、21、23。窗口数：训练 19,876、验证 754、测试 10,608。学习模型均为 GRU-128 编码器加残差头，训练 2000 步；数据比例 $\{1.0,0.1\}$，3 个种子。
+\begin{itemize}\itemsep1pt
+\item \textbf{dq}：输入机体系扭量，输出 30 个残差扭量，经 \code{se3_exp} 后用对偶四元数扫描复合（91,956 参数）；
+\item \textbf{additive}：同一网络，旋转仍用四元数扫描，但平移直接累加，不经旋转（消融对偶耦合）；
+\item \textbf{world}：输入世界系位姿（只做平移中心化），在世界系常速度先验上输出残差（96,210 参数）；
+\item 解析基线：hold（不动）、cv（解耦常速度）、screw（$SE(3)$ 常扭量 $T_{t+h}=T_t\exp(h\xi_t)$）。
+\end{itemize}
+“换世界系”测试把测试轨迹整体左乘一个随机 $G\in SE(3)$。注意：真实数据有重力，$z$ 轴向上是特权方向，所以这一测试检验\emph{不变性}，而不是部署时的精度。
+
+\begin{table}[!htbp]\centering\small
+\caption{测试误差：位置 cm / 旋转度（3 种子均值）。}\label{tab:se3}
+\resizebox{\linewidth}{!}{\input{generated/tab_se3.tex}}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth]{generated/fig_se3.pdf}
+\caption{误差随视界变化（全量数据，3 种子均值）。}
+\end{figure}
+
+\begin{table}[!htbp]\centering\small
+\caption{配对种子声明门禁（$n=3$，自助法 95\% 区间；改进为正表示 dq 更好）。dq 与 additive 都严格不变，换世界系的行与原坐标相同，故略去。}\label{tab:se3gate}
+\input{generated/tab_se3_gate.tex}
+\end{table}
+
+\hd{结论}
+\begin{enumerate}\itemsep2pt
+\item \textbf{不变性是真实收益。}dq 对 world 在两种数据量、两个视界、两个指标上全部 ACCEPT。即使不换坐标，h30 也好 2.0 cm 与 $10.8^\circ$（全量）、5.7 cm 与 $11.6^\circ$（10\% 数据）。换世界系后，world 退化到旋转 $94^\circ$，接近 hold 的 $89^\circ$；dq 不变。
+\item \textbf{对偶耦合本身没有显示出收益。}dq 对 additive：全量 h30 两项均 INCONCLUSIVE；h10 位置 REJECT\_WORSE（$-0.41$ cm）。10\% 数据时 h30 位置 ACCEPT（$+0.57$ cm），但旋转 REJECT\_WORSE（$-2.0^\circ$），h10 两项都更差。合理的解释是：网络直接输出 30 个未来扭量，可以在 additive 中自行吸收旋转与平移的耦合；对偶四元数在这里提供的是正确的群结构，而不是额外的预测能力。所以我们\emph{不}声称“对偶四元数提高精度”，只声称“机体系群结构带来严格不变性，并在同分布下也优于黑盒”。
+\item \textbf{解析基线有信息量。}h3 时 screw（3.6 cm）优于 cv（5.2 cm），说明短时的旋转--平移耦合是真实存在的；长视界时恒定运动假设失效，学习模型占优。
+\end{enumerate}
+
+\hd{内核数值与门禁}
+我们用 BROAD 全速率（约 286 Hz）的长试次检验扫描精度：对整段轨迹的机体系增量做前缀复合，与 float64 顺序积分的位姿比较（表~\ref{tab:kernel}）。float32 并行扫描在 44,126 步（154 s）后最大位置偏差 0.148 mm，比 float32 顺序积分（0.011 mm）大一个数量级，这是重新结合带来的舍入差异，但相对于厘米级预测误差可以忽略。单条长序列下，CPU 并行扫描（767k 步/s）快于 MPS（455k 步/s），因为每轮只有很小的张量，GPU 的启动开销占主导。
+
+\begin{table}[!htbp]\centering\small
+\caption{长序列复合的精度与速度（参考为 float64 顺序积分）。}\label{tab:kernel}
+\input{generated/tab_se3_kernel.tex}
+\end{table}
+
+再把训练好的 dq 模型（种子 0）的复合部分换成不同后端，在 10,608 个测试窗口上按 MicroStream 门禁判定（表~\ref{tab:kgate}）：\code{loss_delta}$\le0.05$、TPS $\ge1.10$ 倍、p99 回退 $\le20\%$、额外内存 $\le50$ MB。三项候选全部 \code{SWITCH}，损失差小于 $10^{-6}$。批量窗口下 MPS 比 CPU 并行快 2.52 倍，与单条长序列的结论相反，说明后端选择取决于批形状，必须分场景测量。
+
+\begin{table}[!htbp]\centering\small
+\caption{dq 模型复合后端的门禁判定。}\label{tab:kgate}
+\input{generated/tab_kernel_gate.tex}
+\end{table}
+
+\newpage
+\barhead{基准 3}{07 / 流式字节：文本、代码与重置词流}
+\section{基准 3：M0--M6 流式消融}
+\subsection{协议}
+\textbf{模型。}\code{ByteLM} 是 MicroStream 在 CPU 上的小尺度类比：字节嵌入维 64，两层。每层依次为因果深度卷积（宽 4，代替上游的 Mahler 差分层）、STA 二值注意力、可选的递归混合器和 GELU MLP。STA 二值注意力使用 64 个固定随机超平面的符号码；Hamming 相似度由 $\pm1$ 内积精确算出，与 packbits/popcount 核等价；值与输出用 Rank-8 投影；符号用直通估计。各变体只在两处不同：是否在嵌入后加一次 UNGS 块，以及混合器的种类（表~\ref{tab:variants}）。四元数混合器每层 8 个四元数通道，级联变体另加 1 个符号通道，保持/重置用 3.5 节的仿射结合扫描计算。
+
+\begin{table}[!htbp]\centering\small
+\caption{基准 3 的变体。参数量为实测；M5h、M5o、M5L、M5Lo 只在重置词流上运行，\code{-pure} 两个变体只在基准 3b 中运行。}\label{tab:variants}
+\begin{tabular}{llr}
+\toprule
+变体 & 构成 & 参数 \\
+\midrule
+M0 & STA 基线（局部卷积 + 二值 Hamming 注意力 + Rank-8 + MLP） & 80,130 \\
+M1 & M0 + UNGS（固定学习率，去除混杂） & 102,018 \\
+M2 & M0 + 复数对角 SSM（Mamba-3 式：输入相关的衰减与旋转） & 105,346 \\
+M3 & M0 + $\HH$（精确李指数扫描，$qq^\top$ 读出） & 93,874 \\
+M4 & M0 + $\R_\pm\to\HH$ 级联 & 107,316 \\
+M5 & M4 + 保持/重置门（软门，sigmoid） & 112,646 \\
+M5h & M5，门在前向二值化（直通估计） & 112,646 \\
+M5o & M5，门由分隔符 \texttt{\#} 直接给定（上界诊断，非可部署模型） & 112,646 \\
+M5L & M5，生成元、门与锚点只读当前字节（满足表示条件，3.6 节） & 112,646 \\
+M5Lo & M5L，门由 \texttt{\#} 直接给定 & 112,646 \\
+M5L-pure & M5L，去掉卷积与 STA 注意力（混合器是跨时间的唯一通路） & 99,076 \\
+M5Lo-pure & M5Lo，同样去掉卷积与注意力 & 99,076 \\
+M6 & M5 + UNGS（完整 HyperWorld） & 134,534 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{任务。}三个任务各跑种子 0、1、2。
+\begin{enumerate}\itemsep2pt
+\item \textbf{文本。}把 FineWeb-Edu 第 0--1199 行拼接后切成 16 条连续通道，每步读入每条通道接下来的 256 字节，共 600 步（约 2.46 MB，每个字节只见一次）。损失在该批的优化步\emph{之前}记录，即先预测后学习的预序评估，与 MicroStream 的 \code{rolling_horizon_eval} 相同，以 bits/byte 报告。另在第 1200--1299 行的留出文本上，测窗口长 256 与 1024 的 bpb。所有变体共用学习率 $2\times10^{-3}$（常数），以排除第 1 节指出的学习率混杂。
+\item \textbf{代码追踪。}输入是拼接起来的合法 Python 程序：先写 \code{a,b,c,d,e=0,1,2,3,4}，后面跟若干行 \code{x,y=y,x;assert z==v}。被断言的数字就是该变量的当前值，所以这是一次 $S_5$ 状态查询（每次交换都是奇置换）。每个生成的程序都实际 \code{exec} 通过。训练程序 2--12 条语句；测试程序 8/16/32/64 条语句，前面再拼一个无关程序，以检验状态在程序头部能否重置。批量 32，800 步，学习率 $3\times10^{-3}$，先预热再余弦退火。
+\item \textbf{$A_5$ 重置词流。}格式为 \texttt{\#<字母>=d}：字母取基准 1 中 \code{A5_2} 的两个生成元，$d=\sigma(0)$。它等价于一个 5 状态自动机，其转移群是单群 $A_5$。这个任务把“字节流里的不可解追踪加分段重置”和代码追踪中的解析、查询路由分开。训练段 1--16 个字母；测试段 16/32/64/128 个字母，前面拼一个无关段。批量 16，2000 步，其余设置同代码追踪。随机水平为 0.2。我们最初用 $S_5$ 的 8 生成元字母表做过试跑（800 步），所有变体都在随机水平，因此正式实验改用 $A_5$。
+\end{enumerate}
+答案准确率按答案字节处的 argmax 计。吞吐量（字节/秒）是在 2--3 组实验与一个无关后台进程同时运行时测得，只作参考；内核速度见第 6 节。
+
+\subsection{文本：重置门决定四元数通道是否有害}
+结果见表~\ref{tab:stext}，判定见表~\ref{tab:sgates}。以下以留出窗口 1024 的 bpb 为准，按三个种子配对比较。
+\begin{itemize}\itemsep2pt
+\item \textbf{M1 对 M0（同一学习率下的 UNGS）：}$-0.040$ bpb，三个种子全部改进（\verdict{ACCEPT}）。第 1 节说明，上游的 UNGS 长程 A/B 不能作为证据；在排除混杂之后，UNGS 块本身确有小而稳定的收益。但 M1 多 27\% 参数，因此无法区分收益来自结构还是容量。
+\item \textbf{M2 对 M0：}$-0.078$（\verdict{ACCEPT}）。复数对角 SSM 是本基准中每个参数最有效的部件。
+\item \textbf{M3 对 M0：}$+0.059$（\verdict{REJECT\_WORSE}）；\textbf{M4 对 M3：}再 $+0.220$（\verdict{REJECT\_WORSE}）。不带遗忘的四元数状态在文本上有害，加入符号通道更糟。原因在于保范状态永不遗忘：在长文本中，奇偶符号会不断随机翻转，读出 $qq^\top\cdot s$ 于是退化为噪声。
+\item \textbf{M5 对 M4：}$-0.346$（\verdict{ACCEPT}）。加上保持/重置门后，级联从最差的变体变为接近最好的变体。
+\item \textbf{M6 对 M5：}$-0.016$（\verdict{ACCEPT}）。
+\item \textbf{M6 对 M2：}留出集上 M6 低 $0.006$ bpb，但 CI 跨过 0（\verdict{INCONCLUSIVE}）；在预序后 25\% 上则 M2 更好（\verdict{REJECT\_WORSE}）。也就是说，完整 HyperWorld 与复数对角持平或略差，却多 28\% 参数，吞吐量约低 36\%。
+\end{itemize}
+
+\begin{table}[!htbp]\centering\small
+\caption{文本基准（FineWeb-Edu，600 步，3 个种子；均值与自助法 95\% CI，越低越好）。}\label{tab:stext}
+\resizebox{\textwidth}{!}{\input{generated/tab_stream_text.tex}}
+\end{table}
+
+\subsection{代码追踪：所有变体都停在“初值”捷径上}
+800 步后，所有变体的预序答案准确率在 0.31--0.38 之间，测试准确率在 0.21--0.39 之间（表~\ref{tab:scode}）。我们找到了一个捷径：“被断言的变量仍等于它的初值”。这个启发式在同一评测集上直接计算，列在表的末行。21 次运行中有 14 次在全部 5 个测试集上与它\emph{逐位相同}：M0、M1、M3 的全部种子，M4 与 M6 各 2 个种子，M2 的 1 个种子。这些模型学到的只是“忽略交换语句”。
+
+只有 M5 在 3 个种子上都高于这个启发式：L=8 时高 0.03--0.06，预序答案准确率为 0.32--0.38。M5 对 M4、M5 对 M2 的判定均为 \verdict{ACCEPT}，L=64 上也是，但差值只有 $+0.009$。M6（即 M5 加 UNGS）则把这一优势抹去（\verdict{REJECT\_WORSE}）。到 L=64 时所有变体都在 0.21--0.23，接近随机水平 0.2。也就是说，在这一预算下没有变体学会代码中的 $S_5$ 追踪。这与基准 1 一致：即便在孤立的群词上，$S_5$ 也要 20k 步，且只有部分种子成功；把它埋进需要解析的 Python 字节流只会更难。
+
+\begin{table}[!htbp]\centering\small
+\caption{代码追踪（800 步，3 个种子）的答案准确率。末行是“变量仍等于初值”的启发式，在同一评测集上直接计算。随机水平为 0.2。}\label{tab:scode}
+\resizebox{\textwidth}{!}{\input{generated/tab_stream_code.tex}}
+\end{table}
+
+\subsection{$A_5$ 重置词流：分布内学会，默认优化条件下不外推}
+\textbf{重置的消融（表~\ref{tab:sperm}）。}没有可学习重置的四元数变体在分布内就失败：M3 的预序答案准确率约 0.47，与 M0、M1 相同。这个水平只要求记住 1--2 个字母的短段。M4 更低，约 0.36。M5 加上保持/重置门后，L16 达到 0.96（3 个种子 0.93--0.99），与 M2（复数对角，1.00）同一水平。在这一任务上，M5 对 M4 的判定是 \verdict{ACCEPT}。
+
+\textbf{但没有任何变体外推。}所有变体在 L32、L64、L128 上都落在 0.13--0.28，即随机水平 0.2 附近。表~\ref{tab:sgates} 中有几条 L128 上对 M2 的 \verdict{ACCEPT}（$+0.03$ 到 $+0.07$），它们不代表追踪：M2 在长段上\emph{低于}随机（约 0.15）；而 $n=3$ 的门禁会认可任何方向一致的差异，不论多小。离随机水平只有几个百分点的差异，我们一律不解读为能力。M2 失败是理论预期内的：对角 SSM 的转移彼此交换，表示不了不可解群 $A_5$，所以 L16 上的完美只能是长度特定的查表。M5 的失败则需要解释，因为它的扫描在代数上能精确表示 $A_5$（基准 1）。
+
+\begin{table}[!htbp]\centering\small
+\caption{$A_5$ 重置词流（2000 步，批量 16，每个变体 3 个种子）。训练段 1--16 个字母，测试段前面拼一个无关段。随机水平 0.2。}\label{tab:sperm}
+\resizebox{\textwidth}{!}{\input{generated/tab_stream_perm.tex}}
+\end{table}
+
+\textbf{机制诊断 1：门没有学成触发器。}我们用 \code{run_hyperworld_reset_diag.py} 重训种子 0（结果与网格逐位相同），并在测试集上记录门值与状态（表~\ref{tab:pdiag}）。软门 M5 在 \texttt{\#} 处的 $\lambda$ 只有 0.55/0.68（两层），而不是 0；在字母上为 0.81--0.94，而不是 1。查询段内的累计保留 $\prod\lambda$ 从 L16 的 0.23 跌到 L128 的 0.015，查询处 $\|q\|$ 从 0.36 降到 0.23。也就是说，模型学到的是“遗忘较慢的指数滑动平均”：段越长，状态越接近锚点混合，读出也就越接近随机。硬门 M5h 使状态始终保持 $\|q\|=1$，但门的模式是错的，在字母上 $\lambda=1$ 的比例只有 21--35\%，于是每段内部都在不断重置，保留率为 0。这正是 3.5 节的预测：软门是压缩映射，硬门的直通梯度又不足以找到正确的离散模式。
+
+\begin{table}[!htbp]\centering\small
+\caption{重置门的机制诊断（种子 0）。$\bar\lambda$ 是保持门的平均值（1 为保持，0 为重置）；$\prod\lambda$ 是查询段内字母上门值的乘积；$\|q\|$ 为查询字节处四元数状态的平均范数。}\label{tab:pdiag}
+\input{generated/tab_perm_diag.tex}
+\end{table}
+
+\textbf{机制诊断 2：即使门完全正确，也不够。}M5o 用分隔符直接给出完美的重置，绕开了门的学习问题。它的预序准确率升到 0.87--0.94，但 L16 只有 0.50--0.63，L32 及以上仍是随机。M5o 对 M5 在 L16 上是 \verdict{REJECT\_WORSE}。原因正是 3.6 节的表示条件：生成元来自卷积与注意力之后的上下文表示，同一个字母在不同位置得到不同的旋转。完美的重置并不能把一个非同态的递推变成同态。
+
+\textbf{机制诊断 3：表示条件成立后，2000 步不够。}M5L 与 M5Lo 的转移只依赖当前字节（M5Lo 的状态在 \texttt{\#} 之后与之前的字节严格无关）。2000 步时，它们的 L16 只有 0.23--0.41，也没有外推。但它们的预序曲线在 2000 步时仍在上升（最后 25\% 的预序准确率：M5L 为 0.77--0.85，M5Lo 为 0.72--0.76）；M2 与 M5 则在约 800 步时就已饱和。基准 1 的 H 通道用了 B=256、学习率 $10^{-2}$、从 3--5 个字母开始的课程，以及最多 9 次重启，才在 $A_5$ 上 3/3 解出。所以，在这里“表示条件不够”与“训练不够”无法区分。我们为此追加了基准 3b。
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{generated/fig_stream.pdf}
+\caption{预序曲线（3 个种子平均）。左：文本 bits/byte；中：$A_5$ 重置词流的答案准确率；右：代码追踪的答案准确率。}\label{fig:stream}
+\end{figure}
+
+\subsection{基准 3b：更长训练、去掉捷径与状态探针}
+\textbf{协议。}\code{run_hyperworld_perm_long.py} 沿用基准 3 的数据生成器、模型、评估集与学习率日程，但把训练延长到 6000 步（3 倍），并加入段长课程：前 30\% 的步数只用 1--4 个字母的段，到 70\% 时线性放宽到 1--16 个字母，仿照基准 1。每 500 步在 L16 与 L64 上评估一次（图~\ref{fig:plong}）。训练结束后，我们在查询字节 \code{=} 处读取每层四元数状态的特征 $qq^\top$，按该段真实的 $A_5$ 元素分组，计算组内方差占总方差的比例 $\eta$。
+\begin{itemize}\itemsep1pt
+\item $\eta=0$ 表示状态只是群元素的函数，即递推在该长度上精确地经过 $A_5$。
+\item 若状态与元素无关，$\eta$ 的期望为 $(n-k)/(n-1)\approx0.77$，其中 $n=256$ 是测试序列数，$k\approx58$ 是不同元素数。
+\end{itemize}
+$\eta$ 先在每层 8 个通道合并后计算，再逐通道计算，取两层 16 个通道中的最小值 $\eta_{\min}$。取最小会使无信息时的数值偏低。我们用同一组标签和独立高斯特征模拟（\code{--null}，结果在 \code{perm_eta_null.json}）：此时 $\eta_{\min}$ 的均值为 0.75--0.76，1\% 分位数为 0.73--0.74。重跑 M5Lo 与 M5 的种子 0 与原运行逐位相同，因此早期运行的 $\eta_{\min}$ 取自重跑。
+
+\begin{table}[!htbp]\centering\small
+\caption{基准 3b：$A_5$ 重置词流，6000 步加段长课程，批量 16（学习率见“批量 / 学习率”列）。“预序”是最后 25\% 训练步的预序答案准确率。随机水平为 0.2。$\eta$ 为查询处四元数状态的组内方差比，0 表示精确追踪群元素，无信息时约为 0.77；$\eta_{\min}$ 的无信息 1\% 分位数约为 0.73。“--”表示该变体没有四元数状态，或该运行没有逐通道数据。}\label{tab:plong}
+\resizebox{\textwidth}{!}{\input{generated/tab_perm_long.tex}}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{generated/fig_perm_long.pdf}
+\caption{基准 3b 的测试准确率曲线（左 L16，右 L64；每 500 步评估一次）。颜色表示变体与优化配置，线型表示种子。虚线为随机水平 0.2。}\label{fig:plong}
+\end{figure}
+
+\textbf{三倍训练加课程，没有带来外推。}结果见表~\ref{tab:plong}，种子 0 与 2000 步的结果对比如下。
+\begin{itemize}\itemsep1pt
+\item L16 并不都随训练变长而上升：M5Lo 从 0.36 升到 0.81，M5o 从 0.50 升到 0.61；M5 从 0.97 降到 0.86，M5L 从 0.39 降到 0.34。
+\item M5Lo 的另两个种子仍只有 0.26--0.33。
+\item 所有运行在 L$\geq$32 上都落在 0.14--0.27，即随机水平附近。
+\end{itemize}
+
+\textbf{状态探针：四元数状态不是群元素的函数。}
+\begin{itemize}\itemsep1pt
+\item 合并的 $\eta$ 在表中所有运行、所有长度上为 0.71--0.81，与无信息值 0.77 没有区别。
+\item 逐通道 $\eta_{\min}$ 在 L16 上为 0.59--0.74，略低于高斯无信息参考的 1\% 分位数（约 0.73）；到 L128 回到 0.73--0.76。
+\item 这一偏离不能读成“部分追踪”。高斯参考低估了重尾特征下 $\eta$ 的离散度：落在单元素组里的离群序列，其组内方差为 0。M5Lo-pure 种子 2 在 L16 上是随机水平（0.20），$\eta_{\min}$ 却最低（0.59）。
+\item 稳健的结论只有一条：如果某个通道精确追踪群元素，同一元素的序列特征相同，$\eta$ 就\emph{恰好}为 0。批量 16 时，没有任何运行、任何长度、任何通道接近 0。
+\end{itemize}
+所以，批量 16 时模型在训练长度上学到的是依赖长度的近似解，而不是基准 1 那种精确的群同态。
+
+\textbf{“捷径竞争”不足以解释失败。}一个自然的解释是：流式模型里的卷积、注意力和 MLP 提供了依赖长度的捷径，梯度下降因此不使用群通道；而在基准 1 中，扫描是唯一的通路。Liu 等（ICLR 2023）证明，Transformer 会用浅层捷径模拟自动机，而这种捷径不能外推。为检验这一解释，我们去掉每层的因果卷积与 STA 注意力，得到 M5L-pure 与 M5Lo-pure（99k 参数），使递归混合器成为跨时间的唯一通路。
+\begin{itemize}\itemsep1pt
+\item M5L-pure 的 L16 从 M5L 的 0.34 升到 0.46--0.61。
+\item M5Lo-pure 的 L16 为 0.20--0.78。
+\item 但 L$\geq$32 仍全部在随机水平，L128 上的 $\eta_{\min}$ 仍是无信息水平。
+\end{itemize}
+去掉捷径后，同一个通道在训练长度上更好用，却没有学成群同态。因此在批量 16 下，捷径竞争最多只是部分原因，不能充分解释外推失败。
+
+\subsection{基准 3b 续：优化条件}
+\textbf{动机。}基准 1 与基准 3b 的另一处差别在优化条件：基准 1 的 H 通道用批量 256、学习率 $10^{-2}$；基准 3b 沿用代码追踪的批量 16、学习率 $3\times10^{-3}$。我们对 M5Lo-pure 逐步放宽，其余设置不变，各 3 个种子：(i) 只把学习率提到 $10^{-2}$；(ii) 学习率 $10^{-2}$，批量 64。
+\begin{itemize}\itemsep1pt
+\item (i) 无效：L16 降到 0.32--0.52，L$\geq$32 仍为随机水平，$\eta_{\min}$ 仍为无信息水平（表~\ref{tab:plong}）。
+\item (ii) 种子 1 学成了群同态：L16/L32/L64/L128 为 1.000/1.000/0.992/0.965，训练只见过 1--16 个字母的段。这是本轮第一个在字节流语言模型损失下外推的运行。种子 2 在第 3500--4500 步时 L64 达到 0.61--0.95，到第 5000 步又跌回随机水平。种子 0 的 L16 为 0.56，没有外推。
+\end{itemize}
+
+\textbf{$\eta$ 探针与外推一致。}种子 1 第 1 层中至少有一个四元数通道是群元素的函数：单通道最小 $\eta$ 在 L16/L32/L64/L128 上为 0.003/0.006/0.011/0.020，第 1 层合并 $\eta$ 为 0.29--0.41；第 2 层的合并与单通道 $\eta$ 都在无信息水平（0.74--0.79）。这符合 3.6 节的预期：$A_5\subset SO(3)$ 在单位四元数中提升为 120 阶的二元二十面体群，一个四元数通道就足以精确表示它。$\eta_{\min}$ 随长度从 0.003 缓慢升到 0.02，L128 准确率相应降到 0.965，说明学到的生成元不是精确的群元素，误差随词长累积。它是近似同态，而基准 1 的 H 通道在长度 1000 上仍精确。表~\ref{tab:plong} 中不外推的运行，$\eta_{\min}$ 都不低于 0.59。所以 $\eta$ 探针确实区分了“学成群同态”与“依赖长度的近似解”，可以用作判据。
+
+\textbf{复现、检查点选择与对照。}种子 2 先学到又丢失，说明只看最终检查点会低估成功率；基准 1 也是按验证集选检查点的。我们为 \code{run_hyperworld_perm_long.py} 加入 \code{--select}：每 500 步在独立的验证集（另一组随机序列，段长 24 与 48，测试集不使用这两个长度）上评估，保留最好的检查点，再在测试集上评估它与它的 $\eta$。验证评估不消耗训练用的随机数，种子 0--2 的最终检查点、$\eta$ 与学习曲线都与上一轮逐位相同。在批量 64、学习率 $10^{-2}$ 下，我们跑了 12 次：M5Lo-pure 种子 0--5（复现），M5L-pure 种子 0--2（sigmoid 软门，检验触发器条件），M5Lo 种子 0--2（保留卷积与 STA 注意力，检验捷径）。结果见表~\ref{tab:popt} 与图~\ref{fig:popt}。
+
+\begin{table}[!htbp]\centering\small
+\caption{基准 3b 的优化探针：批量 64、学习率 $10^{-2}$，6000 步加段长课程。“最终检查点”为训练结束时的模型；“按验证集选择”为验证准确率（段长 24 与 48 的均值）最高的检查点，“步”为其训练步数。$\eta_{\min}$ 为单通道组内方差比的最小值，0 表示精确追踪群元素，无信息时约为 0.75。随机水平为 0.2。}\label{tab:popt}
+\resizebox{\textwidth}{!}{\input{generated/tab_perm_opt.tex}}
+\end{table}
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\textwidth]{generated/fig_perm_opt.pdf}
+\caption{基准 3b 优化探针中 L64 测试准确率随训练步数的变化（批量 64、学习率 $10^{-2}$），每个面板一个变体，颜色表示种子，圆点为按验证集选择的检查点。虚线为随机水平 0.2。}\label{fig:popt}
+\end{figure}
+
+\textbf{结果。}
+\begin{itemize}\itemsep1pt
+\item \textbf{复现：6 个种子中有 2 个学成群同态。}按最终检查点，只有种子 1 外推。按验证集选择后，种子 1（第 5500 步）与种子 2（第 4000 步）都外推：L64 为 1.000 与 0.945，L128 为 0.984 与 0.793。验证准确率干净地把运行分成两类：这两个种子为 0.98--1.00，其余 4 个为 0.22--0.26，测试准确率在 L$\geq$32 上为 0.14--0.29。
+\item \textbf{$\eta$ 与外推一致。}这两个检查点的 $\eta_{\min}$ 在 L16--L128 上分别为 0.002--0.021 与 0.016--0.133，随长度单调上升，对应 L128 准确率的下降。其余选择检查点的 $\eta_{\min}$ 都不低于 0.61。
+\item \textbf{学会是突变，而且不稳定。}两个种子的验证准确率都在 1000 步内从随机水平升到 0.95 以上，时间都在第 3000--4000 步，正是段长课程把上限从 9 放宽到 14 的阶段。种子 2 在第 4500--5000 步之间又丢掉了这个解。种子 3 的 L16 在第 5500 步升到 0.67，最后 500 步跌回 0.24；它的最终检查点第 1 层仍有一个通道在 L16 上 $\eta=0.20$（L32 为 0.36，L128 回到 0.75），也就是说状态里仍有短程的群信息，读出却不再使用它。可见学习率 $10^{-2}$、批量 64 处在稳定性的边缘。
+\item \textbf{触发器条件：M5L-pure 为 0/3。}在相同优化条件下，sigmoid 软门的 M5L-pure 的 L16 升到 0.66--0.77（批量 16 时为 0.47--0.61），但最终与选择检查点在 L$\geq$32 上都是随机水平，验证准确率在整个训练中不超过 0.24，$\eta_{\min}$ 不低于 0.68。0/3 对 2/6 在统计上不显著（Fisher 精确检验单侧 $p=0.42$），只能说与门诊断（软门学成指数遗忘，表~\ref{tab:pdiag}）方向一致。
+\item \textbf{捷径对照：M5Lo 为 0/3。}把卷积与 STA 注意力加回去（112k 参数），在相同优化条件下，3 个种子的最终与选择检查点在 L$\geq$32 上都是随机水平（0.15--0.24），验证准确率在整个训练中不超过 0.24，选择检查点的 $\eta_{\min}$ 不低于 0.65，最终检查点在 L128 上为 0.74--0.75。它的 L16 只有 0.32--0.51，低于批量 16、学习率 $3\times10^{-3}$ 时种子 0 的 0.81。0/3 对 M5Lo-pure 的 2/6 同样不显著（单侧 $p=0.42$）；而且注意力的最优学习率可能更低，所以这一差异不能单独归因于捷径。
+\end{itemize}
+
+\textbf{这说明什么。}
+\begin{itemize}\itemsep1pt
+\item \textbf{流式边界不是绝对的。}一个 99k 参数、只用下一字节损失训练、没有任何辅助损失的字节语言模型，可以在 6000 步内学成 $A_5$ 的（近似）同态，并从 16 个字母外推到 128 个字母。前提是表示条件、触发器条件与足够的优化预算同时满足。
+\item \textbf{优化条件得到部分验证。}在 M5Lo-pure 上，批量 16、学习率 $3\times10^{-3}$ 为 0/3；批量 16、学习率 $10^{-2}$ 为 0/3；批量 64、学习率 $10^{-2}$ 为 2/6（按验证集选择）。但批量 64 在相同步数下多看了 4 倍数据，本轮无法区分是“批量更大、梯度噪声更小”还是“数据更多”起了作用。
+\item \textbf{在线学习需要“保留已学到的解”的机制。}6 个种子中有 2 个先学到群结构（种子 2）或它的短程部分（种子 3），后又丢失。基准 1 用重启与检查点选择避开了这个问题；MicroStream 式的持续流式训练没有“训练结束”这一时刻，需要在线的检查点保留、学习率衰减或权重平均，才能把突变得到的解留住。验证准确率与 $\eta$ 探针都能作为在线判据。
+\end{itemize}
+
+\subsection{判定汇总}
+下表列出预先指定的配对比较（M0--M1、M0--M2、M0--M3、M2--M3、M3--M4、M4--M5、M5--M6、M0--M6、M2--M6、M2--M5、M5--M5h、M5--M5o、M2--M5o、M5--M5L、M5o--M5Lo、M2--M5L、M2--M5Lo）在主要指标上的判定。规则与第 5、6 节相同：$n=3$ 时，\verdict{ACCEPT} 等价于三个种子全部改进。
+{\small\input{generated/tab_stream_gates.tex}}
+
+\newpage
+\barhead{回答}{08 / 四元数的红利区间}
+\section{回答备忘录的核心问题}
+备忘录第二节把 M0--M6 消融设计成二选一：要么四元数级联在流式中胜出，要么得到一个负面的边界结果。三组基准给出的答案是：红利真实存在，但它有明确的边界与前提。本轮的字节流实验大多落在边界之外；只有在 $A_5$ 词流上、三个条件同时满足时，流式模型才学成了群同态，而且 6 个种子中只有 2 个。
+
+\hd{红利在哪里}
+\begin{enumerate}\itemsep2pt
+\item \textbf{精确对称的状态追踪。}基准 1：672 个参数的单四元数通道在 $A_5$ 上 3/3 个种子外推到长度 1000；参数多 40--110 倍的复数对角 SSM 与 LSTM 接近随机。这不是调参的结果。3.1 节的论证说明，交换的对角转移在代数上表示不了不可解群。
+\item \textbf{群结构带来的不变性。}基准 2：机体系对偶四元数预测器在所有视界都优于世界系黑盒，换世界坐标后差距扩大到 22 cm 与 $54^\circ$。这是可证明的性质（3.4 节），实验只是确认它在真实数据上有用。
+\end{enumerate}
+
+\hd{边界在哪里}
+\begin{enumerate}\setcounter{enumi}{2}\itemsep2pt
+\item \textbf{自然文本：没有可测的四元数红利。}不带重置的四元数通道有害（M3、M4 均 \verdict{REJECT\_WORSE}）。加入重置后（M5/M6）与复数对角 M2 持平或略差，却多 7--28\% 参数，吞吐量更低。文本里没有需要精确群记忆的长程结构，保范状态反而成了负担。
+\item \textbf{代码追踪：800 步内无人学会 $S_5$。}21 次运行中有 14 次与“初值”启发式逐位相同。M5 是唯一在 3 个种子上都高于该启发式的变体（对 M4、M2 均 \verdict{ACCEPT}），但只高几个百分点，L=64 时所有变体都接近随机。
+\item \textbf{$A_5$ 重置词流：默认条件下外推失败。}批量 16 时，M5 与 M2 都在 L16 上达到 0.96--1.00，但没有任何变体在 L$\geq$32 上高于随机。训练延长到 6000 步、加入段长课程，再去掉卷积与注意力之后（基准 3b），批量 16 下结论不变：在查询处，没有一个四元数通道是群元素的函数。把批量提到 64、学习率提到 $10^{-2}$ 后，M5Lo-pure 的 6 个种子中有 2 个外推到 L128（按验证集选择，L128 为 0.98 与 0.79），第 1 层有一个四元数通道近似是群元素的函数（$\eta_{\min}\leq0.13$）。这是本项目中 HyperSSM 式群记忆第一次在下一字节损失下被学到，但成功率低，也不稳定。
+\end{enumerate}
+
+\hd{从失败中读出的设计规则}
+机制诊断把“结构能表示”与“流式中能学到”之间的差距拆成三个条件。前两条被违反时，我们都观察到了对应的失败机制；三条同时满足时，6 个种子中有 2 个学成：
+\begin{enumerate}\setcounter{enumi}{5}\itemsep2pt
+\item \textbf{表示条件。}转移必须只依赖当前符号（3.6 节）。在卷积与注意力之后计算生成元会破坏同态，完美的重置也挽救不了（M5o）。
+\item \textbf{触发器条件。}重置必须是 $\lambda\in\{0,1\}$ 的触发器。sigmoid 软门学成了半衰期有限的指数遗忘（表~\ref{tab:pdiag}）；直通估计的硬门则学成了错误模式。
+\item \textbf{优化条件（部分验证）。}M5Lo-pure 满足前两条，且没有捷径通路。批量 16 时，学习率 $3\times10^{-3}$ 与 $10^{-2}$ 都是 0/3；批量 64、学习率 $10^{-2}$ 时为 2/6。学会是突变：验证准确率在 1000 步内从随机水平升到 0.95 以上。它也不稳定：种子 2 学到后又丢失，只靠检查点选择才保留下来；种子 3 的 L16 升到 0.67 后也跌回随机。批量 64 在相同步数下多看 4 倍数据，本轮还不能区分批量与数据量各自的作用；在相同条件下，sigmoid 软门的 M5L-pure 为 0/3，与触发器条件一致，但样本太小，不显著。
+\end{enumerate}
+\textbf{捷径。}在相同优化条件下，把卷积与 STA 注意力加回去的 M5Lo 为 0/3，方向上与 Liu 等（ICLR 2023）的捷径论证一致。但只有 3 个种子，差异不显著，注意力的最优学习率也可能不同。所以“去掉捷径通路”只能记为可能有帮助的第四个条件，尚未验证。
+
+这三条把开放问题 V.D/V.F（群记忆加 Krohn--Rhodes 重置）具体化为可检验的工程要求。HyperSSM 在隔离群词上的结论，只有在三条都满足时才能搬到 MicroStream 式的字节流中；即使都满足，本轮也只有三分之一的种子成功。
+
+\hd{UNGS}
+排除学习率混杂后，UNGS 在文本上有小而一致的收益：M1 对 M0 为 $-0.040$ bpb，M6 对 M5 为 $-0.016$ bpb，均 \verdict{ACCEPT}。但它同时多 19--27\% 参数，我们没有做等参数对照；在代码追踪上，M6 对 M5 是 \verdict{REJECT\_WORSE}。所以 UNGS 只能记为“小的、依任务而定的、尚未与容量分离的收益”，不能记为备忘录所说的“自我演化闭环有效”。
+
+\hd{措辞}
+没有任何结果支持“AGI”。与证据相符的定位是：\emph{一个代数结构化的轻量世界模型内核}。它在精确对称与刚体不变性任务上有可证伪、可复现的结构红利。在字节流上，自然文本与代码追踪没有找到这种红利；在 $A_5$ 词流上，红利只在表示、触发器、优化三个条件同时满足时出现，且 6 个种子中只有 2 个。
+
+\newpage
+\barhead{局限}{09 / 哪些结论不能外推}
+\section{局限与下一步}
+\begin{enumerate}\itemsep2pt
+\item \textbf{规模与硬件。}全部实验在 CPU（与少量 MPS）上完成，字节模型约 10 万参数、每次训练 600--6000 步。基准 3 的 bits/byte 不能与 MicroStream 的 1.7873 nats/byte（在 CUDA 上训练的 13 MB 模型）比较。没有 Triton/CUDA 算子。
+\item \textbf{种子数与门禁。}$n=3$ 时，自助法 2.5\% 分位数等于最小的配对差，所以 ACCEPT 等价于“三个种子全部改进”。这是一个粗糙而保守的判据：它能挡住单种子的偶然，但无法区分小效应。
+\item \textbf{优化不对称。}基准 1 中 HyperWorld 模型有更多重启机会、更高学习率；虽然基线连训练长度内都没有解出，这一不对称仍应在今后补齐。
+\item \textbf{重力。}BROAD 有特权的 $z$ 轴；换世界系实验证明的是不变性，不是部署场景的精度。把重力方向作为显式输入、做 $SO(2)$ 等变版本，是更现实的下一步。
+\item \textbf{STA 与 UNGS 的移植差异。}我们的二值注意力对输入用直通估计，上游用无梯度演化的超平面；UNGS 没有移植学习率控制器。因此 M1/M6 回答的是“UNGS 模块本身在固定学习率下是否有益”，不是“MicroStream 的完整闭环是否有益”。
+\item \textbf{流式结果的范围。}批量 16 下的失败不能读成“该结构在字节流中学不到”：批量 64、学习率 $10^{-2}$ 时，M5Lo-pure 6 个种子中有 2 个外推。反过来，这一成功也只是小样本：2/6 的 95\% Clopper--Pearson 区间为 0.04--0.78；批量 64 在相同步数下多看 4 倍数据，批量与数据量相互混杂；学到的解不稳定，其中一个只靠检查点选择保留下来。M5L-pure 0/3 与捷径对照（M5Lo 0/3）都只有 3 个种子，不足以区分门的形式或捷径的影响；M5Lo 多了注意力，最优学习率可能不同。基准 3b 批量 16 时只在种子 0 上覆盖全部变体。基准 1 的批量 256 与多次重启我们没有复现。$\eta$ 的无信息参考假设特征为高斯；更稳妥的做法是在保存的特征上做置换检验。
+\item \textbf{形式化范围。}Lean 只覆盖代数恒等式与括号无关性；误差界、实现与定义的一致性没有被形式化。
+\end{enumerate}
+
+\hd{建议的下一步（按投入产出排序）}
+\begin{enumerate}\itemsep2pt
+\item 在 CUDA 机器上把 \code{hyperworld} 的扫描接入 MicroStream 训练器，在 \emph{相同学习率}、至少 3 个种子下重测 UNGS 与四元数通道；用本仓库的 \code{claim_gate} 判定。
+\item 拆开并稳住 $A_5$ 重置词流上的成功：(a) 批量 16、24000 步的数据量匹配对照，区分批量与数据量；(b) 批量 256 与多次重启，测成功率能否接近基准 1 的 3/3；(c) 学习率衰减、权重 EMA 或梯度裁剪，检验“学到又丢失”能否消除；(d) 把验证准确率与 $\eta$ 探针做成在线判据，用于持续训练中的检查点保留。每项至少 6 个种子。判据仍是 $\eta_{\min}$ 接近 0 且 L128 高于随机。这是开放问题 V.D/V.F 的最小可答形式，也是把 HyperSSM 式群记忆接入 MicroStream 前必须回答的稳定性问题。
+\item 基准 2 加入重力条件化与 MuJoCo 机械臂（关节链是对偶四元数的天然场景），并用 screw 作为强解析基线。
+\item 为 float32 Hillis--Steele 扫描给出误差上界并在 Lean 中形式化（需要 Mathlib 的实数与区间算术）。
+\end{enumerate}
+
+\newpage
+\barhead{复现}{10 / 命令、版本与来源}
+\section{复现}
+\hd{环境}
+Python 3.12.2，PyTorch 2.9.1，NumPy 2.4.0，Matplotlib 3.10.8；Lean \code{leanprover/lean4:v4.36.0}；tectonic 0.16.9。Mac mini（Apple M4，4 个性能核加 6 个能效核），macOS arm64，16 GB。同时运行超过 4--6 个训练进程时，每个进程会被调度到能效核并受热管理限速，墙钟时间不可比，故文中不报告基准 3b 的训练耗时。
+
+\hd{命令（在仓库根目录执行）}
+{\small
+\begin{verbatim}
+python3 -m unittest discover -s tests                      # 21 个测试
+PYTHONPATH=. python3 run_hyperworld_group.py --workers 8   # 基准 1，4k 步/次
+PYTHONPATH=. python3 run_hyperworld_group.py --models R+H --steps 20000 \
+    --tasks S5_8 S5_32 --tag _s5long                       # 基准 1，20k 步/次
+PYTHONPATH=. python3 run_hyperworld_se3.py --workers 3  # 基准 2（--from-log 复用结果）
+PYTHONPATH=. python3 run_hyperworld_stream.py --workers 3 \
+    --bench text,code --text-steps 600 --code-steps 800  # 基准 3
+PYTHONPATH=. python3 run_hyperworld_stream.py --workers 3 --bench perm \
+    --variants M0,M1,M2,M3,M4,M5,M5h,M6,M5o,M5L,M5Lo \
+    --perm-steps 2000                                    # 基准 3
+PYTHONPATH=. python3 run_hyperworld_reset_diag.py M5 M5h   # 门的机制诊断
+PYTHONPATH=. python3 run_hyperworld_perm_long.py --steps 6000 \
+    --runs M2:0 M5:0 M5L:0 M5o:0 M5Lo:0 M5Lo:1 M5Lo:2      # 基准 3b
+PYTHONPATH=. python3 run_hyperworld_perm_long.py --steps 6000 \
+    --runs M5L-pure:0 M5L-pure:1 M5L-pure:2 \
+           M5Lo-pure:0 M5Lo-pure:1 M5Lo-pure:2              # 基准 3b：纯递归
+PYTHONPATH=. python3 run_hyperworld_perm_long.py --steps 6000 \
+    --runs M5Lo:0 M5:0 \
+    --out reports/hyperworld_20261127/results/perm_long_eta.jsonl
+PYTHONPATH=. python3 run_hyperworld_perm_long.py --null    # eta 的无信息参考
+PYTHONPATH=. python3 run_hyperworld_perm_long.py --steps 6000 \
+    --lr 1e-2 [--batch 64] --runs M5Lo-pure:0 M5Lo-pure:1 M5Lo-pure:2 \
+    --out reports/hyperworld_20261127/results/perm_long_opt.jsonl
+PYTHONPATH=. python3 run_hyperworld_perm_long.py --steps 6000 \
+    --lr 1e-2 --batch 64 --select \
+    --runs M5Lo-pure:0 ... M5Lo-pure:5 M5L-pure:0 M5L-pure:1 \
+           M5L-pure:2 M5Lo:0 M5Lo:1 M5Lo:2 \
+    --out reports/hyperworld_20261127/results/perm_long_sel.jsonl
+PYTHONPATH=. python3 make_hyperworld_assets.py   # 生成全部表格与图
+cd hyperworld_lean && ~/.elan/bin/lake build                # Lean 4
+\end{verbatim}}
+结果文件（\code{group_runs.jsonl}、\code{se3_results.json}、\code{stream_runs.jsonl}、\code{perm_reset_diag.json}、\code{perm_long.jsonl}、\code{perm_long_opt.jsonl}、\code{perm_long_sel.jsonl} 等）位于报告目录的 \code{results/} 下；表格与图由 \code{make_hyperworld_assets.py} 从这些文件生成，未手工编辑任何数字。
+
+\hd{数据与上游来源}
+\begin{itemize}\itemsep1pt
+\item HyperSSM：\code{anifshikder/HyperSSM} @ \code{787fe108b411413b92fbb8022d659dac95ec1de6}，MIT。
+\item H2Q-MicroStream：\code{makai891124-prog/H2Q-MicroStream} @ \code{f5be546}，MIT；H2Q-Evo：\code{makai891124-prog/H2Q-Evo} @ \code{0c15c8e}。
+\item BROAD：14 个 HDF5 试次，SHA 校验后缓存于 \code{data/broad_hdf5/}。
+\item FineWeb-Edu：第 0--1299 行，sha256 \code{6faf40e9cb77...c0cecc8ba}，ODC-By 1.0。
+\end{itemize}
+
+\hd{参考文献}
+{\small
+\begin{enumerate}\itemsep1pt
+\item A.~N.~Shikder, R.~Dey, J.~Mináč, L.~E.~Muller, \emph{Symmetry in Time: A Representation Theory of Linear Recurrent Memory}, arXiv:2611.17162 (2026-11-12)，及其伴随代码 HyperSSM @ \code{787fe108}。
+\item Mamba-3, arXiv:2603.15569 (2026)。
+\item TheoPhysEval, arXiv:2610.16733 (2026)。
+\item Quanta Magazine（2026-09-08）、Science News、Al Jazeera（2026-10-27）关于 OpenAI 数学结果的报道。
+\item M.~Rubinstein 整理的 Alpöge--Claude GRH 资料页（math.uwaterloo.ca/\textasciitilde mrubinst/alpoge\_claude\_grh）。
+\item BROAD: Berlin Robust Orientation Estimation Assessment Dataset（Laidig et al.）。
+\item FineWeb-Edu（HuggingFaceFW），ODC-By 1.0。
+\item K.~Krohn, J.~Rhodes, Algebraic theory of machines I, \emph{Trans. AMS} 116 (1965)。
+\item B.~Liu, J.~T.~Ash, S.~Goel, A.~Krishnamurthy, C.~Zhang, \emph{Transformers Learn Shortcuts to Automata}, ICLR 2023 (arXiv:2210.10749)。
+\end{enumerate}}
+
+\end{document}

@@ -1,0 +1,6 @@
+{"task": "S5_8", "model": "R+H", "seed": 0, "val_40_256": 1.0, "test_256_1000": 1.0, "attempts": 5, "params": 2587, "lr": 0.01, "steps_per_attempt": 20000, "seconds": 182.8}
+{"task": "S5_32", "model": "R+H", "seed": 0, "val_40_256": 1.0, "test_256_1000": 0.94140625, "attempts": 9, "params": 2755, "lr": 0.01, "steps_per_attempt": 20000, "seconds": 349.7}
+{"task": "S5_8", "model": "R+H", "seed": 2, "val_40_256": 0.03125, "test_256_1000": 0.01953125, "attempts": 9, "params": 2587, "lr": 0.01, "steps_per_attempt": 20000, "seconds": 355.6}
+{"task": "S5_8", "model": "R+H", "seed": 1, "val_40_256": 0.03125, "test_256_1000": 0.017578125, "attempts": 9, "params": 2587, "lr": 0.01, "steps_per_attempt": 20000, "seconds": 355.7}
+{"task": "S5_32", "model": "R+H", "seed": 2, "val_40_256": 0.02734375, "test_256_1000": 0.009765625, "attempts": 9, "params": 2755, "lr": 0.01, "steps_per_attempt": 20000, "seconds": 377.8}
+{"task": "S5_32", "model": "R+H", "seed": 1, "val_40_256": 0.02734375, "test_256_1000": 0.0078125, "attempts": 9, "params": 2755, "lr": 0.01, "steps_per_attempt": 20000, "seconds": 378.0}

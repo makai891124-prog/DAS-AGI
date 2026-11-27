@@ -1,0 +1,103 @@
+\begin{longtable}{lllrll}
+\caption{字节流基准的预先指定配对比较（$n=3$ 个种子）。}\label{tab:sgates}\\
+\toprule
+基准 & 对比 & 指标 & 改进 & 95\% CI & 判定 \\
+\midrule
+\endfirsthead
+\toprule
+基准 & 对比 & 指标 & 改进 & 95\% CI & 判定 \\
+\midrule
+\endhead
+text & M1 vs M0 & \code{preq_bpb_last25} & +0.043 & [+0.035, +0.051] & \code{ACCEPT} \\
+text & M1 vs M0 & \code{held_bpb_T1024} & +0.040 & [+0.034, +0.047] & \code{ACCEPT} \\
+text & M2 vs M0 & \code{preq_bpb_last25} & +0.144 & [+0.135, +0.155] & \code{ACCEPT} \\
+text & M2 vs M0 & \code{held_bpb_T1024} & +0.078 & [+0.070, +0.087] & \code{ACCEPT} \\
+text & M3 vs M0 & \code{preq_bpb_last25} & -0.087 & [-0.099, -0.074] & \code{REJECT_WORSE} \\
+text & M3 vs M0 & \code{held_bpb_T1024} & -0.059 & [-0.072, -0.043] & \code{REJECT_WORSE} \\
+text & M3 vs M2 & \code{preq_bpb_last25} & -0.231 & [-0.234, -0.229] & \code{REJECT_WORSE} \\
+text & M3 vs M2 & \code{held_bpb_T1024} & -0.137 & [-0.149, -0.130] & \code{REJECT_WORSE} \\
+text & M4 vs M3 & \code{preq_bpb_last25} & -0.332 & [-0.381, -0.306] & \code{REJECT_WORSE} \\
+text & M4 vs M3 & \code{held_bpb_T1024} & -0.220 & [-0.247, -0.204] & \code{REJECT_WORSE} \\
+text & M5 vs M4 & \code{preq_bpb_last25} & +0.511 & [+0.479, +0.574] & \code{ACCEPT} \\
+text & M5 vs M4 & \code{held_bpb_T1024} & +0.346 & [+0.337, +0.365] & \code{ACCEPT} \\
+text & M6 vs M5 & \code{preq_bpb_last25} & +0.034 & [+0.019, +0.043] & \code{ACCEPT} \\
+text & M6 vs M5 & \code{held_bpb_T1024} & +0.016 & [+0.006, +0.027] & \code{ACCEPT} \\
+text & M6 vs M0 & \code{preq_bpb_last25} & +0.127 & [+0.117, +0.139] & \code{ACCEPT} \\
+text & M6 vs M0 & \code{held_bpb_T1024} & +0.084 & [+0.062, +0.106] & \code{ACCEPT} \\
+text & M6 vs M2 & \code{preq_bpb_last25} & -0.018 & [-0.019, -0.016] & \code{REJECT_WORSE} \\
+text & M6 vs M2 & \code{held_bpb_T1024} & +0.006 & [-0.007, +0.019] & \code{INCONCLUSIVE} \\
+text & M5 vs M2 & \code{preq_bpb_last25} & -0.052 & [-0.061, -0.038] & \code{REJECT_WORSE} \\
+text & M5 vs M2 & \code{held_bpb_T1024} & -0.010 & [-0.020, +0.003] & \code{INCONCLUSIVE} \\
+code & M1 vs M0 & \code{preq_answer_acc_last25} & -0.000 & [-0.000, -0.000] & \code{REJECT_WORSE} \\
+code & M1 vs M0 & \code{L64.acc} & +0.000 & [+0.000, +0.000] & \code{INCONCLUSIVE} \\
+code & M2 vs M0 & \code{preq_answer_acc_last25} & +0.007 & [+0.000, +0.016] & \code{ACCEPT} \\
+code & M2 vs M0 & \code{L64.acc} & +0.001 & [+0.000, +0.002] & \code{INCONCLUSIVE} \\
+code & M3 vs M0 & \code{preq_answer_acc_last25} & -0.000 & [-0.000, +0.000] & \code{INCONCLUSIVE} \\
+code & M3 vs M0 & \code{L64.acc} & +0.000 & [+0.000, +0.000] & \code{INCONCLUSIVE} \\
+code & M3 vs M2 & \code{preq_answer_acc_last25} & -0.007 & [-0.016, -0.000] & \code{REJECT_WORSE} \\
+code & M3 vs M2 & \code{L64.acc} & -0.001 & [-0.002, +0.000] & \code{INCONCLUSIVE} \\
+code & M4 vs M3 & \code{preq_answer_acc_last25} & -0.000 & [-0.001, +0.000] & \code{INCONCLUSIVE} \\
+code & M4 vs M3 & \code{L64.acc} & -0.000 & [-0.001, +0.000] & \code{INCONCLUSIVE} \\
+code & M5 vs M4 & \code{preq_answer_acc_last25} & +0.047 & [+0.017, +0.068] & \code{ACCEPT} \\
+code & M5 vs M4 & \code{L64.acc} & +0.009 & [+0.005, +0.011] & \code{ACCEPT} \\
+code & M6 vs M5 & \code{preq_answer_acc_last25} & -0.044 & [-0.068, -0.017] & \code{REJECT_WORSE} \\
+code & M6 vs M5 & \code{L64.acc} & -0.009 & [-0.013, -0.005] & \code{REJECT_WORSE} \\
+code & M6 vs M0 & \code{preq_answer_acc_last25} & +0.002 & [-0.000, +0.006] & \code{INCONCLUSIVE} \\
+code & M6 vs M0 & \code{L64.acc} & -0.000 & [-0.001, +0.000] & \code{INCONCLUSIVE} \\
+code & M6 vs M2 & \code{preq_answer_acc_last25} & -0.005 & [-0.016, +0.006] & \code{INCONCLUSIVE} \\
+code & M6 vs M2 & \code{L64.acc} & -0.001 & [-0.002, -0.000] & \code{REJECT_WORSE} \\
+code & M5 vs M2 & \code{preq_answer_acc_last25} & +0.039 & [+0.013, +0.054] & \code{ACCEPT} \\
+code & M5 vs M2 & \code{L64.acc} & +0.008 & [+0.003, +0.011] & \code{ACCEPT} \\
+perm & M1 vs M0 & \code{preq_answer_acc_last25} & -0.002 & [-0.003, -0.002] & \code{REJECT_WORSE} \\
+perm & M1 vs M0 & \code{L64.acc} & +0.005 & [-0.016, +0.020] & \code{INCONCLUSIVE} \\
+perm & M1 vs M0 & \code{L128.acc} & -0.009 & [-0.016, -0.004] & \code{REJECT_WORSE} \\
+perm & M2 vs M0 & \code{preq_answer_acc_last25} & +0.497 & [+0.496, +0.498] & \code{ACCEPT} \\
+perm & M2 vs M0 & \code{L64.acc} & +0.004 & [+0.000, +0.008] & \code{INCONCLUSIVE} \\
+perm & M2 vs M0 & \code{L128.acc} & -0.052 & [-0.074, -0.035] & \code{REJECT_WORSE} \\
+perm & M3 vs M0 & \code{preq_answer_acc_last25} & -0.006 & [-0.007, -0.005] & \code{REJECT_WORSE} \\
+perm & M3 vs M0 & \code{L64.acc} & +0.017 & [-0.016, +0.055] & \code{INCONCLUSIVE} \\
+perm & M3 vs M0 & \code{L128.acc} & +0.025 & [+0.008, +0.059] & \code{ACCEPT} \\
+perm & M3 vs M2 & \code{preq_answer_acc_last25} & -0.503 & [-0.504, -0.503] & \code{REJECT_WORSE} \\
+perm & M3 vs M2 & \code{L64.acc} & +0.013 & [-0.016, +0.047] & \code{INCONCLUSIVE} \\
+perm & M3 vs M2 & \code{L128.acc} & +0.077 & [+0.055, +0.094] & \code{ACCEPT} \\
+perm & M4 vs M3 & \code{preq_answer_acc_last25} & -0.105 & [-0.151, -0.036] & \code{REJECT_WORSE} \\
+perm & M4 vs M3 & \code{L64.acc} & +0.008 & [-0.027, +0.039] & \code{INCONCLUSIVE} \\
+perm & M4 vs M3 & \code{L128.acc} & -0.008 & [-0.027, +0.004] & \code{INCONCLUSIVE} \\
+perm & M5 vs M4 & \code{preq_answer_acc_last25} & +0.605 & [+0.537, +0.650] & \code{ACCEPT} \\
+perm & M5 vs M4 & \code{L64.acc} & -0.001 & [-0.043, +0.027] & \code{INCONCLUSIVE} \\
+perm & M5 vs M4 & \code{L128.acc} & -0.038 & [-0.059, -0.023] & \code{REJECT_WORSE} \\
+perm & M6 vs M5 & \code{preq_answer_acc_last25} & -0.001 & [-0.004, +0.001] & \code{INCONCLUSIVE} \\
+perm & M6 vs M5 & \code{L64.acc} & -0.030 & [-0.039, -0.016] & \code{REJECT_WORSE} \\
+perm & M6 vs M5 & \code{L128.acc} & -0.001 & [-0.012, +0.008] & \code{INCONCLUSIVE} \\
+perm & M6 vs M0 & \code{preq_answer_acc_last25} & +0.493 & [+0.489, +0.496] & \code{ACCEPT} \\
+perm & M6 vs M0 & \code{L64.acc} & -0.007 & [-0.012, +0.000] & \code{INCONCLUSIVE} \\
+perm & M6 vs M0 & \code{L128.acc} & -0.022 & [-0.035, +0.000] & \code{INCONCLUSIVE} \\
+perm & M6 vs M2 & \code{preq_answer_acc_last25} & -0.004 & [-0.007, -0.002] & \code{REJECT_WORSE} \\
+perm & M6 vs M2 & \code{L64.acc} & -0.010 & [-0.012, -0.008] & \code{REJECT_WORSE} \\
+perm & M6 vs M2 & \code{L128.acc} & +0.030 & [+0.016, +0.039] & \code{ACCEPT} \\
+perm & M5 vs M2 & \code{preq_answer_acc_last25} & -0.003 & [-0.004, -0.002] & \code{REJECT_WORSE} \\
+perm & M5 vs M2 & \code{L64.acc} & +0.020 & [+0.004, +0.031] & \code{ACCEPT} \\
+perm & M5 vs M2 & \code{L128.acc} & +0.031 & [+0.027, +0.035] & \code{ACCEPT} \\
+perm & M5h vs M5 & \code{preq_answer_acc_last25} & -0.371 & [-0.379, -0.363] & \code{REJECT_WORSE} \\
+perm & M5h vs M5 & \code{L64.acc} & +0.014 & [-0.031, +0.047] & \code{INCONCLUSIVE} \\
+perm & M5h vs M5 & \code{L128.acc} & +0.004 & [-0.012, +0.027] & \code{INCONCLUSIVE} \\
+perm & M5o vs M5 & \code{preq_answer_acc_last25} & -0.071 & [-0.103, -0.030] & \code{REJECT_WORSE} \\
+perm & M5o vs M5 & \code{L64.acc} & -0.008 & [-0.043, +0.020] & \code{INCONCLUSIVE} \\
+perm & M5o vs M5 & \code{L128.acc} & +0.039 & [+0.012, +0.062] & \code{ACCEPT} \\
+perm & M5o vs M2 & \code{preq_answer_acc_last25} & -0.074 & [-0.105, -0.033] & \code{REJECT_WORSE} \\
+perm & M5o vs M2 & \code{L64.acc} & +0.012 & [-0.012, +0.043] & \code{INCONCLUSIVE} \\
+perm & M5o vs M2 & \code{L128.acc} & +0.070 & [+0.043, +0.098] & \code{ACCEPT} \\
+perm & M5L vs M5 & \code{preq_answer_acc_last25} & -0.154 & [-0.194, -0.123] & \code{REJECT_WORSE} \\
+perm & M5L vs M5 & \code{L64.acc} & +0.022 & [-0.008, +0.039] & \code{INCONCLUSIVE} \\
+perm & M5L vs M5 & \code{L128.acc} & +0.017 & [-0.004, +0.035] & \code{INCONCLUSIVE} \\
+perm & M5Lo vs M5o & \code{preq_answer_acc_last25} & -0.153 & [-0.223, -0.105] & \code{REJECT_WORSE} \\
+perm & M5Lo vs M5o & \code{L64.acc} & +0.009 & [-0.008, +0.031] & \code{INCONCLUSIVE} \\
+perm & M5Lo vs M5o & \code{L128.acc} & +0.000 & [-0.047, +0.062] & \code{INCONCLUSIVE} \\
+perm & M5L vs M2 & \code{preq_answer_acc_last25} & -0.157 & [-0.198, -0.125] & \code{REJECT_WORSE} \\
+perm & M5L vs M2 & \code{L64.acc} & +0.042 & [+0.023, +0.059] & \code{ACCEPT} \\
+perm & M5L vs M2 & \code{L128.acc} & +0.048 & [+0.027, +0.062] & \code{ACCEPT} \\
+perm & M5Lo vs M2 & \code{preq_answer_acc_last25} & -0.227 & [-0.256, -0.210] & \code{REJECT_WORSE} \\
+perm & M5Lo vs M2 & \code{L64.acc} & +0.021 & [+0.008, +0.035] & \code{ACCEPT} \\
+perm & M5Lo vs M2 & \code{L128.acc} & +0.070 & [+0.023, +0.105] & \code{ACCEPT} \\
+\bottomrule
+\end{longtable}

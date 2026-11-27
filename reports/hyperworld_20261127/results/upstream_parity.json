@@ -1,0 +1,6 @@
+{
+ "upstream": "github.com/anifshikder/HyperSSM @ 787fe108b411413b92fbb8022d659dac95ec1de6 (MIT)",
+ "tasks_identical_3_seeds_len3_300": {"A5_2": true, "A5_8": true, "S5_2": true, "S5_8": true, "S5_32": true},
+ "model_parity_S5_32_R_H_stack_max_abs_logit_diff": 2.7120113372802734e-06,
+ "note": "Same generator weights copied into hyperworld.models.HyperWorldSeq; float32, 32 sequences of length 3-200."
+}
