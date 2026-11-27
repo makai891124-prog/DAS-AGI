@@ -30,7 +30,7 @@ with open(os.path.join(HERE, "metrics.json"), encoding="utf-8") as fh:
 
 def save(fig, name):
     fig.tight_layout()
-    fig.savefig(os.path.join(OUT, name))
+    fig.savefig(os.path.join(OUT, name), metadata={"CreationDate": None})
     plt.close(fig)
 
 
