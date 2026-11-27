@@ -1,0 +1,172 @@
+{
+ "tool": "xcrun llvm-objdump",
+ "objects": {
+  "kernels.o": {
+   "ltmp0": {
+    "instructions": 4,
+    "required_fp": {
+     "fadd": 0,
+     "fmul": 0,
+     "fmla": 0,
+     "fcvt": 0
+    },
+    "any_fp": 0,
+    "fp_mnemonics": [],
+    "cond_branches": 0,
+    "bsl_bit_bif": 0,
+    "eor3": 0,
+    "tbl": 0,
+    "cnt": 0,
+    "hot": false
+   },
+   "btec2::single_sbuf_bytes(btec2::Single const&)": {
+    "instructions": 3,
+    "required_fp": {
+     "fadd": 0,
+     "fmul": 0,
+     "fmla": 0,
+     "fcvt": 0
+    },
+    "any_fp": 0,
+    "fp_mnemonics": [],
+    "cond_branches": 0,
+    "bsl_bit_bif": 0,
+    "eor3": 0,
+    "tbl": 0,
+    "cnt": 0,
+    "hot": false
+   },
+   "btec2::net_slot_words(btec2::Net const&)": {
+    "instructions": 4,
+    "required_fp": {
+     "fadd": 0,
+     "fmul": 0,
+     "fmla": 0,
+     "fcvt": 0
+    },
+    "any_fp": 0,
+    "fp_mnemonics": [],
+    "cond_branches": 0,
+    "bsl_bit_bif": 0,
+    "eor3": 0,
+    "tbl": 0,
+    "cnt": 0,
+    "hot": false
+   },
+   "btec2::single_init(btec2::Single const&, unsigned long long*, unsigned char*)": {
+    "instructions": 21,
+    "required_fp": {
+     "fadd": 0,
+     "fmul": 0,
+     "fmla": 0,
+     "fcvt": 0
+    },
+    "any_fp": 0,
+    "fp_mnemonics": [],
+    "cond_branches": 0,
+    "bsl_bit_bif": 0,
+    "eor3": 0,
+    "tbl": 0,
+    "cnt": 0,
+    "hot": false
+   },
+   "btec2::single_scores(btec2::Single const&, unsigned char const*, unsigned long long*, unsigned char*, unsigned int*)": {
+    "instructions": 502,
+    "required_fp": {
+     "fadd": 0,
+     "fmul": 0,
+     "fmla": 0,
+     "fcvt": 0
+    },
+    "any_fp": 0,
+    "fp_mnemonics": [],
+    "cond_branches": 28,
+    "bsl_bit_bif": 14,
+    "eor3": 0,
+    "tbl": 20,
+    "cnt": 0,
+    "hot": true
+   },
+   "btec2::single_predict(btec2::Single const&, unsigned char const*, unsigned long long*, unsigned char*)": {
+    "instructions": 38,
+    "required_fp": {
+     "fadd": 0,
+     "fmul": 0,
+     "fmla": 0,
+     "fcvt": 0
+    },
+    "any_fp": 0,
+    "fp_mnemonics": [],
+    "cond_branches": 3,
+    "bsl_bit_bif": 0,
+    "eor3": 0,
+    "tbl": 0,
+    "cnt": 0,
+    "hot": true
+   },
+   "btec2::transpose64(unsigned long long*)": {
+    "instructions": 220,
+    "required_fp": {
+     "fadd": 0,
+     "fmul": 0,
+     "fmla": 0,
+     "fcvt": 0
+    },
+    "any_fp": 0,
+    "fp_mnemonics": [],
+    "cond_branches": 5,
+    "bsl_bit_bif": 0,
+    "eor3": 0,
+    "tbl": 0,
+    "cnt": 0,
+    "hot": true
+   },
+   "btec2::net_block(btec2::Net const&, unsigned char const*, unsigned int, unsigned int, unsigned long long*, unsigned char*)": {
+    "instructions": 467,
+    "required_fp": {
+     "fadd": 0,
+     "fmul": 0,
+     "fmla": 0,
+     "fcvt": 0
+    },
+    "any_fp": 0,
+    "fp_mnemonics": [],
+    "cond_branches": 22,
+    "bsl_bit_bif": 14,
+    "eor3": 0,
+    "tbl": 0,
+    "cnt": 0,
+    "hot": true
+   },
+   "btec2::net_block_counts(btec2::Net const&, unsigned long long const*, unsigned int, unsigned int*)": {
+    "instructions": 92,
+    "required_fp": {
+     "fadd": 0,
+     "fmul": 0,
+     "fmla": 0,
+     "fcvt": 0
+    },
+    "any_fp": 0,
+    "fp_mnemonics": [],
+    "cond_branches": 10,
+    "bsl_bit_bif": 0,
+    "eor3": 0,
+    "tbl": 0,
+    "cnt": 0,
+    "hot": true
+   }
+  }
+ },
+ "hot_functions": [
+  "btec2::net_block(btec2::Net const&, unsigned char const*, unsigned int, unsigned int, unsigned long long*, unsigned char*)",
+  "btec2::net_block_counts(btec2::Net const&, unsigned long long const*, unsigned int, unsigned int*)",
+  "btec2::single_predict(btec2::Single const&, unsigned char const*, unsigned long long*, unsigned char*)",
+  "btec2::single_scores(btec2::Single const&, unsigned char const*, unsigned long long*, unsigned char*, unsigned int*)",
+  "btec2::transpose64(unsigned long long*)"
+ ],
+ "hot_required_fp_total": 0,
+ "hot_any_fp_total": 0,
+ "object_any_fp_total": 0,
+ "metal_shader_fp_tokens": [],
+ "gate1_pass": true
+}

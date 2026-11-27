@@ -1,0 +1,396 @@
+{
+ "task": "jets",
+ "machine": {
+  "model": "Mac16,10",
+  "cpu": "Apple M4",
+  "macos": "27.2.1",
+  "torch": "2.9.1",
+  "python": "3.12.2"
+ },
+ "load_before": [
+  3.927734375,
+  4.02099609375,
+  3.50341796875
+ ],
+ "started": "2026-11-28 03:32:53",
+ "btec": {
+  "model": "runs/jet_a.btec",
+  "file_bytes": 64064,
+  "single_ops": [
+   0,
+   0,
+   4059
+  ],
+  "net_ops": 7761,
+  "rows": 166000,
+  "latency_ns": {
+   "stream_rows": 2016.075,
+   "hot_same_row": 2026.88
+  },
+  "backends": {
+   "single": {
+    "rows_per_s": 509727,
+    "accuracy": 0.742307,
+    "matches_first": true,
+    "threads": 0
+   },
+   "single-mt": {
+    "rows_per_s": 2950951,
+    "accuracy": 0.742307,
+    "matches_first": true,
+    "threads": 0
+   },
+   "batch": {
+    "rows_per_s": 97295956,
+    "accuracy": 0.742307,
+    "matches_first": true,
+    "threads": 0
+   },
+   "metal": {
+    "rows_per_s": 28092313,
+    "accuracy": 0.742307,
+    "matches_first": true,
+    "threads": 0
+   },
+   "batch-1thread": {
+    "rows_per_s": 18126298,
+    "accuracy": 0.742307,
+    "matches_first": true,
+    "threads": 1
+   }
+  }
+ },
+ "torch": [
+  {
+   "name": "mlp_therm_2000x2000x2000x2000",
+   "params": 12530005,
+   "fp32_bytes": 50120020,
+   "test_acc_fp32": 0.7514578313253012,
+   "throughput": [
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 256,
+     "resident": false,
+     "rows": 332000,
+     "samples_per_s": 56567.366941997374,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 256,
+     "resident": true,
+     "rows": 332000,
+     "samples_per_s": 56589.4272420849,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 332000,
+     "samples_per_s": 64070.53729551154,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 332000,
+     "samples_per_s": 64407.80591658993,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 166000,
+     "samples_per_s": 64531.54191328519,
+     "threads": 1
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 166000,
+     "samples_per_s": 64495.411792519924,
+     "threads": 1
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 1162000,
+     "samples_per_s": 107116.48214539597
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 1162000,
+     "samples_per_s": 107100.61812850379
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1162000,
+     "samples_per_s": 93142.08750550852
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 65536,
+     "resident": true,
+     "rows": 1162000,
+     "samples_per_s": 93089.01081642642
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": false,
+     "rows": 1162000,
+     "samples_per_s": 119474.04123785353
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": true,
+     "rows": 1162000,
+     "samples_per_s": 122760.77142572624
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1162000,
+     "samples_per_s": 115615.47370442087
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": true,
+     "rows": 1162000,
+     "samples_per_s": 115269.88061310432
+    }
+   ],
+   "single_cpu_fp32_batch1": {
+    "device": "cpu",
+    "dtype": "float32",
+    "batch": 1,
+    "p50_ns": 729250,
+    "p99_ns": 1020755,
+    "mean_ns": 757928
+   }
+  },
+  {
+   "name": "hls4ml_mlp_float",
+   "params": 4389,
+   "fp32_bytes": 17556,
+   "test_acc_fp32": 0.7653012048192771,
+   "throughput": [
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 256,
+     "resident": false,
+     "rows": 332000,
+     "samples_per_s": 6895751.9946009945,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 256,
+     "resident": true,
+     "rows": 332000,
+     "samples_per_s": 6929702.013544339,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 332000,
+     "samples_per_s": 15394275.685566878,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 332000,
+     "samples_per_s": 15366487.485616006,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 166000,
+     "samples_per_s": 19139952.0214102,
+     "threads": 1
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 166000,
+     "samples_per_s": 19048073.66531798,
+     "threads": 1
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 1162000,
+     "samples_per_s": 5550271.572841975
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 1162000,
+     "samples_per_s": 14746091.467247583
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1162000,
+     "samples_per_s": 15612491.406534586
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 65536,
+     "resident": true,
+     "rows": 1162000,
+     "samples_per_s": 17349088.276021734
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": false,
+     "rows": 1162000,
+     "samples_per_s": 7034214.120893373
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": true,
+     "rows": 1162000,
+     "samples_per_s": 16307179.433817977
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1162000,
+     "samples_per_s": 21488060.38631019
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": true,
+     "rows": 1162000,
+     "samples_per_s": 25545900.72971123
+    }
+   ],
+   "single_cpu_fp32_batch1": {
+    "device": "cpu",
+    "dtype": "float32",
+    "batch": 1,
+    "p50_ns": 17084,
+    "p99_ns": 20166,
+    "mean_ns": 17246
+   }
+  }
+ ],
+ "load_after": [
+  2.65283203125,
+  2.94677734375,
+  3.158203125
+ ],
+ "summary": {
+  "btec_best_backend": "batch",
+  "btec_best_rows_per_s": 97295956,
+  "btec_batch_1thread_rows_per_s": 18126298,
+  "btec_latency_ns": {
+   "stream_rows": 2016.075,
+   "hot_same_row": 2026.88
+  },
+  "btec_bytes": 64064,
+  "vs": {
+   "mlp_therm_2000x2000x2000x2000": {
+    "torch_best": {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": true,
+     "rows": 1162000,
+     "samples_per_s": 122760.77142572624
+    },
+    "torch_best_host_input": {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": false,
+     "rows": 1162000,
+     "samples_per_s": 119474.04123785353
+    },
+    "speedup_vs_best": 792.5655310733105,
+    "speedup_vs_best_host_input": 814.3690042785065,
+    "speedup_single_core": 280.8905143527698,
+    "latency_speedup_vs_cpu_fp32_batch1": 361.7176940342001,
+    "size_ratio_fp32_over_btec": 782.3429695304695
+   },
+   "hls4ml_mlp_float": {
+    "torch_best": {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": true,
+     "rows": 1162000,
+     "samples_per_s": 25545900.72971123
+    },
+    "torch_best_host_input": {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1162000,
+     "samples_per_s": 21488060.38631019
+    },
+    "speedup_vs_best": 3.8086719677431327,
+    "speedup_vs_best_host_input": 4.527907789294291,
+    "speedup_single_core": 0.9470398870239427,
+    "latency_speedup_vs_cpu_fp32_batch1": 8.473891100281488,
+    "size_ratio_fp32_over_btec": 0.27403846153846156
+   }
+  }
+ }
+}

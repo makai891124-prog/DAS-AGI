@@ -37,7 +37,7 @@ With the specified Lean toolchain installed, run `cd hyperworld_lean && lake bui
 
 ## Privacy and scope
 
-This repository contains source, tests, design notes and a dataset file manifest. It does not contain personal profiles, prior conversations, state, logs, model weights, raw datasets, collected papers, or workstation automation. Historical corpus-dependent checks and replay commands require inputs that are **not** distributed here.
+This repository contains source, tests, design notes, a dataset file manifest and two small trained BTEC logic circuits (`btec/models/*.btec`, under 64 KB each, trained only on the public datasets named in [third-party notices](./THIRD_PARTY.md)). It does not contain personal profiles, prior conversations, state, logs, other model weights, raw datasets, collected papers, or workstation automation. Historical corpus-dependent checks and replay commands require inputs that are **not** distributed here.
 
 The offline quick start does not use a cloud model. The optional DeepSeek integration takes `DEEPSEEK_API_KEY` from the process environment; when enabled, prompts and retrieved context may go to the provider. Run file-access and code-evolution experiments only with trusted inputs in a disposable environment without private files or credentials. The Python code evaluator is **not** a security sandbox.
 
@@ -52,3 +52,7 @@ Contributions are welcome from people using any tools. For a new mechanism, incl
 The [binary transition engine](./native/README.md) runs bounded Q8 and compiled Boolean pattern inference without Python at runtime. It includes a [verified Apple M4 build](./native/prebuilt/macos-m4/), a CPU library for batched inference and a Metal backend. The [evaluation report / 中文评估](./native/evaluation.md) publishes the baselines, raw timings and cases where native execution is slower. For existing Python application modules, see the separate [project AOT build profile](./native_aot/). The original quick start remains the default.
 
 The optional [M4 specialization and recognition study / 中文实验报告](./native/m4/README.md) adds exact 4096-bit recall with NEON, SME2 BMOPA and persistent Metal, and a four-feature SME2 LUTI4 rule compiler. A held-out digits task separates speed from accuracy; the [raw samples](./native/measurements/m4-recall.json) include the million-record scan that did **not** meet a 1 ms target.
+
+## BTEC bit-stream logic circuits (optional)
+
+[BTEC](./btec/README.md) implements the [agent specification](./btec/AGENTS.md) for training differentiable logic-gate networks on bit-encoded scientific data. Trained networks are collapsed into fixed 64-bit-frame `.btec` files and run by a C++20/NEON runtime with no floating-point instructions in its compiled kernels, plus a Metal backend. A dependency-free MCP server exposes four tools. It is tested on genomic promoters and LHC jets. The [benchmark report / 中文报告](./btec/BENCHMARK_REPORT.md) shows that the specification's acceptance criteria are **not** all met. The circuits pass the no-FP audit and yield checkable rules, but the DNA circuit is 2.35 points below a same-scale FP32 CNN, and the jet circuit is only 3.8× faster than a tiny hls4ml float MLP.

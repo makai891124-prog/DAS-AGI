@@ -1,0 +1,121 @@
+{
+ "models/dna_f2.btec": {
+  "train": {
+   "accuracy": 0.8238067902247007,
+   "correct": 20091,
+   "rows": 24388
+  },
+  "val": {
+   "accuracy": 0.8176448874123293,
+   "correct": 2215,
+   "rows": 2709
+  },
+  "test": {
+   "accuracy": 0.8055125083019703,
+   "correct": 7277,
+   "rows": 9034
+  }
+ },
+ "runs/dna_b.btec": {
+  "train": {
+   "accuracy": 0.8251189109398065,
+   "correct": 20123,
+   "rows": 24388
+  },
+  "val": {
+   "accuracy": 0.8121077888519749,
+   "correct": 2200,
+   "rows": 2709
+  },
+  "test": {
+   "accuracy": 0.8036307283595306,
+   "correct": 7260,
+   "rows": 9034
+  }
+ },
+ "runs/dna_f1.btec": {
+  "train": {
+   "accuracy": 0.8246268656716418,
+   "correct": 20111,
+   "rows": 24388
+  },
+  "val": {
+   "accuracy": 0.8121077888519749,
+   "correct": 2200,
+   "rows": 2709
+  },
+  "test": {
+   "accuracy": 0.8032986495461589,
+   "correct": 7257,
+   "rows": 9034
+  }
+ },
+ "runs/dna_f3.btec": {
+  "train": {
+   "accuracy": 0.8162210923404953,
+   "correct": 19906,
+   "rows": 24388
+  },
+  "val": {
+   "accuracy": 0.813953488372093,
+   "correct": 2205,
+   "rows": 2709
+  },
+  "test": {
+   "accuracy": 0.805844587115342,
+   "correct": 7280,
+   "rows": 9034
+  }
+ },
+ "runs/dna_f4.btec": {
+  "train": {
+   "accuracy": 0.8084303755945547,
+   "correct": 19716,
+   "rows": 24388
+  },
+  "val": {
+   "accuracy": 0.8054632705795497,
+   "correct": 2182,
+   "rows": 2709
+  },
+  "test": {
+   "accuracy": 0.7985388532211645,
+   "correct": 7214,
+   "rows": 9034
+  }
+ },
+ "runs/dna_g.btec": {
+  "train": {
+   "accuracy": 0.8248728883057241,
+   "correct": 20117,
+   "rows": 24388
+  },
+  "val": {
+   "accuracy": 0.8172757475083057,
+   "correct": 2214,
+   "rows": 2709
+  },
+  "test": {
+   "accuracy": 0.808943989373478,
+   "correct": 7308,
+   "rows": 9034
+  }
+ },
+ "models/jet_a.btec": {
+  "train": {
+   "accuracy": 0.7450154905335629,
+   "correct": 432854,
+   "rows": 581000
+  },
+  "val": {
+   "accuracy": 0.744710843373494,
+   "correct": 61811,
+   "rows": 83000
+  },
+  "test": {
+   "accuracy": 0.7423072289156627,
+   "correct": 123223,
+   "rows": 166000
+  }
+ }
+}

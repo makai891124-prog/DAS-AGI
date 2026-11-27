@@ -1,0 +1,63 @@
+{
+ "name": "jet_probe",
+ "schema": "jet16x16t256",
+ "spec": {
+  "name": "jet_probe",
+  "epochs": 2,
+  "batch": 1024,
+  "lr": 0.01,
+  "cfg": {
+   "planes": 0,
+   "scalar_inputs": 256,
+   "fc": [
+    2000,
+    2000,
+    2000,
+    2000
+   ],
+   "classes": 5
+  }
+ },
+ "best_epoch": 2,
+ "val_acc": 0.7380963855421687,
+ "test_acc": 0.7360481927710844,
+ "test_macro_f1": 0.7378451765389314,
+ "btec_bytes": 64064,
+ "frames": 8000,
+ "vec_frames": 0,
+ "pool_frames": 0,
+ "scal_frames": 8000,
+ "gates": {
+  "FALSE": 222,
+  "AND": 400,
+  "A_AND_NOT_B": 420,
+  "A": 893,
+  "NOT_A_AND_B": 404,
+  "B": 867,
+  "XOR": 426,
+  "OR": 442,
+  "NOR": 411,
+  "XNOR": 398,
+  "NOT_B": 868,
+  "A_OR_NOT_B": 368,
+  "NOT_A": 872,
+  "NOT_A_OR_B": 398,
+  "NAND": 407,
+  "TRUE": 204
+ },
+ "train_seconds": 107.5,
+ "history": [
+  {
+   "epoch": 1,
+   "loss": 0.95525,
+   "val_hard_acc": 0.73341,
+   "seconds": 48.77
+  },
+  {
+   "epoch": 2,
+   "loss": 0.7432,
+   "val_hard_acc": 0.7381,
+   "seconds": 45.82
+  }
+ ]
+}

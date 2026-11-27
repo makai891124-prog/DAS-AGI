@@ -1,0 +1,6 @@
+# Generated locally; see README for how to recreate them.
+data/
+build/
+runs/
+__pycache__/
+results/*.log

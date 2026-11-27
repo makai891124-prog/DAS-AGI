@@ -1,0 +1,38 @@
+{
+ "gbcnn_onehot": {
+  "val_best": 0.8553,
+  "test_acc": 0.8520035421740093,
+  "test_macro_f1": 0.8518187794479533,
+  "params": 54614,
+  "fp32_bytes": 218456,
+  "epochs": 30,
+  "seconds": 30.6
+ },
+ "convmirror_dna_b": {
+  "val_best": 0.84422,
+  "test_acc": 0.828979411113571,
+  "test_macro_f1": 0.8288616277597405,
+  "params": 4134434,
+  "fp32_bytes": 16537736,
+  "epochs": 30,
+  "seconds": 46.2
+ },
+ "convmirror_dna_a": {
+  "val_best": 0.83536,
+  "test_acc": 0.8246623865397388,
+  "test_macro_f1": 0.8246271801046248,
+  "params": 1446298,
+  "fp32_bytes": 5785192,
+  "epochs": 30,
+  "seconds": 28.8
+ },
+ "mlp_bits": {
+  "val_best": 0.79328,
+  "test_acc": 0.7870267876909454,
+  "test_macro_f1": 0.7853434785226847,
+  "params": 1051138,
+  "fp32_bytes": 4204552,
+  "epochs": 30,
+  "seconds": 14.6
+ }
+}

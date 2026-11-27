@@ -1,0 +1,396 @@
+{
+ "task": "dna",
+ "machine": {
+  "model": "Mac16,10",
+  "cpu": "Apple M4",
+  "macos": "27.2.1",
+  "torch": "2.9.1",
+  "python": "3.12.2"
+ },
+ "load_before": [
+  2.46142578125,
+  2.34033203125,
+  2.654296875
+ ],
+ "started": "2026-11-28 03:20:27",
+ "btec": {
+  "model": "runs/dna_f2.btec",
+  "file_bytes": 34368,
+  "single_ops": [
+   98,
+   745,
+   1154
+  ],
+  "net_ops": 27322,
+  "rows": 9034,
+  "latency_ns": {
+   "stream_rows": 1314.95,
+   "hot_same_row": 1310.308
+  },
+  "backends": {
+   "single": {
+    "rows_per_s": 761838,
+    "accuracy": 0.805512,
+    "matches_first": true,
+    "threads": 0
+   },
+   "single-mt": {
+    "rows_per_s": 4030498,
+    "accuracy": 0.805512,
+    "matches_first": true,
+    "threads": 0
+   },
+   "batch": {
+    "rows_per_s": 26488528,
+    "accuracy": 0.805512,
+    "matches_first": true,
+    "threads": 0
+   },
+   "metal": {
+    "rows_per_s": 6544518,
+    "accuracy": 0.805512,
+    "matches_first": true,
+    "threads": 0
+   },
+   "batch-1thread": {
+    "rows_per_s": 4510946,
+    "accuracy": 0.805512,
+    "matches_first": true,
+    "threads": 1
+   }
+  }
+ },
+ "torch": [
+  {
+   "name": "convmirror_dna_b",
+   "params": 4134434,
+   "fp32_bytes": 16537736,
+   "test_acc_fp32": 0.828979411113571,
+   "throughput": [
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 256,
+     "resident": false,
+     "rows": 207782,
+     "samples_per_s": 10842.76041822635,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 256,
+     "resident": true,
+     "rows": 207782,
+     "samples_per_s": 10785.958162820094,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 207782,
+     "samples_per_s": 9093.613147778666,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 207782,
+     "samples_per_s": 9091.34103145618,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 54204,
+     "samples_per_s": 8153.325662704534,
+     "threads": 1
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 54204,
+     "samples_per_s": 8152.670348673393,
+     "threads": 1
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 1002774,
+     "samples_per_s": 203581.93615181898
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 1002774,
+     "samples_per_s": 217673.57113320543
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1002774,
+     "samples_per_s": 208287.2344635008
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 65536,
+     "resident": true,
+     "rows": 1002774,
+     "samples_per_s": 211382.67123591926
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": false,
+     "rows": 1002774,
+     "samples_per_s": 263850.60264813196
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": true,
+     "rows": 1002774,
+     "samples_per_s": 279946.2989110249
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1002774,
+     "samples_per_s": 272295.147800544
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": true,
+     "rows": 1002774,
+     "samples_per_s": 275843.1200859325
+    }
+   ],
+   "single_cpu_fp32_batch1": {
+    "device": "cpu",
+    "dtype": "float32",
+    "batch": 1,
+    "p50_ns": 203625,
+    "p99_ns": 389360,
+    "mean_ns": 217014
+   }
+  },
+  {
+   "name": "gbcnn_onehot",
+   "params": 54614,
+   "fp32_bytes": 218456,
+   "test_acc_fp32": 0.8520035421740093,
+   "throughput": [
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 256,
+     "resident": false,
+     "rows": 207782,
+     "samples_per_s": 12006.620277597736,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 256,
+     "resident": true,
+     "rows": 207782,
+     "samples_per_s": 12211.595713296783,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 207782,
+     "samples_per_s": 10272.035242390974,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 207782,
+     "samples_per_s": 10269.701244055046,
+     "threads": 4
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 54204,
+     "samples_per_s": 9582.976233296567,
+     "threads": 1
+    },
+    {
+     "device": "cpu",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 54204,
+     "samples_per_s": 9580.015090010269,
+     "threads": 1
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": false,
+     "rows": 1002774,
+     "samples_per_s": 414664.84877382184
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 4096,
+     "resident": true,
+     "rows": 1002774,
+     "samples_per_s": 497470.99118637625
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1002774,
+     "samples_per_s": 488769.7848455268
+    },
+    {
+     "device": "mps",
+     "dtype": "float32",
+     "batch": 65536,
+     "resident": true,
+     "rows": 1002774,
+     "samples_per_s": 541606.970588997
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": false,
+     "rows": 1002774,
+     "samples_per_s": 408928.55941324565
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": true,
+     "rows": 1002774,
+     "samples_per_s": 735987.53456651
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1002774,
+     "samples_per_s": 740746.8194016998
+    },
+    {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": true,
+     "rows": 1002774,
+     "samples_per_s": 807474.3503038494
+    }
+   ],
+   "single_cpu_fp32_batch1": {
+    "device": "cpu",
+    "dtype": "float32",
+    "batch": 1,
+    "p50_ns": 155083,
+    "p99_ns": 212002,
+    "mean_ns": 157680
+   }
+  }
+ ],
+ "load_after": [
+  3.67626953125,
+  3.97265625,
+  3.48046875
+ ],
+ "summary": {
+  "btec_best_backend": "batch",
+  "btec_best_rows_per_s": 26488528,
+  "btec_batch_1thread_rows_per_s": 4510946,
+  "btec_latency_ns": {
+   "stream_rows": 1314.95,
+   "hot_same_row": 1310.308
+  },
+  "btec_bytes": 34368,
+  "vs": {
+   "convmirror_dna_b": {
+    "torch_best": {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 4096,
+     "resident": true,
+     "rows": 1002774,
+     "samples_per_s": 279946.2989110249
+    },
+    "torch_best_host_input": {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1002774,
+     "samples_per_s": 272295.147800544
+    },
+    "speedup_vs_best": 94.62003285286808,
+    "speedup_vs_best_host_input": 97.27873674562439,
+    "speedup_single_core": 553.2645434039583,
+    "latency_speedup_vs_cpu_fp32_batch1": 154.85379672230883,
+    "size_ratio_fp32_over_btec": 481.1957635009311
+   },
+   "gbcnn_onehot": {
+    "torch_best": {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": true,
+     "rows": 1002774,
+     "samples_per_s": 807474.3503038494
+    },
+    "torch_best_host_input": {
+     "device": "mps",
+     "dtype": "float16",
+     "batch": 65536,
+     "resident": false,
+     "rows": 1002774,
+     "samples_per_s": 740746.8194016998
+    },
+    "speedup_vs_best": 32.80417265270714,
+    "speedup_vs_best_host_input": 35.75921935296968,
+    "speedup_single_core": 470.72494913704105,
+    "latency_speedup_vs_cpu_fp32_batch1": 117.93832465112742,
+    "size_ratio_fp32_over_btec": 6.356378026070764
+   }
+  }
+ }
+}

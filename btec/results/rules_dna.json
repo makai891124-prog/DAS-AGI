@@ -1,0 +1,482 @@
+{
+ "schema": "dna2b512",
+ "classes": [
+  "negative",
+  "promoter"
+ ],
+ "criteria": {
+  "min_support": 0.01,
+  "min_lift": 1.25,
+  "max_fisher_p": 1e-06
+ },
+ "ranking_split": "val",
+ "reported_split": "test",
+ "rules": [
+  {
+   "kind": "output_gate",
+   "wire": 3498,
+   "class": "negative",
+   "class_id": 0,
+   "leaves": [
+    "K202@[208,224)",
+    "K221@[72,88)"
+   ],
+   "val": {
+    "support": 0.15282392026578073,
+    "confidence": 0.6666666666666666,
+    "lift": 1.4815422477440525,
+    "fisher_p": 4.414811990043443e-22,
+    "n": 2709,
+    "fires": 414,
+    "hits": 276
+   },
+   "dnf": "(NOT K202@[208,224) AND K221@[72,88))",
+   "cnf": "(K221@[72,88)) AND (NOT K202@[208,224))",
+   "readable": "(NOT motif{+2:CNNNNG} in bases [208,224) AND motif{+0:YANRNNNR|+0:YANNKNNR} in bases [72,88))",
+   "test": {
+    "support": 0.15497011290679655,
+    "confidence": 0.6728571428571428,
+    "lift": 1.4757444594735198,
+    "fisher_p": 8.156279449835802e-71,
+    "n": 9034,
+    "fires": 1400,
+    "hits": 942
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 3321,
+   "class": "negative",
+   "class_id": 0,
+   "leaves": [
+    "K206@[184,200)",
+    "K216@[208,224)"
+   ],
+   "val": {
+    "support": 0.27870062753783686,
+    "confidence": 0.6609271523178808,
+    "lift": 1.4687872482601634,
+    "fisher_p": 4.200388784659242e-43,
+    "n": 2709,
+    "fires": 755,
+    "hits": 499
+   },
+   "dnf": "(K206@[184,200) AND NOT K216@[208,224))",
+   "cnf": "(K206@[184,200)) AND (NOT K216@[208,224))",
+   "readable": "(motif{+2:MMNNMY|+2:MMNNNT} in bases [184,200) AND NOT motif{+2:RMKNNG|+0:YNNMKNNG} in bases [208,224))",
+   "test": {
+    "support": 0.27728580916537526,
+    "confidence": 0.6255489021956088,
+    "lift": 1.3719856233151566,
+    "fisher_p": 1.0151859940281752e-89,
+    "n": 9034,
+    "fires": 2505,
+    "hits": 1567
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 3114,
+   "class": "negative",
+   "class_id": 0,
+   "leaves": [
+    "K207@[184,200)",
+    "K213@[152,168)"
+   ],
+   "val": {
+    "support": 0.17681801402731634,
+    "confidence": 0.6576200417536534,
+    "lift": 1.461437812231868,
+    "fisher_p": 5.703064426206948e-24,
+    "n": 2709,
+    "fires": 479,
+    "hits": 315
+   },
+   "dnf": "(NOT K207@[184,200) AND K213@[152,168))",
+   "cnf": "(K213@[152,168)) AND (NOT K207@[184,200))",
+   "readable": "(NOT motif{+0:YNNNNNCG|+5:KCG|+0:YNNNNNTT|+5:KTT} in bases [184,200) AND motif{+0:AYY} in bases [152,168))",
+   "test": {
+    "support": 0.180540181536418,
+    "confidence": 0.6597179644389944,
+    "lift": 1.4469269460407566,
+    "fisher_p": 7.618304278759974e-75,
+    "n": 9034,
+    "fires": 1631,
+    "hits": 1076
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 4043,
+   "class": "promoter",
+   "class_id": 1,
+   "leaves": [
+    "K198@[56,72)",
+    "K215@[104,120)"
+   ],
+   "val": {
+    "support": 0.12698412698412698,
+    "confidence": 0.7994186046511628,
+    "lift": 1.4534395973154364,
+    "fisher_p": 5.277795333362833e-25,
+    "n": 2709,
+    "fires": 344,
+    "hits": 275
+   },
+   "dnf": "(K198@[56,72) AND NOT K215@[104,120))",
+   "cnf": "(K198@[56,72)) AND (NOT K215@[104,120))",
+   "readable": "(motif{+0:MGNNNNNK} in bases [56,72) AND NOT motif{+0:TK} in bases [104,120))",
+   "test": {
+    "support": 0.134823998228913,
+    "confidence": 0.7922824302134647,
+    "lift": 1.4562521820037517,
+    "fisher_p": 1.8779789838464035e-83,
+    "n": 9034,
+    "fires": 1218,
+    "hits": 965
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 3232,
+   "class": "negative",
+   "class_id": 0,
+   "leaves": [
+    "K198@[216,232)"
+   ],
+   "val": {
+    "support": 0.3196751568844592,
+    "confidence": 0.6524249422632794,
+    "lift": 1.449892673167534,
+    "fisher_p": 4.261304372401403e-48,
+    "n": 2709,
+    "fires": 866,
+    "hits": 565
+   },
+   "dnf": "(NOT K198@[216,232))",
+   "cnf": "(NOT K198@[216,232))",
+   "readable": "(NOT motif{+0:MGNNNNNK} in bases [216,232))",
+   "test": {
+    "support": 0.3154748727031215,
+    "confidence": 0.652280701754386,
+    "lift": 1.430615163789542,
+    "fisher_p": 8.660901226078021e-144,
+    "n": 9034,
+    "fires": 2850,
+    "hits": 1859
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 3349,
+   "class": "negative",
+   "class_id": 0,
+   "leaves": [
+    "K198@[216,232)",
+    "K209@[0,16)",
+    "K219@[232,248)"
+   ],
+   "val": {
+    "support": 0.3196751568844592,
+    "confidence": 0.6524249422632794,
+    "lift": 1.449892673167534,
+    "fisher_p": 4.261304372401403e-48,
+    "n": 2709,
+    "fires": 866,
+    "hits": 565
+   },
+   "dnf": "(NOT K198@[216,232) AND NOT K209@[0,16)) OR (K198@[216,232) AND K209@[0,16) AND NOT K219@[232,248)) OR (NOT K198@[216,232) AND K219@[232,248))",
+   "cnf": "(NOT K198@[216,232) OR K209@[0,16)) AND (K198@[216,232) OR NOT K209@[0,16) OR K219@[232,248)) AND (NOT K198@[216,232) OR NOT K219@[232,248))",
+   "readable": "(NOT motif{+0:MGNNNNNK} in bases [216,232) AND NOT motif{+3:Y|+5:K} in bases [0,16)) OR (motif{+0:MGNNNNNK} in bases [216,232) AND motif{+3:Y|+5:K} in bases [0,16) AND NOT motif{+7:M|+0:M|+0:Y|+1:Y|+6:K} in bases [232,248)) OR (NOT motif{+0:MGNNNNNK} in bases [216,232) AND motif{+7:M|+0:M|+0:Y|+1:Y|+6:K} in bases [232,248))",
+   "test": {
+    "support": 0.3154748727031215,
+    "confidence": 0.652280701754386,
+    "lift": 1.430615163789542,
+    "fisher_p": 8.660901226078021e-144,
+    "n": 9034,
+    "fires": 2850,
+    "hits": 1859
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 3077,
+   "class": "negative",
+   "class_id": 0,
+   "leaves": [
+    "K195@[160,176)",
+    "K198@[216,232)",
+    "K201@[184,200)",
+    "K224@[112,128)"
+   ],
+   "val": {
+    "support": 0.32004429678848284,
+    "confidence": 0.6516724336793541,
+    "lift": 1.448220363279221,
+    "fisher_p": 7.90593819087376e-48,
+    "n": 2709,
+    "fires": 867,
+    "hits": 565
+   },
+   "dnf": "(NOT K195@[160,176) AND NOT K224@[112,128)) OR (K201@[184,200) AND NOT K224@[112,128)) OR (NOT K195@[160,176) AND NOT K198@[216,232)) OR (K195@[160,176) AND K198@[216,232) AND NOT K201@[184,200) AND K224@[112,128)) OR (NOT K198@[216,232) AND K201@[184,200))",
+   "cnf": "(NOT K195@[160,176) OR K201@[184,200) OR K224@[112,128)) AND (NOT K195@[160,176) OR K198@[216,232) OR K201@[184,200)) AND (K195@[160,176) OR NOT K198@[216,232) OR NOT K224@[112,128)) AND (NOT K198@[216,232) OR NOT K201@[184,200) OR NOT K224@[112,128))",
+   "readable": "(NOT motif{+1:M} in bases [112,128)) OR (NOT motif{+0:MGNNNNNK} in bases [216,232))",
+   "test": {
+    "support": 0.31591764445428383,
+    "confidence": 0.6517168885774351,
+    "lift": 1.429378580094331,
+    "fisher_p": 2.944092965143674e-143,
+    "n": 9034,
+    "fires": 2854,
+    "hits": 1860
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 3390,
+   "class": "negative",
+   "class_id": 0,
+   "leaves": [
+    "K202@[112,128)",
+    "K207@[184,200)",
+    "K207@[200,216)",
+    "K210@[112,128)"
+   ],
+   "val": {
+    "support": 0.31709117755629385,
+    "confidence": 0.6414435389988359,
+    "lift": 1.4254885538538526,
+    "fisher_p": 1.1382932065616163e-42,
+    "n": 2709,
+    "fires": 859,
+    "hits": 551
+   },
+   "dnf": "(NOT K202@[112,128) AND NOT K207@[200,216)) OR (NOT K207@[184,200) AND K210@[112,128))",
+   "cnf": "(NOT K202@[112,128) OR K210@[112,128)) AND (NOT K207@[200,216) OR K210@[112,128)) AND (NOT K202@[112,128) OR NOT K207@[184,200)) AND (NOT K207@[184,200) OR NOT K207@[200,216))",
+   "readable": "(NOT motif{+2:CNNNNG} in bases [112,128) AND NOT motif{+0:YNNNNNCG|+5:KCG|+0:YNNNNNTT|+5:KTT} in bases [200,216)) OR (NOT motif{+0:YNNNNNCG|+5:KCG|+0:YNNNNNTT|+5:KTT} in bases [184,200) AND motif{+4:KNT} in bases [112,128))",
+   "test": {
+    "support": 0.3231126854106708,
+    "confidence": 0.6180198698184309,
+    "lift": 1.3554725671133054,
+    "fisher_p": 9.65369435878467e-102,
+    "n": 9034,
+    "fires": 2919,
+    "hits": 1804
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 3255,
+   "class": "negative",
+   "class_id": 0,
+   "leaves": [
+    "K195@[104,120)",
+    "K202@[160,176)"
+   ],
+   "val": {
+    "support": 0.16352897748246586,
+    "confidence": 0.6410835214446953,
+    "lift": 1.4246884820292696,
+    "fisher_p": 7.611352483521459e-19,
+    "n": 2709,
+    "fires": 443,
+    "hits": 284
+   },
+   "dnf": "(K195@[104,120) AND NOT K202@[160,176))",
+   "cnf": "(K195@[104,120)) AND (NOT K202@[160,176))",
+   "readable": "(motif{+0:KNNAYNM|+0:KKNMYNM} in bases [104,120) AND NOT motif{+2:CNNNNG} in bases [160,176))",
+   "test": {
+    "support": 0.159729909231791,
+    "confidence": 0.6528066528066528,
+    "lift": 1.4317687063499156,
+    "fisher_p": 1.3696501560156735e-60,
+    "n": 9034,
+    "fires": 1443,
+    "hits": 942
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 3140,
+   "class": "negative",
+   "class_id": 0,
+   "leaves": [
+    "K202@[208,224)",
+    "K224@[168,184)"
+   ],
+   "val": {
+    "support": 0.2757475083056478,
+    "confidence": 0.6398929049531459,
+    "lift": 1.4220425590796326,
+    "fisher_p": 1.026494229291653e-34,
+    "n": 2709,
+    "fires": 747,
+    "hits": 478
+   },
+   "dnf": "(NOT K224@[168,184)) OR (NOT K202@[208,224))",
+   "cnf": "(NOT K202@[208,224) OR NOT K224@[168,184))",
+   "readable": "(NOT motif{+1:M} in bases [168,184)) OR (NOT motif{+2:CNNNNG} in bases [208,224))",
+   "test": {
+    "support": 0.28758025237989815,
+    "confidence": 0.6335642802155504,
+    "lift": 1.389565357481739,
+    "fisher_p": 2.5122098824248707e-103,
+    "n": 9034,
+    "fires": 2598,
+    "hits": 1646
+   },
+   "high_confidence": true
+  }
+ ],
+ "n_high_confidence": 10,
+ "kernels": {
+  "K195": {
+   "leaves": 6,
+   "true_fraction": 0.046875,
+   "dnf": "(NOT p0[+3] AND p0[+4] AND p1[+0] AND NOT p1[+3] AND NOT p1[+6]) OR (p0[+4] AND p1[+0] AND p1[+1] AND NOT p1[+3] AND NOT p1[+6])",
+   "cnf": "(p1[+0]) AND (p0[+4]) AND (NOT p0[+3] OR p1[+1]) AND (NOT p1[+3]) AND (NOT p1[+6])",
+   "motifs": [
+    "+0:KNNAYNM",
+    "+0:KKNMYNM"
+   ]
+  },
+  "K198": {
+   "leaves": 4,
+   "true_fraction": 0.0625,
+   "dnf": "(NOT p0[+1] AND NOT p1[+0] AND p1[+1] AND p1[+7])",
+   "cnf": "(p1[+7]) AND (p1[+1]) AND (NOT p0[+1]) AND (NOT p1[+0])",
+   "motifs": [
+    "+0:MGNNNNNK"
+   ]
+  },
+  "K201": {
+   "leaves": 4,
+   "true_fraction": 1.0,
+   "dnf": "(<always>)",
+   "cnf": "TRUE",
+   "motifs": [
+    "<always>"
+   ]
+  },
+  "K202": {
+   "leaves": 4,
+   "true_fraction": 0.0625,
+   "dnf": "(p0[+2] AND NOT p0[+7] AND NOT p1[+2] AND p1[+7])",
+   "cnf": "(p1[+7]) AND (p0[+2]) AND (NOT p0[+7]) AND (NOT p1[+2])",
+   "motifs": [
+    "+2:CNNNNG"
+   ]
+  },
+  "K206": {
+   "leaves": 5,
+   "true_fraction": 0.09375,
+   "dnf": "(p0[+7] AND NOT p1[+2] AND NOT p1[+3] AND NOT p1[+6]) OR (p0[+7] AND NOT p1[+2] AND NOT p1[+3] AND p1[+7])",
+   "cnf": "(p0[+7]) AND (NOT p1[+2]) AND (NOT p1[+3]) AND (NOT p1[+6] OR p1[+7])",
+   "motifs": [
+    "+2:MMNNMY",
+    "+2:MMNNNT"
+   ]
+  },
+  "K207": {
+   "leaves": 6,
+   "true_fraction": 0.09375,
+   "dnf": "(p0[+0] AND p0[+6] AND NOT p0[+7] AND NOT p1[+6] AND p1[+7]) OR (p0[+6] AND NOT p0[+7] AND p1[+5] AND NOT p1[+6] AND p1[+7]) OR (p0[+0] AND p0[+6] AND p0[+7] AND p1[+6] AND p1[+7]) OR (p0[+6] AND p0[+7] AND p1[+5] AND p1[+6] AND p1[+7])",
+   "cnf": "(p1[+7]) AND (p0[+6]) AND (p0[+0] OR p1[+5]) AND (NOT p0[+7] OR p1[+6]) AND (p0[+7] OR NOT p1[+6])",
+   "motifs": [
+    "+0:YNNNNNCG",
+    "+5:KCG",
+    "+0:YNNNNNTT",
+    "+5:KTT"
+   ]
+  },
+  "K209": {
+   "leaves": 2,
+   "true_fraction": 0.75,
+   "dnf": "(p0[+3]) OR (p1[+5])",
+   "cnf": "(p0[+3] OR p1[+5])",
+   "motifs": [
+    "+3:Y",
+    "+5:K"
+   ]
+  },
+  "K210": {
+   "leaves": 3,
+   "true_fraction": 0.125,
+   "dnf": "(p0[+6] AND p1[+4] AND p1[+6])",
+   "cnf": "(p1[+6]) AND (p1[+4]) AND (p0[+6])",
+   "motifs": [
+    "+4:KNT"
+   ]
+  },
+  "K213": {
+   "leaves": 4,
+   "true_fraction": 0.0625,
+   "dnf": "(NOT p0[+0] AND p0[+1] AND p0[+2] AND NOT p1[+0])",
+   "cnf": "(p0[+2]) AND (p0[+1]) AND (NOT p0[+0]) AND (NOT p1[+0])",
+   "motifs": [
+    "+0:AYY"
+   ]
+  },
+  "K215": {
+   "leaves": 3,
+   "true_fraction": 0.125,
+   "dnf": "(p0[+0] AND p1[+0] AND p1[+1])",
+   "cnf": "(p1[+1]) AND (p1[+0]) AND (p0[+0])",
+   "motifs": [
+    "+0:TK"
+   ]
+  },
+  "K216": {
+   "leaves": 6,
+   "true_fraction": 0.046875,
+   "dnf": "(NOT p0[+2] AND NOT p0[+7] AND NOT p1[+3] AND p1[+4] AND p1[+7]) OR (p0[+0] AND NOT p0[+7] AND NOT p1[+3] AND p1[+4] AND p1[+7])",
+   "cnf": "(p1[+7]) AND (p1[+4]) AND (p0[+0] OR NOT p0[+2]) AND (NOT p0[+7]) AND (NOT p1[+3])",
+   "motifs": [
+    "+2:RMKNNG",
+    "+0:YNNMKNNG"
+   ]
+  },
+  "K219": {
+   "leaves": 5,
+   "true_fraction": 0.96875,
+   "dnf": "(NOT p1[+7]) OR (NOT p1[+0]) OR (p0[+0]) OR (p0[+1]) OR (p1[+6])",
+   "cnf": "(p0[+0] OR p0[+1] OR NOT p1[+0] OR p1[+6] OR NOT p1[+7])",
+   "motifs": [
+    "+7:M",
+    "+0:M",
+    "+0:Y",
+    "+1:Y",
+    "+6:K"
+   ]
+  },
+  "K221": {
+   "leaves": 6,
+   "true_fraction": 0.046875,
+   "dnf": "(p0[+0] AND NOT p0[+1] AND NOT p0[+3] AND NOT p0[+7] AND NOT p1[+1]) OR (p0[+0] AND NOT p0[+1] AND NOT p0[+7] AND NOT p1[+1] AND p1[+4])",
+   "cnf": "(p0[+0]) AND (NOT p0[+1]) AND (NOT p0[+3] OR p1[+4]) AND (NOT p0[+7]) AND (NOT p1[+1])",
+   "motifs": [
+    "+0:YANRNNNR",
+    "+0:YANNKNNR"
+   ]
+  },
+  "K224": {
+   "leaves": 1,
+   "true_fraction": 0.5,
+   "dnf": "(NOT p1[+1])",
+   "cnf": "(NOT p1[+1])",
+   "motifs": [
+    "+1:M"
+   ]
+  }
+ },
+ "model": "runs/dna_f2.btec"
+}

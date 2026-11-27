@@ -1,0 +1,24 @@
+{
+ "hls4ml_mlp_float": {
+  "val_best": 0.76789,
+  "test_acc": 0.7653012048192771,
+  "test_macro_f1": 0.7674597403894508,
+  "params": 4389,
+  "fp32_bytes": 17556,
+  "epochs": 20,
+  "batch": 1024,
+  "lr": 0.001,
+  "seconds": 94.9
+ },
+ "mlp_therm_2000x2000x2000x2000": {
+  "val_best": 0.75369,
+  "test_acc": 0.7514578313253012,
+  "test_macro_f1": 0.7541254048927873,
+  "params": 12530005,
+  "fp32_bytes": 50120020,
+  "epochs": 20,
+  "batch": 1024,
+  "lr": 0.001,
+  "seconds": 1396.8
+ }
+}

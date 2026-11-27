@@ -1,0 +1,151 @@
+{
+ "repeats": 7,
+ "calls": 2000000,
+ "load_before": [
+  2.2392578125,
+  2.7626953125,
+  3.04736328125
+ ],
+ "models": {
+  "runs/jet_a.btec": {
+   "slab": "data/slabs/jet_test.bits",
+   "runs_ns": [
+    {
+     "stream_rows": 2061.941,
+     "hot_same_row": 1975.802
+    },
+    {
+     "stream_rows": 1988.811,
+     "hot_same_row": 1981.098
+    },
+    {
+     "stream_rows": 1971.012,
+     "hot_same_row": 1971.348
+    },
+    {
+     "stream_rows": 1994.44,
+     "hot_same_row": 1969.36
+    },
+    {
+     "stream_rows": 1982.622,
+     "hot_same_row": 1974.93
+    },
+    {
+     "stream_rows": 1972.542,
+     "hot_same_row": 1982.689
+    },
+    {
+     "stream_rows": 1992.606,
+     "hot_same_row": 1960.897
+    }
+   ],
+   "stream_rows": {
+    "median": 1988.811,
+    "min": 1971.012,
+    "max": 2061.941,
+    "under_2us": 6
+   },
+   "hot_same_row": {
+    "median": 1974.93,
+    "min": 1960.897,
+    "max": 1982.689,
+    "under_2us": 7
+   }
+  },
+  "runs/dna_f2.btec": {
+   "slab": "data/slabs/dna_test.bits",
+   "runs_ns": [
+    {
+     "stream_rows": 1315.652,
+     "hot_same_row": 1309.601
+    },
+    {
+     "stream_rows": 1333.733,
+     "hot_same_row": 1309.713
+    },
+    {
+     "stream_rows": 1519.678,
+     "hot_same_row": 1514.148
+    },
+    {
+     "stream_rows": 1518.109,
+     "hot_same_row": 1515.882
+    },
+    {
+     "stream_rows": 1316.304,
+     "hot_same_row": 1311.713
+    },
+    {
+     "stream_rows": 1315.918,
+     "hot_same_row": 1309.141
+    },
+    {
+     "stream_rows": 1519.053,
+     "hot_same_row": 1512.482
+    }
+   ],
+   "stream_rows": {
+    "median": 1333.733,
+    "min": 1315.652,
+    "max": 1519.678,
+    "under_2us": 7
+   },
+   "hot_same_row": {
+    "median": 1311.713,
+    "min": 1309.141,
+    "max": 1515.882,
+    "under_2us": 7
+   }
+  },
+  "runs/dna_g.btec": {
+   "slab": "data/slabs/dna_test.bits",
+   "runs_ns": [
+    {
+     "stream_rows": 3984.728,
+     "hot_same_row": 4004.591
+    },
+    {
+     "stream_rows": 3950.6,
+     "hot_same_row": 3964.839
+    },
+    {
+     "stream_rows": 4034.669,
+     "hot_same_row": 4000.89
+    },
+    {
+     "stream_rows": 3954.235,
+     "hot_same_row": 3960.107
+    },
+    {
+     "stream_rows": 3968.35,
+     "hot_same_row": 3958.598
+    },
+    {
+     "stream_rows": 3951.517,
+     "hot_same_row": 3954.552
+    },
+    {
+     "stream_rows": 4034.246,
+     "hot_same_row": 4007.715
+    }
+   ],
+   "stream_rows": {
+    "median": 3968.35,
+    "min": 3950.6,
+    "max": 4034.669,
+    "under_2us": 0
+   },
+   "hot_same_row": {
+    "median": 3964.839,
+    "min": 3954.552,
+    "max": 4007.715,
+    "under_2us": 0
+   }
+  }
+ },
+ "load_after": [
+  3.4208984375,
+  2.84423828125,
+  2.97216796875
+ ]
+}

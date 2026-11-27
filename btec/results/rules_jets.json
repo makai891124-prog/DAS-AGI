@@ -1,0 +1,363 @@
+{
+ "schema": "jet16x16t256",
+ "classes": [
+  "g",
+  "q",
+  "w",
+  "z",
+  "t"
+ ],
+ "criteria": {
+  "min_support": 0.01,
+  "min_lift": 1.25,
+  "max_fisher_p": 1e-06
+ },
+ "ranking_split": "val",
+ "reported_split": "test",
+ "rules": [
+  {
+   "kind": "output_gate",
+   "wire": 8077,
+   "class": "t",
+   "class_id": 4,
+   "leaves": [
+    "[zlogz > -2.463]",
+    "[c1_b1_mmdt > 0.002823]",
+    "[c1_b2_mmdt > 0.005737]",
+    "[c1_b2_mmdt > 0.02312]",
+    "[c2_b1_mmdt > 0.03463]",
+    "[d2_b2_mmdt > 0.9257]",
+    "[multiplicity > 79]"
+   ],
+   "val": {
+    "support": 0.04897590361445783,
+    "confidence": 0.9731857318573186,
+    "lift": 4.774465997408526,
+    "fisher_p": 0.0,
+    "n": 83000,
+    "fires": 4065,
+    "hits": 3956
+   },
+   "dnf": "(NOT [zlogz > -2.463] AND NOT [c1_b1_mmdt > 0.002823] AND [c1_b2_mmdt > 0.005737] AND NOT [c1_b2_mmdt > 0.02312] AND [c2_b1_mmdt > 0.03463] AND [d2_b2_mmdt > 0.9257] AND NOT [multiplicity > 79]) OR (NOT [zlogz > -2.463] AND [c1_b1_mmdt > 0.002823] AND [c1_b2_mmdt > 0.005737] AND [c1_b2_mmdt > 0.02312] AND [c2_b1_mmdt > 0.03463] AND [d2_b2_mmdt > 0.9257] AND NOT [multiplicity > 79])",
+   "cnf": "([d2_b2_mmdt > 0.9257]) AND ([c2_b1_mmdt > 0.03463]) AND ([c1_b2_mmdt > 0.005737]) AND (NOT [zlogz > -2.463]) AND (NOT [c1_b1_mmdt > 0.002823] OR [c1_b2_mmdt > 0.02312]) AND ([c1_b1_mmdt > 0.002823] OR NOT [c1_b2_mmdt > 0.02312]) AND (NOT [multiplicity > 79])",
+   "readable": "(zlogz <= -2.463 AND c1_b1_mmdt <= 0.002823 AND 0.005737 < c1_b2_mmdt <= 0.02312 AND c2_b1_mmdt > 0.03463 AND d2_b2_mmdt > 0.9257 AND multiplicity <= 79) OR (zlogz <= -2.463 AND c1_b1_mmdt > 0.002823 AND c1_b2_mmdt > 0.02312 AND c2_b1_mmdt > 0.03463 AND d2_b2_mmdt > 0.9257 AND multiplicity <= 79)",
+   "test": {
+    "support": 0.04837951807228916,
+    "confidence": 0.9742248785954427,
+    "lift": 4.79885251771049,
+    "fisher_p": 0.0,
+    "n": 166000,
+    "fires": 8031,
+    "hits": 7824
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 8202,
+   "class": "t",
+   "class_id": 4,
+   "leaves": [
+    "[c1_b1_mmdt > 0.0813]",
+    "[c1_b2_mmdt > 2.584e-05]",
+    "[d2_b1_mmdt > 1.498]",
+    "[m2_b2_mmdt > 0.05257]"
+   ],
+   "val": {
+    "support": 0.06293975903614459,
+    "confidence": 0.9088820826952527,
+    "lift": 4.4589911847562345,
+    "fisher_p": 0.0,
+    "n": 83000,
+    "fires": 5224,
+    "hits": 4748
+   },
+   "dnf": "([c1_b1_mmdt > 0.0813] AND [c1_b2_mmdt > 2.584e-05] AND NOT [d2_b1_mmdt > 1.498] AND [m2_b2_mmdt > 0.05257])",
+   "cnf": "([m2_b2_mmdt > 0.05257]) AND ([c1_b2_mmdt > 2.584e-05]) AND ([c1_b1_mmdt > 0.0813]) AND (NOT [d2_b1_mmdt > 1.498])",
+   "readable": "(c1_b1_mmdt > 0.0813 AND c1_b2_mmdt > 2.584e-05 AND d2_b1_mmdt <= 1.498 AND m2_b2_mmdt > 0.05257)",
+   "test": {
+    "support": 0.06344578313253012,
+    "confidence": 0.903247246486897,
+    "lift": 4.449229760143172,
+    "fisher_p": 0.0,
+    "n": 166000,
+    "fires": 10532,
+    "hits": 9513
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 7900,
+   "class": "t",
+   "class_id": 4,
+   "leaves": [
+    "[c1_b2_mmdt > 0.02312]",
+    "[d2_a1_b2_mmdt > 0.2008]",
+    "[mass_mmdt > 95.75]"
+   ],
+   "val": {
+    "support": 0.08274698795180722,
+    "confidence": 0.9040477577169481,
+    "lift": 4.43527390297356,
+    "fisher_p": 0.0,
+    "n": 83000,
+    "fires": 6868,
+    "hits": 6209
+   },
+   "dnf": "([c1_b2_mmdt > 0.02312] AND NOT [d2_a1_b2_mmdt > 0.2008] AND NOT [mass_mmdt > 95.75]) OR ([c1_b2_mmdt > 0.02312] AND [d2_a1_b2_mmdt > 0.2008] AND [mass_mmdt > 95.75])",
+   "cnf": "([c1_b2_mmdt > 0.02312]) AND (NOT [d2_a1_b2_mmdt > 0.2008] OR [mass_mmdt > 95.75]) AND ([d2_a1_b2_mmdt > 0.2008] OR NOT [mass_mmdt > 95.75])",
+   "readable": "(c1_b2_mmdt > 0.02312 AND d2_a1_b2_mmdt <= 0.2008 AND mass_mmdt <= 95.75) OR (c1_b2_mmdt > 0.02312 AND d2_a1_b2_mmdt > 0.2008 AND mass_mmdt > 95.75)",
+   "test": {
+    "support": 0.0839578313253012,
+    "confidence": 0.8946688670445576,
+    "lift": 4.406974241228385,
+    "fisher_p": 0.0,
+    "n": 166000,
+    "fires": 13937,
+    "hits": 12469
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 7913,
+   "class": "t",
+   "class_id": 4,
+   "leaves": [
+    "[c1_b2_mmdt > 0.02312]",
+    "[m2_b2_mmdt > 0.03098]"
+   ],
+   "val": {
+    "support": 0.10289156626506024,
+    "confidence": 0.8874707259953162,
+    "lift": 4.353946699232252,
+    "fisher_p": 0.0,
+    "n": 83000,
+    "fires": 8540,
+    "hits": 7579
+   },
+   "dnf": "([c1_b2_mmdt > 0.02312] AND [m2_b2_mmdt > 0.03098])",
+   "cnf": "([m2_b2_mmdt > 0.03098]) AND ([c1_b2_mmdt > 0.02312])",
+   "readable": "(c1_b2_mmdt > 0.02312 AND m2_b2_mmdt > 0.03098)",
+   "test": {
+    "support": 0.10310240963855422,
+    "confidence": 0.8818580192813321,
+    "lift": 4.34387036203861,
+    "fisher_p": 0.0,
+    "n": 166000,
+    "fires": 17115,
+    "hits": 15093
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 8083,
+   "class": "t",
+   "class_id": 4,
+   "leaves": [
+    "[c1_b1_mmdt > 0.001902]",
+    "[c1_b2_mmdt > 0.02312]",
+    "[d2_b1_mmdt > 1.69]",
+    "[d2_a1_b2_mmdt > 0.2864]",
+    "[m2_b2_mmdt > 0.03098]"
+   ],
+   "val": {
+    "support": 0.10289156626506024,
+    "confidence": 0.8874707259953162,
+    "lift": 4.353946699232252,
+    "fisher_p": 0.0,
+    "n": 83000,
+    "fires": 8540,
+    "hits": 7579
+   },
+   "dnf": "([c1_b1_mmdt > 0.001902] AND [c1_b2_mmdt > 0.02312] AND [m2_b2_mmdt > 0.03098]) OR ([c1_b2_mmdt > 0.02312] AND [d2_b1_mmdt > 1.69] AND NOT [d2_a1_b2_mmdt > 0.2864] AND [m2_b2_mmdt > 0.03098])",
+   "cnf": "([m2_b2_mmdt > 0.03098]) AND ([c1_b2_mmdt > 0.02312]) AND ([c1_b1_mmdt > 0.001902] OR [d2_b1_mmdt > 1.69]) AND ([c1_b1_mmdt > 0.001902] OR NOT [d2_a1_b2_mmdt > 0.2864])",
+   "readable": "(c1_b1_mmdt > 0.001902 AND c1_b2_mmdt > 0.02312 AND m2_b2_mmdt > 0.03098) OR (c1_b2_mmdt > 0.02312 AND d2_b1_mmdt > 1.69 AND d2_a1_b2_mmdt <= 0.2864 AND m2_b2_mmdt > 0.03098)",
+   "test": {
+    "support": 0.10310240963855422,
+    "confidence": 0.8818580192813321,
+    "lift": 4.34387036203861,
+    "fisher_p": 0.0,
+    "n": 166000,
+    "fires": 17115,
+    "hits": 15093
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 7497,
+   "class": "z",
+   "class_id": 3,
+   "leaves": [
+    "[c1_b2_mmdt > 0.008488]",
+    "[mass_mmdt > 89.78]"
+   ],
+   "val": {
+    "support": 0.1262409638554217,
+    "confidence": 0.8766940255774003,
+    "lift": 4.326135798033545,
+    "fisher_p": 0.0,
+    "n": 83000,
+    "fires": 10478,
+    "hits": 9186
+   },
+   "dnf": "(NOT [c1_b2_mmdt > 0.008488] AND [mass_mmdt > 89.78])",
+   "cnf": "([mass_mmdt > 89.78]) AND (NOT [c1_b2_mmdt > 0.008488])",
+   "readable": "(c1_b2_mmdt <= 0.008488 AND mass_mmdt > 89.78)",
+   "test": {
+    "support": 0.12432530120481927,
+    "confidence": 0.8792518654908421,
+    "lift": 4.387932828412344,
+    "fisher_p": 0.0,
+    "n": 166000,
+    "fires": 20638,
+    "hits": 18146
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 7651,
+   "class": "z",
+   "class_id": 3,
+   "leaves": [
+    "[c1_b2_mmdt > 0.007404]",
+    "[c1_b2_mmdt > 0.00787]"
+   ],
+   "val": {
+    "support": 0.05901204819277108,
+    "confidence": 0.8764801959983667,
+    "lift": 4.325080634236887,
+    "fisher_p": 0.0,
+    "n": 83000,
+    "fires": 4898,
+    "hits": 4293
+   },
+   "dnf": "([c1_b2_mmdt > 0.007404] AND NOT [c1_b2_mmdt > 0.00787])",
+   "cnf": "([c1_b2_mmdt > 0.007404]) AND (NOT [c1_b2_mmdt > 0.00787])",
+   "readable": "(0.007404 < c1_b2_mmdt <= 0.00787)",
+   "test": {
+    "support": 0.058156626506024094,
+    "confidence": 0.8780816241972239,
+    "lift": 4.382092704107842,
+    "fisher_p": 0.0,
+    "n": 166000,
+    "fires": 9654,
+    "hits": 8477
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 7408,
+   "class": "w",
+   "class_id": 2,
+   "leaves": [
+    "[c1_b1_mmdt > 0.04618]",
+    "[c1_b2_mmdt > 0.004778]",
+    "[mass_mmdt > 83.99]",
+    "[mass_mmdt > 91.54]",
+    "[multiplicity > 53]"
+   ],
+   "val": {
+    "support": 0.13820481927710843,
+    "confidence": 0.8608665329962514,
+    "lift": 4.310044772511091,
+    "fisher_p": 0.0,
+    "n": 83000,
+    "fires": 11471,
+    "hits": 9875
+   },
+   "dnf": "(NOT [c1_b1_mmdt > 0.04618] AND [c1_b2_mmdt > 0.004778] AND NOT [mass_mmdt > 83.99] AND NOT [mass_mmdt > 91.54] AND NOT [multiplicity > 53]) OR (NOT [c1_b1_mmdt > 0.04618] AND [c1_b2_mmdt > 0.004778] AND NOT [mass_mmdt > 83.99] AND [mass_mmdt > 91.54] AND [multiplicity > 53])",
+   "cnf": "([c1_b2_mmdt > 0.004778]) AND (NOT [c1_b1_mmdt > 0.04618]) AND (NOT [mass_mmdt > 83.99]) AND (NOT [mass_mmdt > 91.54] OR [multiplicity > 53]) AND ([mass_mmdt > 91.54] OR NOT [multiplicity > 53])",
+   "readable": "(c1_b1_mmdt <= 0.04618 AND c1_b2_mmdt > 0.004778 AND mass_mmdt <= 83.99 AND multiplicity <= 53)",
+   "test": {
+    "support": 0.13830722891566266,
+    "confidence": 0.8624940110631996,
+    "lift": 4.274233687688185,
+    "fisher_p": 0.0,
+    "n": 166000,
+    "fires": 22959,
+    "hits": 19802
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 8216,
+   "class": "t",
+   "class_id": 4,
+   "leaves": [
+    "[c1_b0_mmdt > 0.3736]",
+    "[c1_b2_mmdt > 0.008488]",
+    "[c2_b1_mmdt > 0.1033]",
+    "[d2_a1_b2_mmdt > 0.1067]",
+    "[m2_b2_mmdt > 0.02186]",
+    "[n2_b1_mmdt > 0.2999]",
+    "[mass_mmdt > 95.75]",
+    "[multiplicity > 79]"
+   ],
+   "val": {
+    "support": 0.10140963855421686,
+    "confidence": 0.8676488059878816,
+    "lift": 4.256700017554922,
+    "fisher_p": 0.0,
+    "n": 83000,
+    "fires": 8417,
+    "hits": 7303
+   },
+   "dnf": "([c1_b0_mmdt > 0.3736] AND [c1_b2_mmdt > 0.008488] AND [m2_b2_mmdt > 0.02186] AND NOT [n2_b1_mmdt > 0.2999] AND [mass_mmdt > 95.75] AND NOT [multiplicity > 79]) OR ([c1_b2_mmdt > 0.008488] AND [c2_b1_mmdt > 0.1033] AND [d2_a1_b2_mmdt > 0.1067] AND [m2_b2_mmdt > 0.02186] AND [mass_mmdt > 95.75] AND NOT [multiplicity > 79]) OR (NOT [c1_b0_mmdt > 0.3736] AND [c1_b2_mmdt > 0.008488] AND [m2_b2_mmdt > 0.02186] AND [n2_b1_mmdt > 0.2999] AND [mass_mmdt > 95.75] AND NOT [multiplicity > 79])",
+   "cnf": "([mass_mmdt > 95.75]) AND ([m2_b2_mmdt > 0.02186]) AND ([c1_b2_mmdt > 0.008488]) AND ([c1_b0_mmdt > 0.3736] OR [d2_a1_b2_mmdt > 0.1067] OR [n2_b1_mmdt > 0.2999]) AND ([c1_b0_mmdt > 0.3736] OR [c2_b1_mmdt > 0.1033] OR [n2_b1_mmdt > 0.2999]) AND (NOT [c1_b0_mmdt > 0.3736] OR [d2_a1_b2_mmdt > 0.1067] OR NOT [n2_b1_mmdt > 0.2999]) AND (NOT [c1_b0_mmdt > 0.3736] OR [c2_b1_mmdt > 0.1033] OR NOT [n2_b1_mmdt > 0.2999]) AND (NOT [multiplicity > 79])",
+   "readable": "(c1_b0_mmdt > 0.3736 AND c1_b2_mmdt > 0.008488 AND m2_b2_mmdt > 0.02186 AND n2_b1_mmdt <= 0.2999 AND mass_mmdt > 95.75 AND multiplicity <= 79) OR (c1_b2_mmdt > 0.008488 AND c2_b1_mmdt > 0.1033 AND d2_a1_b2_mmdt > 0.1067 AND m2_b2_mmdt > 0.02186 AND mass_mmdt > 95.75 AND multiplicity <= 79) OR (c1_b0_mmdt <= 0.3736 AND c1_b2_mmdt > 0.008488 AND m2_b2_mmdt > 0.02186 AND n2_b1_mmdt > 0.2999 AND mass_mmdt > 95.75 AND multiplicity <= 79)",
+   "test": {
+    "support": 0.10066265060240964,
+    "confidence": 0.8661879114302813,
+    "lift": 4.266682293692187,
+    "fisher_p": 0.0,
+    "n": 166000,
+    "fires": 16710,
+    "hits": 14474
+   },
+   "high_confidence": true
+  },
+  {
+   "kind": "output_gate",
+   "wire": 7966,
+   "class": "t",
+   "class_id": 4,
+   "leaves": [
+    "[c1_b1_mmdt > 0.03634]",
+    "[c1_b2_mmdt > 0.01498]",
+    "[multiplicity > 79]"
+   ],
+   "val": {
+    "support": 0.11672289156626506,
+    "confidence": 0.8555945499587118,
+    "lift": 4.19756162942269,
+    "fisher_p": 0.0,
+    "n": 83000,
+    "fires": 9688,
+    "hits": 8289
+   },
+   "dnf": "([c1_b1_mmdt > 0.03634] AND [c1_b2_mmdt > 0.01498] AND NOT [multiplicity > 79])",
+   "cnf": "([c1_b2_mmdt > 0.01498]) AND ([c1_b1_mmdt > 0.03634]) AND (NOT [multiplicity > 79])",
+   "readable": "(c1_b1_mmdt > 0.03634 AND c1_b2_mmdt > 0.01498 AND multiplicity <= 79)",
+   "test": {
+    "support": 0.11724698795180723,
+    "confidence": 0.8548014180753224,
+    "lift": 4.210594522270134,
+    "fisher_p": 0.0,
+    "n": 166000,
+    "fires": 19463,
+    "hits": 16637
+   },
+   "high_confidence": true
+  }
+ ],
+ "n_high_confidence": 10,
+ "kernels": {},
+ "model": "runs/jet_a.btec"
+}
