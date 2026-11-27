@@ -1,0 +1,6 @@
+name = "hyperworld"
+version = "0.1.0"
+defaultTargets = ["HyperWorld"]
+
+[[lean_lib]]
+name = "HyperWorld"

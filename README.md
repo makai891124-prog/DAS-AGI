@@ -1,0 +1,48 @@
+# DAS-AGI
+
+DAS-AGI is a research project on a concrete question: when does keeping the order of operations help a learning system? It contains a local cognitive loop, sparse spectral learners, and quaternion-based sequence and world-model experiments. The name describes a research goal, not a claim that the software achieves general intelligence.
+
+中文：这是方向构造公理系统（DAS）的研究代码。从下面的离线实验可以直接看出：交换两个群元素后，异或状态可能不变，四元数乘积却可以区分它们。这个例子比较的是预设表示，不是训练出来的能力。
+
+## Start offline
+
+Use Python 3.12 from the repository root. The following experiment needs only NumPy, no credentials, model downloads, data files, or network access after installation.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install numpy
+python -m das_agi.order_audit
+python -m das_agi.local_validate
+```
+
+In the audit's JSON output, compare `clifford_correct` and `xor_best_correct` at length 2: the ordered representation distinguishes all four words, while the best XOR readout distinguishes three. The second command exercises the local cognitive loop, learning, persistence and offline behavior. These are bounded checks, not a general intelligence benchmark.
+
+| Start here | What you can build on |
+|---|---|
+| [Local design](./LOCAL_AGI.md) and [implementation](./das_agi/local_agi.py) | Change a reasoning rule or memory policy and compare it with the local validation suite. |
+| [Spectral experiments](./run_spectral_experiments.py) | Compare a sparse learner with baselines on held-out inputs, including a dense counterexample. |
+| [HyperWorld](./hyperworld/) and [tests](./tests/) | Experiment with quaternion scans, resets, permutation tasks, and SE(3) composition. |
+| [Lean proofs](./hyperworld_lean/README.md) | Check which identities hold in exact algebra; these are not floating-point error bounds. |
+| [Unified runner](./run_unified_agi.py) | Inspect the experimental scheduler for learning, code evaluation, diagnostics and paper generation. |
+
+For the full Python unit suite:
+
+```sh
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
+```
+
+With the specified Lean toolchain installed, run `cd hyperworld_lean && lake build`. The Python tests and Lean proofs do not need the original research workspace. The optional BROAD and FineWeb-Edu experiments require separately obtained data; see [third-party notices](./THIRD_PARTY.md).
+
+## Privacy and scope
+
+This repository contains source, tests, design notes and a dataset file manifest. It does not contain personal profiles, prior conversations, state, logs, model weights, raw datasets, collected papers, or workstation automation. Historical corpus-dependent checks and replay commands require inputs that are **not** distributed here.
+
+The offline quick start does not use a cloud model. The optional DeepSeek integration takes `DEEPSEEK_API_KEY` from the process environment; when enabled, prompts and retrieved context may go to the provider. Run file-access and code-evolution experiments only with trusted inputs in a disposable environment without private files or credentials. The Python code evaluator is **not** a security sandbox.
+
+## License and contributions
+
+The project code and documentation are available under the [MIT License](./LICENSE). You can study, modify, redistribute and use them commercially, including in AI-assisted research and training; keep the required notices. External data and dependencies retain their own terms.
+
+Contributions are welcome from people using any tools. For a new mechanism, include a small reproducible test and a case where you expect it not to help. Please do not attach private traces, credentials or datasets to issues or pull requests.

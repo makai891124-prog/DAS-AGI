@@ -1,0 +1,7 @@
+# Full Python research suite; the local quick start requires only numpy.
+numpy
+scipy
+torch
+scikit-learn
+h5py
+matplotlib
