@@ -46,3 +46,7 @@ The offline quick start does not use a cloud model. The optional DeepSeek integr
 The project code and documentation are available under the [MIT License](./LICENSE). You can study, modify, redistribute and use them commercially, including in AI-assisted research and training; keep the required notices. External data and dependencies retain their own terms.
 
 Contributions are welcome from people using any tools. For a new mechanism, include a small reproducible test and a case where you expect it not to help. Please do not attach private traces, credentials or datasets to issues or pull requests.
+
+## Native execution (optional)
+
+The [binary transition engine](./native/README.md) runs bounded Q8 and compiled Boolean pattern inference without Python at runtime. It includes a [verified Apple M4 build](./native/prebuilt/macos-m4/), a CPU library for batched inference and a Metal backend. The [evaluation report / 中文评估](./native/evaluation.md) publishes the baselines, raw timings and cases where native execution is slower. For existing Python application modules, see the separate [project AOT build profile](./native_aot/). The original quick start remains the default.

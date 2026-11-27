@@ -39,3 +39,4 @@ __pycache__/
 *.safetensors
 *.hdf5
 *.sqlite*
+/native/build/
