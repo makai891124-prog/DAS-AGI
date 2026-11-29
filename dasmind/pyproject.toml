@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dasmind"
+version = "0.1.0"
+description = "Local ternary LLM runtime (ARM NEON/I8MM) with continuous batching, speculative decoding and persistent long-term memory"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "DAS-AGI contributors" }]
+dependencies = ["numpy>=2.0", "tokenizers>=0.19"]
+
+[project.optional-dependencies]
+reference = ["torch>=2.2", "transformers>=4.51"]
+test = ["pytest>=7"]
+
+[project.scripts]
+dasmind = "dasmind.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["dasmind*"]
+
+[tool.setuptools.package-data]
+dasmind = ["kernel/*.cpp", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

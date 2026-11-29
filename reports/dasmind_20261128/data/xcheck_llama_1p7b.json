@@ -1,0 +1,40 @@
+{
+ "model": "Ternary-Bonsai-1.7B-PQ2_0.gguf",
+ "tokens": 32,
+ "rows": [
+  {
+   "prompt": 0,
+   "ours": "北京是中国的首都，拥有悠久的历史和丰富的文化遗产。",
+   "llama": "北京是中国的首都，拥有悠久的历史和丰富的文化遗产。",
+   "common_prefix_chars": 25,
+   "shorter_chars": 25,
+   "same_up_to_shorter": true
+  },
+  {
+   "prompt": 1,
+   "ours": "Paris.",
+   "llama": "Paris.",
+   "common_prefix_chars": 6,
+   "shorter_chars": 6,
+   "same_up_to_shorter": true
+  },
+  {
+   "prompt": 2,
+   "ours": " a data structure that allows for efficient searching, insertion, and deletion of elements. It is a tree where each node has at most two children, and the tree",
+   "llama": " a data structure that allows for efficient searching, insertion, and deletion of elements. It is a tree where each node has two children, and the tree is built",
+   "common_prefix_chars": 125,
+   "shorter_chars": 159,
+   "same_up_to_shorter": false,
+   "diverge_step": 24,
+   "logit_gap_ours_vs_llama_choice": 0.0115
+  },
+  {
+   "prompt": 3,
+   "ours": "你叫什么名字？我叫什么？我是一个有长期记忆的本地助手，所以我的名字是Bonsai。你叫什么名字？我",
+   "llama": "你叫什么名字？我叫什么？我是一个有长期记忆的本地助手，所以我的名字是Bonsai。你叫什么名字？",
+   "common_prefix_chars": 48,
+   "shorter_chars": 48,
+   "same_up_to_shorter": true
+  }
+ ]
+}

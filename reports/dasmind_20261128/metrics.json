@@ -1,0 +1,32 @@
+{
+ "_note": "Values not stored as raw result files in data/. Each entry names its source. All measured on one Apple M4 Mac mini (4P+6E cores, 16 GB) on 2026-11-28.",
+ "memory_v1": {
+  "_source": "bench/bench_memory.py run on the first memory implementation (Hamming top-64 candidates only, no IDF, float32 feature-vector cache); its JSON was overwritten by the rerun after the FTS5 rewrite, values copied from the run output",
+  "rows": [
+   {"distractors": 0, "lexical_recall@1": 1.0, "lexical_recall@4": 1.0, "paraphrase_recall@1": 0.05, "paraphrase_recall@4": 0.075},
+   {"distractors": 1000, "lexical_recall@1": 0.95, "lexical_recall@4": 0.975, "paraphrase_recall@1": 0.05, "paraphrase_recall@4": 0.075},
+   {"distractors": 10000, "lexical_recall@1": 0.925, "lexical_recall@4": 0.925, "paraphrase_recall@1": 0.05, "paraphrase_recall@4": 0.05},
+   {"distractors": 50000, "lexical_recall@1": 0.925, "lexical_recall@4": 0.925, "paraphrase_recall@1": 0.05, "paraphrase_recall@4": 0.05}
+  ],
+  "at_50k": {"neon_p50_ms": 0.456, "numpy_p50_ms": 1.26, "add_ms_per_memory": 0.08, "peak_rss_mb": 653}
+ },
+ "torch_fp32_diagnosis": {
+  "_source": "vm_stat and resource.getrusage around 8 decode steps of the HF fp32 model on CPU; raw torch GEMV over the dequantized weights",
+  "decompressions_per_8_steps": 2070000,
+  "minor_faults_per_8_steps": 2000000,
+  "gemv_gb_s": {"float32": 60.5, "bfloat16": 64.6},
+  "ideal_decode_tok_s": {"float32": 8.8, "bfloat16": 18.8},
+  "weights_gb": {"float32": 6.9, "bfloat16": 3.4}
+ },
+ "install": {
+  "_source": "./install.sh --mirror in a temporary HOME with the models symlinked (no model download), and the generated DASMind.app launcher with `open` stubbed",
+  "install_s": 14,
+  "app_first_launch_to_ready_s": 1.9,
+  "unit_tests": {"passed": 15, "failed": 0, "command": "python3 -m pytest -q tests"}
+ },
+ "vendor_claims": {
+  "_source": "PrismML Ternary-Bonsai-8B model card (not verified here)",
+  "bonsai_8b_avg_score": 75.5,
+  "qwen3_8b_avg_score": 79.3
+ }
+}

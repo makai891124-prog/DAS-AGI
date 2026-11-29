@@ -6,6 +6,7 @@ These reports were written in Chinese. All measurements were taken on one Apple 
 
 | Report / 报告 | Scope / 内容 | Main result / 主要结论 |
 |---|---|---|
+| [dasmind_20261128](./dasmind_20261128/dasmind_report.pdf) | DASMind: local ternary LLM kernel, throughput, long-term memory and the installable chat app / 本地三值大模型内核、吞吐加速与长期记忆应用 | 1.7B decode 130.9 tok/s, 13 % above llama.cpp CPU and 9 % above its Metal backend; 16 streams 294 tok/s. The 8B model is 4 % behind llama.cpp CPU. Prefill is 2.7× slower than Metal. Memory recall@4 is 100 % for same-wording queries with 50k distractors but 7.5 % for paraphrases. Speed only; no capability gain measured. / 1.7B 解码比 llama.cpp CPU 快 13%、比 Metal 快 9%；8B 比 llama.cpp CPU 慢 4%；预填充比 Metal 慢 2.7 倍；原词记忆召回高、换说法召回低；只提速，未测能力提升。 |
 | [summary_20261128](./summary_20261128/das_agi_status.pdf) | Status of every subsystem against the original goals and the three goal briefs; all checks re-run on 2026-11-28 / 全项目功能与指标实现情况综合报告 | Tests, proofs and audits reproduce; speed gains are real but task-specific; no measured general AI capability gain. Lists five defects found during the re-run. / 测试、证明与审计均可复现；加速真实但依赖任务；没有测得通用 AI 能力提升；列出重跑中新发现的五处缺陷。 |
 | [math_audit_20261127](./math_audit_20261127/das_math_audit.pdf) | Order memory and spectral learning / 顺序记忆与谱学习数学审计 | Length-12 words: Clifford readout 4096/4096, best XOR 2080/4096. |
 | [hyperssm_transfer_20261127](./hyperssm_transfer_20261127/hyperssm_das.pdf) | HyperSSM transfer, $A_5$ extrapolation, BROAD orientation / HyperSSM 迁移与 BROAD 姿态 | 4,608 predictions identical to upstream; $A_5$ mean 92.12 % over 3 seeds; BROAD 2 s median error 1.19°/1.59°. |
@@ -38,3 +39,13 @@ tectonic -X compile das_agi_status.tex
 ```
 
 All plotted numbers come from [metrics.json](./summary_20261128/metrics.json), which records the command or source report for each value. The report marks each claim with an evidence level: A means re-run on 2026-11-28, B means taken from an earlier report, and C means an aggregate of private history that cannot be re-checked from this repository.
+
+## Rebuild the DASMind report / 重建 DASMind 报告
+
+```sh
+cd reports/dasmind_20261128
+python3 make_figures.py
+tectonic -X compile dasmind_report.tex
+```
+
+The figures are drawn from the raw benchmark files in [data/](./dasmind_20261128/data/) and from [metrics.json](./dasmind_20261128/metrics.json). The latter holds only the values that have no raw file: the first memory design, the PyTorch fp32 diagnosis, installer timings and vendor claims. Model paths in the llama.cpp JSON files are shortened to `~/`. Section 10 of the report lists the commands that regenerate each data file.

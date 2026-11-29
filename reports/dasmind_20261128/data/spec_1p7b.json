@@ -1,0 +1,76 @@
+{
+  "model": "Ternary-Bonsai-1.7B-PQ2_0.gguf",
+  "tokens": 192,
+  "rows": [
+    {
+      "task": "open_zh",
+      "gen_tokens": 172,
+      "identical": true,
+      "plain_tok_s": 125.8,
+      "spec_tok_s": 124.7,
+      "drafted": 11,
+      "accepted": 2,
+      "speedup": 0.991
+    },
+    {
+      "task": "open_en",
+      "gen_tokens": 153,
+      "identical": true,
+      "plain_tok_s": 125.6,
+      "spec_tok_s": 125.1,
+      "drafted": 12,
+      "accepted": 2,
+      "speedup": 0.996
+    },
+    {
+      "task": "repeat",
+      "gen_tokens": 32,
+      "identical": true,
+      "plain_tok_s": 124.3,
+      "spec_tok_s": 194.3,
+      "drafted": 19,
+      "accepted": 16,
+      "speedup": 1.563
+    },
+    {
+      "task": "count",
+      "gen_tokens": 110,
+      "identical": true,
+      "plain_tok_s": 126.9,
+      "spec_tok_s": 121.7,
+      "drafted": 18,
+      "accepted": 0,
+      "speedup": 0.959
+    },
+    {
+      "task": "code_edit",
+      "gen_tokens": 192,
+      "identical": true,
+      "plain_tok_s": 122.1,
+      "spec_tok_s": 142.2,
+      "drafted": 62,
+      "accepted": 45,
+      "speedup": 1.165
+    },
+    {
+      "task": "summarise",
+      "gen_tokens": 114,
+      "identical": true,
+      "plain_tok_s": 120.0,
+      "spec_tok_s": 151.7,
+      "drafted": 46,
+      "accepted": 36,
+      "speedup": 1.264
+    },
+    {
+      "task": "translate",
+      "gen_tokens": 126,
+      "identical": true,
+      "plain_tok_s": 120.8,
+      "spec_tok_s": 124.4,
+      "drafted": 17,
+      "accepted": 7,
+      "speedup": 1.03
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+ "model": "Ternary-Bonsai-8B-PQ2_0.gguf",
+ "tokens": 32,
+ "rows": [
+  {
+   "prompt": 0,
+   "ours": "北京是中国的首都，拥有丰富的历史文化遗产和现代都市魅力。",
+   "llama": "北京是中国的首都，拥有丰富的历史文化遗产和现代都市景观，是政治、经济、文化和交通的中心。",
+   "common_prefix_chars": 25,
+   "shorter_chars": 28,
+   "same_up_to_shorter": false,
+   "diverge_step": 12,
+   "logit_gap_ours_vs_llama_choice": 0.1059
+  },
+  {
+   "prompt": 1,
+   "ours": "Paris.",
+   "llama": "Paris.",
+   "common_prefix_chars": 6,
+   "shorter_chars": 6,
+   "same_up_to_shorter": true
+  },
+  {
+   "prompt": 2,
+   "ours": " a data structure that allows for efficient searching, insertion, and deletion of elements. The key property of a binary search tree is that for any given node, all",
+   "llama": " a data structure that allows for efficient searching, insertion, and deletion of elements. The key property of a binary search tree is that for any given node, all",
+   "common_prefix_chars": 164,
+   "shorter_chars": 164,
+   "same_up_to_shorter": true
+  },
+  {
+   "prompt": 3,
+   "ours": "你叫小明，你喜欢量子物理。",
+   "llama": "你叫小明，你喜欢量子物理。",
+   "common_prefix_chars": 13,
+   "shorter_chars": 13,
+   "same_up_to_shorter": true
+  }
+ ]
+}

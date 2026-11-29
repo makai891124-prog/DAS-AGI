@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DASMind · 本地 AI</title>
+<style>
+:root{--bg:#0f1115;--panel:#161a21;--panel2:#1d222b;--line:#2a303b;--text:#e6e9ef;--muted:#8a93a3;--acc:#5aa9ff;--acc2:#7ee0b5;--warn:#ffb86b;--bad:#ff6b81;--user:#24344d;--radius:10px}
+@media (prefers-color-scheme: light){:root{--bg:#f6f7f9;--panel:#fff;--panel2:#f0f2f5;--line:#dde1e7;--text:#1d2330;--muted:#677184;--acc:#1f6fd1;--acc2:#11865a;--user:#e3eefc}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Segoe UI",sans-serif;display:flex;overflow:hidden}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}button.primary{background:var(--acc);border-color:var(--acc);color:#fff}button.danger:hover{border-color:var(--bad);color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+input,textarea,select{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+textarea{resize:vertical}input:focus,textarea:focus{outline:none;border-color:var(--acc)}
+#side{width:250px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+#brand{padding:14px 14px 8px;font-weight:700;font-size:17px;display:flex;align-items:center;gap:8px}
+#brand small{font-weight:400;color:var(--muted);font-size:11px}
+#newchat{margin:6px 12px 10px}
+#sessions{flex:1;overflow:auto;padding:0 8px 8px}
+.sess{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:6px;margin-bottom:2px}
+.sess:hover{background:var(--panel2)}.sess.active{background:var(--user)}
+.sess .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sess .n{color:var(--muted);font-size:11px}
+.sess .x{visibility:hidden;border:none;background:none;padding:0 4px;color:var(--muted)}.sess:hover .x{visibility:visible}
+#sidefoot{padding:10px 12px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#top{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+#title{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
+#msgs{flex:1;overflow:auto;padding:18px 0}
+.msg{max-width:860px;margin:0 auto 14px;padding:0 18px;display:flex;flex-direction:column}
+.msg.user{align-items:flex-end}
+.bubble{padding:10px 14px;border-radius:var(--radius);max-width:100%;overflow-wrap:anywhere}
+.user .bubble{background:var(--user);white-space:pre-wrap}
+.assistant .bubble{background:var(--panel);border:1px solid var(--line)}
+.bubble p{margin:.3em 0}.bubble ul,.bubble ol{margin:.3em 0;padding-left:1.4em}.bubble h1,.bubble h2,.bubble h3{font-size:1.05em;margin:.6em 0 .3em}
+.bubble pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font:12.5px/1.5 ui-monospace,Menlo,monospace}
+.bubble code{font:12.5px ui-monospace,Menlo,monospace;background:var(--panel2);padding:1px 4px;border-radius:4px}.bubble pre code{background:none;padding:0}
+.meta{font-size:11.5px;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:10px}
+.meta b{color:var(--acc2);font-weight:600}
+.mems{font-size:12px;color:var(--muted);margin-bottom:4px}.mems summary{cursor:pointer}.mems li{margin:2px 0}
+.cursor::after{content:"▍";animation:blink 1s steps(1) infinite;color:var(--acc)}@keyframes blink{50%{opacity:0}}
+#empty{max-width:640px;margin:12vh auto 0;text-align:center;color:var(--muted)}#empty h2{color:var(--text);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}.chips button{font-size:13px}
+#composer{border-top:1px solid var(--line);background:var(--panel);padding:12px 16px}
+#composer .row{max-width:860px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
+#input{min-height:44px;max-height:240px;resize:none}
+#hint{max-width:860px;margin:6px auto 0;font-size:11px;color:var(--muted);display:flex;justify-content:space-between}
+#panel{width:340px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:none;flex-direction:column}
+#panel.open{display:flex}
+#tabs{display:flex;border-bottom:1px solid var(--line)}#tabs button{flex:1;border:none;border-radius:0;background:none;padding:10px}
+#tabs button.on{border-bottom:2px solid var(--acc);color:var(--acc)}
+.tab{display:none;flex:1;overflow:auto;padding:12px}.tab.on{display:block}
+.mem{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12.5px}
+.mem .h{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:11px;margin-bottom:3px}
+.badge{border-radius:5px;padding:0 5px;font-size:10.5px;background:var(--panel2);border:1px solid var(--line)}
+.badge.fact{color:var(--acc2)}.badge.summary{color:var(--acc)}.badge.note{color:var(--warn)}
+.mem .h .del{margin-left:auto;padding:0 6px;font-size:11px}
+label.f{display:block;margin:10px 0 4px;font-size:12px;color:var(--muted)}
+.rowf{display:flex;gap:8px;align-items:center}.rowf input[type=range]{flex:1}.rowf output{width:46px;text-align:right;font-variant-numeric:tabular-nums}
+.chk{display:flex;align-items:center;gap:8px;margin:8px 0}.chk input{width:auto}
+table.kv{width:100%;border-collapse:collapse;font-size:12.5px}table.kv td{padding:4px 2px;border-bottom:1px solid var(--line)}table.kv td:first-child{color:var(--muted);width:45%}
+.model{border:1px solid var(--line);border-radius:8px;padding:8px;margin:6px 0;font-size:12.5px;display:flex;align-items:center;gap:8px}
+.model .nm{flex:1}.model.cur{border-color:var(--acc2)}
+progress{width:100%}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:8px;z-index:9}
+#menubtn{display:none}#send{flex:none;white-space:nowrap}
+@media (max-width:820px){#side{display:none}#side.open{display:flex;position:fixed;inset:0 auto 0 0;z-index:6;box-shadow:0 0 30px #0006}#menubtn{display:inline-block}#panel.open{position:fixed;inset:0 0 0 auto;width:min(340px,100%);z-index:5}}
+</style>
+</head>
+<body>
+<aside id="side">
+  <div id="brand">🧠 DASMind <small>本地三值推理</small></div>
+  <button id="newchat" class="primary">＋ 新对话</button>
+  <div id="sessions"></div>
+  <div id="sidefoot"><div id="modelline">加载中…</div><div>完全离线运行 · 数据只存于本机</div></div>
+</aside>
+<main id="main">
+  <div id="top">
+    <button id="menubtn" title="对话列表">☰</button>
+    <div id="title" title="点击重命名">DASMind</div>
+    <button id="sumbtn" title="让模型把本对话提炼为长期记忆">📝 总结为记忆</button>
+    <button id="sysbtn" title="为本对话设置系统提示词">⚙️ 系统提示</button>
+    <button id="panelbtn">🧠 记忆 / 设置</button>
+  </div>
+  <div id="msgs"></div>
+  <div id="composer">
+    <div class="row">
+      <textarea id="input" rows="1" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea>
+      <button id="send" class="primary">发送</button>
+    </div>
+    <div id="hint"><span id="live"></span><span>Created using Bonsai by Prism ML · Qwen3 · MIT DASMind</span></div>
+  </div>
+</main>
+<aside id="panel">
+  <div id="tabs"><button data-t="mem" class="on">长期记忆</button><button data-t="set">生成设置</button><button data-t="stat">状态/模型</button></div>
+  <div class="tab on" id="t-mem">
+    <input id="memq" placeholder="搜索记忆（汉明码 + 词汇重排）">
+    <div id="memstat" style="font-size:11px;color:var(--muted);margin:6px 0"></div>
+    <div id="memlist"></div>
+    <label class="f">手动添加记忆</label>
+    <textarea id="memnew" rows="3" placeholder="例如：我对花生过敏。"></textarea>
+    <div style="margin-top:6px;display:flex;gap:6px"><select id="memkind" style="width:auto"><option value="fact">事实</option><option value="note">笔记</option></select><button id="memadd">添加</button></div>
+  </div>
+  <div class="tab" id="t-set">
+    <label class="f">温度 temperature（0 = 贪心，可逐位复现）</label><div class="rowf"><input type="range" id="s-temperature" min="0" max="1.5" step="0.05"><output></output></div>
+    <label class="f">top_p</label><div class="rowf"><input type="range" id="s-top_p" min="0.05" max="1" step="0.05"><output></output></div>
+    <label class="f">top_k</label><div class="rowf"><input type="range" id="s-top_k" min="1" max="200" step="1"><output></output></div>
+    <label class="f">重复惩罚 repetition_penalty</label><div class="rowf"><input type="range" id="s-repetition_penalty" min="1" max="1.5" step="0.01"><output></output></div>
+    <label class="f">最大生成 tokens</label><div class="rowf"><input type="range" id="s-max_new_tokens" min="32" max="2048" step="32"><output></output></div>
+    <div class="chk"><input type="checkbox" id="s-speculative"><span>自适应投机解码（prompt lookup，输出分布不变）</span></div>
+    <div class="chk"><input type="checkbox" id="s-memory_enabled"><span>检索长期记忆并注入上下文</span></div>
+    <label class="f">每轮注入记忆条数</label><div class="rowf"><input type="range" id="s-memory_k" min="1" max="10" step="1"><output></output></div>
+    <div class="chk"><input type="checkbox" id="s-auto_memory"><span>自动写入记忆（事实/对话片段）</span></div>
+    <div class="chk"><input type="checkbox" id="s-kv_history_think"><span>历史保留空 think 块（最大化 KV 前缀复用）</span></div>
+    <button id="saveset" class="primary" style="margin-top:10px;width:100%">保存设置</button>
+  </div>
+  <div class="tab" id="t-stat"><div id="statbox"></div><label class="f">模型</label><div id="modellist"></div><p id="attr" style="font-size:11px;color:var(--muted)"></p><button id="quit" class="danger" style="width:100%">关闭本地服务</button></div>
+</aside>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let cur=null, busy=false, settings={}, status={};
+async function api(path,opt={}){const o={method:opt.method||"GET",headers:{}};if(opt.body!==undefined){o.method=opt.method||"POST";o.headers["Content-Type"]="application/json";o.body=JSON.stringify(opt.body)}
+  const r=await fetch(path,o);const j=await r.json().catch(()=>({}));if(!r.ok&&r.status!==202)throw new Error(j.error||r.statusText);return j}
+function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+function md(src){ // small, escape-first markdown renderer
+  const parts=src.split(/```/);let html="";
+  parts.forEach((p,i)=>{ if(i%2){const nl=p.indexOf("\n");const code=nl>=0?p.slice(nl+1):p;html+=`<pre><code>${esc(code.replace(/\n$/,""))}</code></pre>`;return}
+    let s=esc(p).replace(/`([^`\n]+)`/g,"<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>");
+    const lines=s.split("\n");let out="",list=null;
+    for(const l of lines){let m;
+      if((m=l.match(/^\s*[-*•]\s+(.*)/))){if(list!=="ul"){out+=list?`</${list}>`:"";out+="<ul>";list="ul"}out+=`<li>${m[1]}</li>`;continue}
+      if((m=l.match(/^\s*\d+[.)]\s+(.*)/))){if(list!=="ol"){out+=list?`</${list}>`:"";out+="<ol>";list="ol"}out+=`<li>${m[1]}</li>`;continue}
+      if(list){out+=`</${list}>`;list=null}
+      if((m=l.match(/^#{1,4}\s+(.*)/))){out+=`<h3>${m[1]}</h3>`;continue}
+      if(l.trim())out+=`<p>${l}</p>`}
+    if(list)out+=`</${list}>`;html+=out});
+  return html}
+function fmtStats(st){if(!st)return"";const a=[];
+  if(st.decode_tok_s)a.push(`<b>${st.decode_tok_s.toFixed(1)}</b> tok/s`);
+  if(st.ttft_ms!=null)a.push(`首字 ${Math.round(st.ttft_ms)} ms`);
+  a.push(`${st.gen_tokens} tokens`);
+  if(st.prompt_tokens)a.push(`KV 复用 ${st.reused_tokens}/${st.prompt_tokens}`);
+  if(st.prefill_tok_s)a.push(`预填充 ${Math.round(st.prefill_tok_s)} tok/s`);
+  if(st.spec_drafted)a.push(`投机命中 ${st.spec_accepted||0}/${st.spec_drafted}`);
+  if(st.memories_used)a.push(`记忆 ${st.memories_used} 条 · ${st.memory_search_ms} ms`);
+  if(st.finish_reason&&st.finish_reason!=="stop")a.push({length:"达到长度上限",cancelled:"已停止",context:"上下文已满"}[st.finish_reason]||st.finish_reason);
+  return a.join(" · ")}
+function memHtml(items){if(!items||!items.length)return"";return `<details class="mems"><summary>🧠 参考了 ${items.length} 条长期记忆</summary><ul>${items.map(m=>`<li>${esc(m.text.slice(0,160))} <span class="badge">${m.score}</span></li>`).join("")}</ul></details>`}
+function addMsg(role,text,stats,mems){const d=document.createElement("div");d.className="msg "+role;
+  d.innerHTML=(role==="assistant"?memHtml(mems):"")+`<div class="bubble">${role==="user"?esc(text):md(text)}</div>`+(role==="assistant"?`<div class="meta">${fmtStats(stats)}</div>`:"");
+  $("#msgs").appendChild(d);d.scrollIntoView({block:"end"});return d}
+function emptyView(){ $("#msgs").innerHTML=`<div id="empty"><h2>你好，我是 DASMind</h2><div>完全运行在你的电脑上的 AI 助手：自研 ARM NEON/I8MM 三值推理内核 + 持久长期记忆。<br>告诉我关于你的事情（例如“请记住我叫…”），以后新对话里我也会记得。</div>
+  <div class="chips"><button>请记住：我喜欢喝无糖拿铁，在做机器学习研究。</button><button>用 Python 写一个快速排序</button><button>解释一下什么是三值量化</button><button>你还记得我的哪些信息？</button></div></div>`;
+  document.querySelectorAll("#empty .chips button").forEach(b=>b.onclick=()=>{$("#input").value=b.textContent;send()})}
+async function loadSessions(){const ss=await api("/api/sessions");const box=$("#sessions");box.innerHTML="";
+  for(const s of ss){const d=document.createElement("div");d.className="sess"+(s.id===cur?" active":"");
+    d.innerHTML=`<span class="t">${esc(s.title)}</span><span class="n">${s.n_messages}</span><button class="x" title="删除">✕</button>`;
+    d.onclick=()=>{$("#side").classList.remove("open");openSession(s.id)};d.querySelector(".x").onclick=async e=>{e.stopPropagation();if(!confirm("删除此对话？（已写入的长期记忆会保留）"))return;await api("/api/sessions/"+s.id,{method:"DELETE"});if(cur===s.id){cur=null;localStorage.removeItem("dm.cur");emptyView();$("#title").textContent="DASMind"}loadSessions()};
+    box.appendChild(d)}return ss}
+async function openSession(id){const r=await api("/api/sessions/"+id);cur=id;localStorage.setItem("dm.cur",id);$("#title").textContent=r.session.title;$("#msgs").innerHTML="";
+  if(!r.messages.length)emptyView();for(const m of r.messages)addMsg(m.role,m.content,m.stats);loadSessions()}
+async function newSession(){const s=await api("/api/sessions",{body:{}});cur=s.id;localStorage.setItem("dm.cur",s.id);$("#title").textContent=s.title;emptyView();loadSessions();$("#input").focus();return s.id}
+async function send(){const text=$("#input").value.trim();if(!text||busy)return;if(!cur)await newSession();
+  if($("#empty"))$("#msgs").innerHTML="";$("#input").value="";autosize();addMsg("user",text);
+  const d=addMsg("assistant","",null);const bub=d.querySelector(".bubble"),meta=d.querySelector(".meta");bub.classList.add("cursor");
+  busy=true;setBusy();let acc="",t0=performance.now(),n=0;
+  try{const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session:cur,message:text})});
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf="";
+    for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf("\n\n"))>=0){const line=buf.slice(0,i);buf=buf.slice(i+2);if(!line.startsWith("data: "))continue;const ev=JSON.parse(line.slice(6));
+        if(ev.type==="memories"&&ev.items.length)d.insertAdjacentHTML("afterbegin",memHtml(ev.items));
+        else if(ev.type==="token"){acc+=ev.text;n++;bub.innerHTML=md(acc);$("#live").textContent=`生成中… ${(n/((performance.now()-t0)/1000)).toFixed(1)} 片段/s`;d.scrollIntoView({block:"end"})}
+        else if(ev.type==="done"){bub.innerHTML=md(ev.text);meta.innerHTML=fmtStats(ev.stats)+(ev.saved_memories&&ev.saved_memories.length?` · 已写入记忆 #${ev.saved_memories.join(",#")}`:"")}
+        else if(ev.type==="error"){bub.innerHTML=`<span style="color:var(--bad)">错误：${esc(ev.error)}</span>`}}}
+  }catch(e){bub.innerHTML=`<span style="color:var(--bad)">连接失败：${esc(e.message)}</span>`}
+  bub.classList.remove("cursor");busy=false;setBusy();$("#live").textContent="";
+  loadSessions().then(ss=>{const s=ss.find(x=>x.id===cur);if(s)$("#title").textContent=s.title});if($("#panel").classList.contains("open"))loadMemories()}
+function setBusy(){const b=$("#send");b.textContent=busy?"停止":"发送";b.classList.toggle("primary",!busy);b.classList.toggle("danger",busy)}
+async function stop(){if(cur)await api("/api/chat/stop",{body:{session:cur}})}
+function autosize(){const t=$("#input");t.style.height="auto";t.style.height=Math.min(t.scrollHeight,240)+"px"}
+async function loadMemories(){const q=$("#memq").value.trim();const r=await api("/api/memories"+(q?"?q="+encodeURIComponent(q):""));
+  $("#memstat").textContent=`共 ${r.total} 条记忆`+(r.search_ms!=null?` · 检索 ${r.search_ms} ms`:"");
+  $("#memlist").innerHTML=r.items.map(m=>`<div class="mem"><div class="h"><span class="badge ${m.kind}">${{fact:"事实",episode:"对话",summary:"总结",note:"笔记"}[m.kind]||m.kind}</span><span>${new Date(m.created*1000).toLocaleString()}</span>${m.score!=null?`<span>分数 ${m.score}</span>`:""}<button class="del danger" data-id="${m.id}">删除</button></div>${esc(m.text)}</div>`).join("")||"<div style='color:var(--muted)'>暂无</div>";
+  document.querySelectorAll("#memlist .del").forEach(b=>b.onclick=async()=>{await api("/api/memories/"+b.dataset.id,{method:"DELETE"});loadMemories()})}
+const SET_KEYS=["temperature","top_p","top_k","repetition_penalty","max_new_tokens","memory_k"],CHK=["speculative","memory_enabled","auto_memory","kv_history_think"];
+async function loadSettings(){settings=await api("/api/settings");
+  for(const k of SET_KEYS){const el=$("#s-"+k);el.value=settings[k];const o=el.nextElementSibling;o.textContent=el.value;el.oninput=()=>o.textContent=el.value}
+  for(const k of CHK)$("#s-"+k).checked=!!settings[k]}
+async function saveSettings(){const v={};for(const k of SET_KEYS)v[k]=parseFloat($("#s-"+k).value);for(const k of CHK)v[k]=$("#s-"+k).checked;settings=await api("/api/settings",{body:v});toast("设置已保存")}
+async function loadStatus(){status=await api("/api/status");const s=status,t=s.totals;
+  $("#modelline").textContent=`${s.model} · ${s.threads} 线程 · ${s.memories} 条记忆`;
+  const acc=t.spec_drafted?(100*t.spec_accepted/t.spec_drafted).toFixed(0)+"%":"-";
+  $("#statbox").innerHTML=`<table class="kv"><tr><td>模型</td><td>${esc(s.model)}</td></tr><tr><td>层数 / 维度</td><td>${s.layers} / ${s.dim}</td></tr><tr><td>三值权重常驻内存</td><td>${s.weights_mb} MB</td></tr><tr><td>KV 缓存</td><td>${s.slots} 槽 × ${s.ctx} tokens = ${s.kv_mb} MB</td></tr><tr><td>推理线程</td><td>${s.threads}</td></tr><tr><td>加载耗时</td><td>${s.load_s} s</td></tr><tr><td>累计生成</td><td>${t.tokens_out} tokens</td></tr><tr><td>KV 前缀复用</td><td>${t.reused_tokens} tokens</td></tr><tr><td>投机接受率</td><td>${acc} (${t.spec_accepted}/${t.spec_drafted})</td></tr><tr><td>长期记忆</td><td>${s.memories} 条</td></tr></table>`;
+  $("#modellist").innerHTML=s.models.map(m=>{const dl=(s.downloads||{})[m.name];const isCur=m.name===s.model;
+    let act=isCur?"<span class='badge fact'>当前</span>":m.installed?`<button data-sw="${m.name}">切换</button>`:dl&&dl.status==="running"?`<progress max="${dl.total}" value="${dl.done}"></progress>`:`<button data-dl="${m.name}">下载 ${(m.size/1e9).toFixed(2)} GB</button>`;
+    if(dl&&dl.status==="error")act+=`<span style="color:var(--bad)">失败</span>`;
+    return `<div class="model ${isCur?"cur":""}"><span class="nm">${m.name}</span>${act}</div>`}).join("");
+  document.querySelectorAll("[data-sw]").forEach(b=>b.onclick=async()=>{if(busy)return toast("请等待当前回复结束");b.disabled=true;b.textContent="加载中…";try{await api("/api/model",{body:{name:b.dataset.sw}});toast("已切换模型")}catch(e){toast(e.message)}loadStatus()});
+  document.querySelectorAll("[data-dl]").forEach(b=>b.onclick=async()=>{await api("/api/models/download",{body:{name:b.dataset.dl}});loadStatus()});
+  $("#attr").textContent=s.attribution;
+  if(Object.values(s.downloads||{}).some(d=>d.status==="running"))setTimeout(loadStatus,1500)}
+$("#send").onclick=()=>busy?stop():send();
+$("#input").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+$("#input").addEventListener("input",autosize);
+$("#newchat").onclick=()=>{$("#side").classList.remove("open");newSession()};
+$("#menubtn").onclick=e=>{e.stopPropagation();$("#side").classList.toggle("open")};
+$("#main").addEventListener("click",e=>{if(e.target.id!=="menubtn")$("#side").classList.remove("open")});
+$("#panelbtn").onclick=()=>{$("#panel").classList.toggle("open");if($("#panel").classList.contains("open")){loadMemories();loadSettings();loadStatus()}};
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#tabs button,.tab").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#t-"+b.dataset.t).classList.add("on");if(b.dataset.t==="stat")loadStatus();if(b.dataset.t==="mem")loadMemories()});
+let mqT;$("#memq").oninput=()=>{clearTimeout(mqT);mqT=setTimeout(loadMemories,200)};
+$("#memadd").onclick=async()=>{const t=$("#memnew").value.trim();if(!t)return;await api("/api/memories",{body:{text:t,kind:$("#memkind").value,importance:0.9}});$("#memnew").value="";loadMemories();toast("已写入长期记忆")};
+$("#saveset").onclick=saveSettings;
+$("#quit").onclick=async()=>{if(!confirm("关闭 DASMind 本地服务？（对话和记忆已保存，可随时重新打开）"))return;await api("/api/shutdown",{body:{}}).catch(()=>{});document.body.innerHTML="<div style='margin:20vh auto;text-align:center;color:var(--muted)'>DASMind 已关闭。重新打开 DASMind.app 或运行 <code>dasmind serve</code> 即可继续。</div>"};
+$("#title").onclick=async()=>{if(!cur)return;const t=prompt("重命名对话",$("#title").textContent);if(t&&t.trim()){await api("/api/sessions/"+cur,{body:{title:t.trim()}});$("#title").textContent=t.trim();loadSessions()}};
+$("#sysbtn").onclick=async()=>{if(!cur)await newSession();const r=await api("/api/sessions/"+cur);const t=prompt("本对话的系统提示词（留空 = 默认）",r.session.system||"");if(t===null)return;await api("/api/sessions/"+cur,{body:{system:t.trim()||null}});toast("系统提示已更新")};
+$("#sumbtn").onclick=async()=>{if(!cur||busy)return;const b=$("#sumbtn");b.disabled=true;b.textContent="总结中…";try{const r=await api(`/api/sessions/${cur}/summarize`,{body:{}});toast(`写入 ${r.items.length} 条记忆`);if($("#panel").classList.contains("open"))loadMemories()}catch(e){toast(e.message)}b.disabled=false;b.textContent="📝 总结为记忆"};
+(async()=>{await loadStatus().catch(()=>{});const ss=await loadSessions();const saved=localStorage.getItem("dm.cur");
+  if(saved&&ss.some(s=>s.id===saved))openSession(saved);else emptyView();$("#input").focus()})();
+</script>
+</body>
+</html>

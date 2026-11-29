@@ -1,0 +1,30 @@
+{
+  "torch": "2.9.1",
+  "threads": 4,
+  "pp": 512,
+  "tg": 64,
+  "depth": 0,
+  "results": [
+    {
+      "device": "mps",
+      "dtype": "float16",
+      "load_s": 6.1,
+      "pp_tok_s": 721.2,
+      "tg_tok_s": 15.6
+    },
+    {
+      "device": "cpu",
+      "dtype": "bfloat16",
+      "load_s": 2.8,
+      "pp_tok_s": 33.8,
+      "tg_tok_s": 17.8
+    },
+    {
+      "device": "cpu",
+      "dtype": "float32",
+      "load_s": 3.4,
+      "pp_tok_s": 253.4,
+      "tg_tok_s": 1.4
+    }
+  ]
+}

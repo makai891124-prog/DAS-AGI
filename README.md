@@ -37,7 +37,7 @@ With the specified Lean toolchain installed, run `cd hyperworld_lean && lake bui
 
 ## Privacy and scope
 
-This repository contains source, tests, design notes, a dataset file manifest and two small trained BTEC logic circuits (`btec/models/*.btec`, under 64 KB each, trained only on the public datasets named in [third-party notices](./THIRD_PARTY.md)). It also contains the [research reports](./reports/README.md) with their LaTeX sources, figures and experiment result files. It does not contain personal profiles, prior conversations, agent state or run logs, other model weights, raw datasets, collected papers, or workstation automation; the status report gives only aggregate counts from the private run history. Historical corpus-dependent checks and replay commands require inputs that are **not** distributed here.
+This repository contains source, tests, design notes, a dataset file manifest and two small trained BTEC logic circuits (`btec/models/*.btec`, under 64 KB each, trained only on the public datasets named in [third-party notices](./THIRD_PARTY.md)). It also contains the [research reports](./reports/README.md) with their LaTeX sources, figures and experiment result files. It does not contain personal profiles, prior conversations, agent state or run logs, other model weights, raw datasets, collected papers, or workstation automation; the status report gives only aggregate counts from the private run history. The DASMind language models are downloaded by its installer from their publishers and checked against SHA-256 hashes; they are not stored here. Historical corpus-dependent checks and replay commands require inputs that are **not** distributed here.
 
 The offline quick start does not use a cloud model. The optional DeepSeek integration takes `DEEPSEEK_API_KEY` from the process environment; when enabled, prompts and retrieved context may go to the provider. Run file-access and code-evolution experiments only with trusted inputs in a disposable environment without private files or credentials. The Python code evaluator is **not** a security sandbox.
 
@@ -57,8 +57,19 @@ The optional [M4 specialization and recognition study / 中文实验报告](./na
 
 [BTEC](./btec/README.md) implements the [agent specification](./btec/AGENTS.md) for training differentiable logic-gate networks on bit-encoded scientific data. Trained networks are collapsed into fixed 64-bit-frame `.btec` files and run by a C++20/NEON runtime with no floating-point instructions in its compiled kernels, plus a Metal backend. A dependency-free MCP server exposes four tools. It is tested on genomic promoters and LHC jets. The [benchmark report / 中文报告](./btec/BENCHMARK_REPORT.md) shows that the specification's acceptance criteria are **not** all met. The circuits pass the no-FP audit and yield checkable rules, but the DNA circuit is 2.35 points below a same-scale FP32 CNN, and the jet circuit is only 3.8× faster than a tiny hls4ml float MLP.
 
+## DASMind local chat app with long-term memory (optional)
+
+[DASMind](./dasmind/README.md) is an installable local chat app. It runs PrismML's ternary Ternary-Bonsai models (Qwen3 architecture, Apache-2.0) on its own C++ NEON/I8MM kernel and keeps a SQLite long-term memory searched by binary hypervectors and FTS5. It has a web UI, a CLI and a macOS app, and works offline after the model download. On an Apple M4, the 1.7B model decodes 130.9 tok/s: 13 % faster than llama.cpp on CPU, 9 % faster than its Metal backend, and 8.4× PyTorch MPS. The lead shrinks with model size: the 8B model decodes 38.5 tok/s, 4 % behind llama.cpp on CPU. Sixteen concurrent streams reach 294 tok/s. Prefill is 2.7× slower than llama.cpp Metal. Memory recall is high for same-wording questions but low for paraphrases. The weights are unchanged, so these are speed gains, not capability gains. See the [Chinese report](./reports/dasmind_20261128/dasmind_report.pdf).
+
+```sh
+cd dasmind && ./install.sh        # downloads bonsai-1.7b (463 MB); add --mirror in mainland China
+dasmind serve --open              # http://127.0.0.1:8765
+```
+
+中文：DASMind 是可一键安装的本地对话应用，自研三值推理内核运行 Ternary-Bonsai 模型，带跨会话长期记忆、网页界面、命令行和 macOS 应用。测量、对比与局限见[中文评估报告](./reports/dasmind_20261128/dasmind_report.pdf)。
+
 ## Reports / 研究报告
 
-The [Chinese status report (PDF)](./reports/summary_20261128/das_agi_status.pdf) compares every subsystem with the original goals and the three goal briefs. All checks were re-run on 2026-11-28. Tests, proofs and audits reproduce, and the speedups are real but task-specific. No general gain in AI capability was measured. The report also lists defects found during the re-run. The [reports index](./reports/README.md) links four earlier reports: math audit, HyperSSM transfer, H2Q world model and HyperWorld.
+The [Chinese status report (PDF)](./reports/summary_20261128/das_agi_status.pdf) compares every subsystem with the original goals and the three goal briefs. All checks were re-run on 2026-11-28. Tests, proofs and audits reproduce, and the speedups are real but task-specific. No general gain in AI capability was measured. The report also lists defects found during the re-run. The [reports index](./reports/README.md) also links the DASMind report and four earlier reports: math audit, HyperSSM transfer, H2Q world model and HyperWorld.
 
 中文：[项目功能与指标实现情况综合报告](./reports/summary_20261128/das_agi_status.pdf)逐项对照原始目标与三份目标书，并区分重跑结果、既有报告和私有历史统计。

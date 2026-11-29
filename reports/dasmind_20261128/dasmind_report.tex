@@ -1,0 +1,373 @@
+% !TeX program = xelatex
+% Build: tectonic -X compile dasmind_report.tex   (figures: python3 make_figures.py)
+\documentclass[UTF8,11pt,a4paper,fontset=none]{ctexart}
+\usepackage[a4paper,top=22mm,bottom=22mm,left=21mm,right=21mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,xcolor,hyperref,graphicx,longtable,array,colortbl,needspace,multirow}
+\IfFontExistsTF{Songti SC}{\setCJKmainfont{Songti SC}}{\setCJKmainfont{FandolSong-Regular}}
+\IfFontExistsTF{PingFang SC}{\setCJKsansfont{PingFang SC}}{\setCJKsansfont{FandolHei-Regular}}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{}
+\IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=MatchLowercase]}{}
+\definecolor{ink}{HTML}{164D58}
+\definecolor{warn}{HTML}{9A3B1B}
+\definecolor{good}{HTML}{2E7D32}
+\definecolor{amber}{HTML}{B07A00}
+\definecolor{shade}{HTML}{EEF4F5}
+\hypersetup{colorlinks=true,urlcolor=ink,linkcolor=ink,citecolor=ink,
+pdftitle={DASMind 本地三值大模型内核、吞吐加速与长期记忆应用评估报告},pdfauthor={DAS-AGI contributors}}
+\newcommand{\hd}[1]{\par\medskip\noindent{\sffamily\bfseries\color{ink}#1}\par\nobreak}
+\newcommand{\barhead}[2]{\par\bigskip\needspace{12\baselineskip}\noindent{\sffamily\bfseries\color{ink}#1\hfill #2}\par}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\ok}{\textcolor{good}{\textsf{\textbf{达成}}}}
+\newcommand{\partok}{\textcolor{amber}{\textsf{\textbf{部分}}}}
+\newcommand{\no}{\textcolor{warn}{\textsf{\textbf{未达成}}}}
+\newcommand{\nt}{\textcolor{gray}{\textsf{\textbf{未测试}}}}
+\newcommand{\best}[1]{\textbf{#1}}
+\setlength{\parskip}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\emergencystretch}{3em}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\LTcapwidth}{\linewidth}
+\pagestyle{plain}
+\begin{document}
+\barhead{DAS-AGI 研究报告}{2026 年 11 月 28 日}
+\vspace{5mm}
+\noindent{\LARGE\sffamily\bfseries DASMind：本地三值大模型内核、吞吐加速\\[1mm]与长期记忆应用评估报告\par}
+\noindent{\large 开源模型选型、自研 ARM 内核、连续批处理与投机解码、跨会话记忆、可安装本地应用\par}
+\vspace{3mm}
+
+\noindent\colorbox{shade}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small
+\textbf{总体判定。}我们交付了一个可以一键安装、离线运行、带跨会话长期记忆的本地 AI 应用 DASMind，并以 MIT 许可开源。它的推理内核是自己写的 C++/NEON/I8MM 代码，运行 PrismML 的三值（$\{-1,0,+1\}$）Ternary-Bonsai 模型。在 Apple M4 上，1.7B 模型单流解码 \textbf{130.9 token/s}：比同机 llama.cpp 的 CPU 后端快 13\%，比它的 Metal GPU 后端快 9\%；比标准 PyTorch（MPS fp16）快 8.4 倍。16 路并发合计 294 token/s，是 llama.cpp CPU 的 1.7 倍。\emph{没有}全面胜出的地方也很明确：预填充只与 llama.cpp CPU 持平，比 Metal 慢 2.7 倍；1024 token 上下文后的解码比 Metal 慢 8\%。优势随模型变大而缩小：8B 模型单流解码 38.5 token/s，比 llama.cpp CPU 的最好值慢 4\%，比 Metal 慢 7\%（原因分析见第 4 节）。长期记忆在 5 万条干扰记忆中按原词查询的首位召回为 97.5\%，前 4 位为 100\%；但它是\emph{词面}检索，换一种说法提问时前 4 位召回只有 7.5\%。模型权重没有改动，内核与 PyTorch fp32 参考的 KL 散度 $\le 0.0017$。所以加速带来的是更快的响应和更多并发，\emph{不是}更强的模型能力；本工作没有测量任务准确率。}}
+
+\vspace{2mm}
+\noindent\textbf{摘要}\quad
+本报告回答用户的四个要求：（1）搜索与本地 AI 内核项目匹配的开源资源；（2）用本项目的技术在本机落地一个可用的 AI 内核并提高吞吐；（3）提供可以本地交互、能长期保持记忆、可打包安装的应用页面；（4）开源。第 1 节是开源调研与选型，第 2 节是系统设计以及它与 DAS-AGI 既有技术（位平面打包、整数内循环、二值超向量与 NEON 汉明检索）的对应关系。第 3--5 节给出正确性、吞吐和投机解码的实测，第 6 节是长期记忆，第 7 节是应用、安装与测试，第 8 节逐项对照要求，第 9 节写局限。所有数字都在同一台 Apple M4 Mac mini（4 个性能核 + 6 个能效核，16 GB）上测得。原始结果在 \code{data/}，图由 \code{make_figures.py} 从这些文件生成，复现命令见第 10 节。测量时机器上同时开着浏览器、编辑器等程序，所以我们报告多次运行中的最好值，对比方也取最好值。
+
+\hd{证据标记}
+\textsf{A}：本工作实测，结果文件在 \code{data/} 或 \code{metrics.json}。\textsf{V}：厂商或论文的声明，本工作没有复验。判定词：\ok{}、\partok{}、\no{}、\nt{}。
+
+{\setlength{\parskip}{0pt}\tableofcontents}
+\newpage
+
+%=====================================================================
+\barhead{调研}{01 / 开源资源与选型}
+\section{开源资源调研与选型}
+
+目标是在一台 16 GB 的 Apple M4 上，用 CPU 整数/位运算思路跑一个\emph{真正能对话}的语言模型。DAS-AGI 此前的 BTEC 与 M4 位内核工作表明，位级/整数内核在批量、查表类任务上有真实加速，但它们不是语言模型。因此我们寻找“权重本身就是低比特”的开源大模型和配套推理代码，让整数内核直接发挥作用，而不是先把浮点模型量化再损失精度。
+
+{\small
+\begin{longtable}{L{0.24\linewidth}L{0.14\linewidth}L{0.52\linewidth}}
+\caption{调研的开源资源与取舍。}\label{tab:survey}\\
+\toprule
+资源 & 许可 & 与本项目的关系、取舍 \\
+\midrule\endfirsthead
+\toprule 资源 & 许可 & 与本项目的关系、取舍 \\ \midrule\endhead
+PrismML Ternary-Bonsai 1.7B / 4B / 8B（Qwen3 架构）\cite{bonsai,qwen3} & Apache-2.0 & \textbf{选用。}线性层、嵌入和词表头全部是三值权重，GGUF 格式 PQ2\_0（每 128 个权重共用一个 fp16 缩放）。1.7B 只有 463 MB，中文能力继承自 Qwen3。厂商称 8B 平均分 75.5，Qwen3-8B 为 79.3（\textsf{V}）。 \\
+Microsoft BitNet b1.58 2B4T \cite{bitnet158,bitnet2b4t} & MIT & 原生 W1.58A8 训练的三值模型，1.18 GB。使用 Llama-3 分词器，中文较弱，架构（ReLU$^2$、subln）与 Qwen3 不同。列为备选，未接入。 \\
+bitnet.cpp \cite{bitnetcpp}、T-MAC \cite{tmac} & MIT & 三值/低比特 CPU 推理内核：前者用专用打包加整数点积，后者用查表代替乘法。我们借鉴“权重离线重排、内循环只做整数运算”的思路，但为 Bonsai 的 PQ2\_0 格式和 M4 的 I8MM 指令重写了内核。 \\
+llama.cpp / ggml（PrismML 分支，build 12232，commit \code{f70247610}）\cite{llamacpp} & MIT & PQ2\_0 的官方运行时，有 CPU 与 Metal 后端，用作\emph{性能基线}。只在本机运行，未分发。 \\
+PyTorch 2.9.1 + transformers 4.57.5 & BSD / Apache-2.0 & 用作\emph{正确性参考}（把 GGUF 反量化为 fp32 后前向）和“通用框架”速度基线。 \\
+提示查找解码 \cite{pld}，投机解码 \cite{leviathan,chen} & --- & 不需要草稿模型：从上下文中找到 n-gram 匹配作为草稿，一次批量验证。贪心输出保持逐 token 相同。 \\
+连续批处理 Orca \cite{orca}，vLLM 前缀缓存 \cite{vllm} & --- & 多路对话共享每一次权重扫描；KV 槽位复用最长公共前缀（系统提示、历史轮次）。 \\
+SimHash \cite{simhash}，超维计算 \cite{kanerva}，BM25 \cite{bm25} / SQLite FTS5 & --- / 公有领域 & 1024 位二值超向量做候选与近重复合并，FTS5 BM25 做精确词面候选与 IDF 权重。 \\
+MemGPT \cite{memgpt} & Apache-2.0 & 长期记忆分层管理的参考。我们只采用“检索结果注入提示词”这一最简形式，没有让模型自行调用记忆工具。 \\
+\bottomrule
+\end{longtable}}
+
+\noindent 没有选用 Bonsai 2.x/2.5 系列（Qwen3.5 混合架构：门控 DeltaNet 与全注意力 3:1 混合、Hadamard 旋转、视觉塔），原因有二：本机的 transformers 没有可对拍的参考实现；用户 AGENTS.md 提到的 27B 版本的 GGUF 有 6--7.7 GB，对 16 GB 机器和单人开发周期都过大。
+
+%=====================================================================
+\barhead{设计}{02 / 架构与技术对应}
+\section{系统设计}
+
+\begin{center}\small
+\begin{tabular}{L{0.15\linewidth}L{0.25\linewidth}L{0.50\linewidth}}
+\toprule
+层 & 文件 & 做法 \\
+\midrule
+内核 & \code{kernel/}\allowbreak\code{dasmind_kernel.cpp}（约 1,200 行 C++） & 加载时把 PQ2\_0 权重重排成“4 行 $\times$ 128 列”的位平面瓦片：一次移位加掩码就得到 SDOT/SMMLA 所需的 int8 操作数。$-1$ 偏移用 $\mathrm{dot}(q-1,a)=\mathrm{dot}(q,a)-\sum a$ 消去，所以内循环是纯整数运算，每 128 个权重只做一次浮点缩放。激活量化为 int8（每 128 个值一个缩放），KV 缓存用 fp16。单 token 走 SDOT/USDOT，多 token 走 I8MM SMMLA。线程池设为 user-interactive QoS，优先调度到性能核。 \\
+引擎 & \code{engine.py}, \code{gguf.py} & 纯 Python GGUF 解析、YaRN RoPE、ctypes 绑定；按源码修改时间缓存编译产物，M4 上用 \code{-mcpu=apple-m4}，其他 ARM 用 \code{armv8.6-a+i8mm}。 \\
+调度 & \code{generate.py} & 一个后台线程独占引擎。每一步把所有正在解码的流各一个 token、再加最多一个预填充块拼成一个批次。KV 槽位记住自己保存的 token，新请求复用最长公共前缀。只有一个流在解码时启用提示查找投机解码，按实测验证成本与接受率的滑动平均自适应选择 0、1 或 3 个草稿 token。 \\
+记忆 & \code{memory.py} & 一个 SQLite 文件存会话、消息、设置和记忆。每条记忆有一个 1024 位超向量，由内核里的 NEON \code{CNT} 扫描求汉明前 64；与 FTS5 BM25 前 64 合并后，按 IDF 加权词面重合、汉明相似度、重要度和新近度重排。 \\
+应用 & \code{chat.py}, \code{server.py}, \code{static/index.html}, \code{cli.py} & 标准库 HTTP 服务器，SSE 流式输出；单个离线 HTML 页面；命令行对话；\code{install.sh} 与 macOS \code{DASMind.app}。 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\hd{与 DAS-AGI 既有技术的对应}
+\begin{center}\small
+\begin{tabular}{L{0.30\linewidth}L{0.25\linewidth}L{0.36\linewidth}}
+\toprule
+既有技术 & 出处 & 在 DASMind 中的用法 \\
+\midrule
+定长位胞、按位平面打包以便 SIMD 直接取用 & BTEC 打包器与 \code{.btec} 帧 & 三值权重的位平面瓦片（一次移位加掩码即得操作数） \\
+推理内循环不做浮点运算 & BTEC 运行时的零浮点审计 & 矩阵乘内循环全部为 int8$\times$int8$\to$int32；浮点只出现在每块缩放、归一化和注意力中，\emph{不是}零浮点 \\
+二值超向量与 NEON 汉明检索 & \code{native/m4} 的 4096 位记录检索 & 1024 位记忆码、内核中的 \code{dm_hamming_topk} \\
+按 M4 微架构选择指令 & M4 SME2/LUTI4 实验 & SDOT/USDOT/SMMLA 与 \code{-mcpu=apple-m4}；SME2 \emph{未使用}（见第 9 节） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 需要说明：语言模型本身的计算是“三值权重 $\times$ int8 激活”的整数点积，加上少量浮点（缩放、RMSNorm、softmax、RoPE），不是 BTEC 那样的纯布尔逻辑。纯位运算用在记忆检索上。
+
+%=====================================================================
+\barhead{正确性}{03 / 与参考实现对拍}
+\section{内核正确性}
+
+参考实现把 GGUF 权重反量化为 fp32，装入 transformers 的 \code{Qwen3ForCausalLM} 前向（\code{python -m dasmind.reference}）。\code{tools/verify_kernel.py} 用 4 个提示（中文对话、英文对话、英文续写、带系统提示的中文对话；见 \code{tools/verify_prompts.json}）比较最后 8 个位置的 logits，并比较 32 个贪心 token。批量路径（SMMLA）与逐 token 路径（SDOT/USDOT）都要检查。
+
+\begin{center}\small
+\begin{tabular}{lrrrrr}
+\toprule
+提示 & token 数 & 最大 logit 绝对差 & top-1 一致 & KL 散度 & 贪心前缀一致 \\
+\midrule
+0（中文问答） & 19 & 0.390 & 7/8 & 0.00026 & 32/32 \\
+1（英文问答） & 22 & 0.444 & 8/8 & 0.00043 & 32/32 \\
+2（英文续写） & 19 & 0.275 & 8/8 & 0.00037 & 24/32 \\
+3（系统提示 + 中文） & 48 & 0.824 & 8/8 & 0.00166 & 31/32 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 两条路径的结果完全相同；全部 KL $\le 0.01$ 门限，判定 PASS（\textsf{A}，\code{data/verify_1p7b.json}）。差异来自 int8 激活量化：参考实现的激活是 fp32。两个 logit 接近相等时，贪心选择可能不同，之后的续写就会分叉，例如提示 2 在第 25 个 token 分叉。这说明 DASMind 与参考实现“分布上一致、逐字不保证一致”。llama.cpp 的 CPU 内核同样把激活量化到 8 位。
+
+4B 和 8B 的 fp32 参考分别需要约 16 GB 和 32 GB 内存，本机无法运行，所以改为与 llama.cpp 的贪心输出对拍（\code{tools/xcheck_llama.py}，同样 4 个提示，各 32 个贪心 token，比较解码后的文本）。1.7B 和 8B 各有 3 个提示的输出逐字相同（8B 的英文续写 164 个字符全部相同），4B 有 1 个。在每个分叉点，我们的内核给两个候选 token 的 logit 差只有 0.0004--0.106，远小于上表中与 fp32 参考的最大 logit 差（0.28--0.82）。所以这些分叉都是近似平局，由两边不同的 8 位激活量化打破。这说明 4B/8B 内核与官方运行时计算的是同一个模型，但这不是 KL 级别的验证（\textsf{A}，\code{data/xcheck_llama_*.json}）。
+
+%=====================================================================
+\barhead{吞吐}{04 / 速度与并发}
+\section{吞吐实测}
+
+\subsection{方法}
+DASMind 用 \code{bench/bench_engine.py} 的默认参数测量，每项重复 3 次取最快：解码 64 个 token（上下文深度 0 或 1024）、预填充 512 个 token（分块 256/512 取较好）、$B$ 路并发解码（每路 128 token 上下文）。计时直接调用内核，argmax 在 C 中完成，不含 Python 采样开销。llama.cpp 用 \code{llama-bench}（\code{pp512}、\code{tg128}、\code{-d 1024}）测 3 次，表中取 3 个样本的最大值以对应我们的最好值；并发用 \code{llama-batched-bench}（\code{npp128 ntg64}，S\_TG 列）。PyTorch 用 \code{bench/bench_torch.py}，取两轮中较好的一轮，模型是标准 transformers eager 实现加反量化权重。图~\ref{fig:tp} 是 1.7B 模型的汇总。
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{figures/throughput.pdf}
+\caption{1.7B 模型的单流吞吐（token/s）。llama.cpp Metal 的线程数不影响 GPU 计算，取 4 线程的结果。}\label{fig:tp}
+\end{figure}
+
+\subsection{单流：与 llama.cpp 对比}
+{\small
+\begin{longtable}{llrrrrrr}
+\caption{单流吞吐（token/s，\textsf{A}）。“解码@1k”指已有 1024 个 token 上下文后的解码。每组较好者加粗。}\label{tab:single}\\
+\toprule
+模型 & 线程 & \multicolumn{2}{c}{解码@0} & \multicolumn{2}{c}{解码@1k} & \multicolumn{2}{c}{预填充 512} \\
+ & & DASMind & llama.cpp & DASMind & llama.cpp & DASMind & llama.cpp \\
+\midrule\endfirsthead
+\multicolumn{8}{l}{表~\ref{tab:single}（续）} \\
+\toprule
+模型 & 线程 & \multicolumn{2}{c}{解码@0} & \multicolumn{2}{c}{解码@1k} & \multicolumn{2}{c}{预填充 512} \\
+ & & DASMind & llama.cpp & DASMind & llama.cpp & DASMind & llama.cpp \\
+\midrule\endhead
+\multirow{4}{*}{1.7B} & 4 & \best{118.0} & 106.5 & \best{84.5} & 63.6 & 274.1 & \best{295.9} \\*
+ & 6 & \best{130.9} & 115.6 & \best{96.3} & 51.7 & \best{330.9} & 315.7 \\*
+ & 8 & \best{125.3} & 110.3 & \best{88.7} & 53.7 & \best{369.8} & 364.6 \\*
+ & Metal & --- & 120.0 & --- & \best{104.6} & --- & \best{993.9} \\
+\midrule
+\multirow{4}{*}{4B} & 4 & \best{54.7} & 49.2 & \best{38.3} & 30.6 & 108.4 & \best{120.7} \\*
+ & 6 & \best{59.1} & 54.0 & \best{44.4} & 24.7 & \best{133.3} & 130.3 \\*
+ & 8 & \best{61.3} & 47.7 & \best{43.7} & 27.8 & \best{155.2} & 147.4 \\*
+ & Metal & --- & \best{63.1} & --- & \best{57.8} & --- & \best{402.0} \\
+\midrule
+\multirow{4}{*}{8B} & 4 & \best{31.5} & 29.7 & \best{25.6} & 21.4 & 65.1 & \best{69.7} \\*
+ & 6 & \best{34.8} & 34.1 & \best{30.2} & 20.5 & \best{80.2} & 76.9 \\*
+ & 8 & 38.5 & \best{40.0} & \best{30.8} & 24.3 & \best{94.8} & 90.1 \\*
+ & Metal & --- & \best{41.5} & --- & \best{39.2} & --- & \best{231.5} \\
+\bottomrule
+\end{longtable}}
+
+\noindent 结论（\textsf{A}）：
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{解码}：1.7B 和 4B 在每个线程数下都比 llama.cpp CPU 快 9--28\%。最好对最好：1.7B 为 130.9 对 115.6（+13\%），4B 为 61.3 对 54.0（+14\%）。1.7B 还比 Metal GPU 快 9\%；4B 比 Metal 慢 3\%。\textbf{8B 上优势消失}：4、6 线程只快 6\% 和 2\%，8 线程慢 4\%；最好对最好为 38.5 对 40.0（$-$4\%），比 Metal（41.5）慢 7\%。
+\item \textbf{长上下文解码}：llama.cpp CPU 在线程多时反而变慢（1.7B 6 线程只有 51.7），可能是能效核拖慢注意力。DASMind 比它最好的配置快：1.7B 为 1.51 倍（96.3 对 63.6），4B 为 1.45 倍（44.4 对 30.6），8B 为 1.27 倍（30.8 对 24.3）。但 Metal 在这一项最好：三个模型上 DASMind 分别慢 8\%、23\%、21\%。
+\item \textbf{预填充}：与 llama.cpp CPU 互有胜负，6、8 线程略快（+1\%--5\%），4 线程慢 7--10\%。Metal GPU 快 2.4--2.7 倍，这是 DASMind 最大的短板。
+\item 1.7B 解码时每个 token 读取 456.9 MB 权重，130.9 token/s 相当于约 60 GB/s 的有效带宽，约为 M4 标称内存带宽（120 GB/s）的一半。8B 每个 token 读取 2175.0 MB，38.5 token/s 相当于 84 GB/s（llama.cpp 的 40.0 相当于 87 GB/s）。我们推测：小模型的每个 token 还有可观的固定开销（线程同步、小矩阵），DASMind 在这部分更省；大模型的固定开销占比小，两者都达到标称带宽的 70\% 左右，内核差别就不明显了。图~\ref{fig:prof} 给出时间分布：四个三值矩阵乘（QKV、输出、gate/up、down）加词表头在 1.7B 上占 89\%，在 8B 上占 93\%；注意力只占 2--3\%。
+\end{itemize}
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{figures/profile.pdf}
+\caption{单流解码每个 token 的各阶段耗时（6 线程，上下文 32--96）。}\label{fig:prof}
+\end{figure}
+
+\subsection{多路并发}
+解码受内存带宽限制，多路流共享一次权重扫描几乎不增加读取量，所以并发能显著提高总吞吐（图~\ref{fig:batch}）。1.7B 模型 16 路合计 293.9 token/s，是单流的 2.3 倍，是 llama.cpp CPU 同条件（172.4）的 1.7 倍。llama.cpp Metal 在 16 路时为 305.1，与 DASMind 相当；但它在 4 路和 8 路时只有 119.8 和 123.6，这个下凹在两次运行中都出现。4B 模型 8 路合计 124.3 token/s，8B 模型 8 路合计 78.5 token/s（单路 36.4 的 2.2 倍）；4B 和 8B 没有测 llama.cpp 的并发。注意方法差异：llama-batched-bench 的上下文在生成过程中从 128 增长到 192，DASMind 测量的是固定 128 上下文附近的解码。
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.78\linewidth]{figures/batched.pdf}
+\caption{多路并发解码的合计吞吐。}\label{fig:batch}
+\end{figure}
+
+\subsection{与 PyTorch 对比}
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+1.7B 模型 & 权重大小 & 预填充 512 & 解码 & DASMind 解码倍数 \\
+\midrule
+DASMind CPU（6 线程，三值） & 0.46 GB & 330.9 & 130.9 & 1$\times$ \\
+PyTorch MPS fp16 & 3.4 GB & \best{721.2} & 15.6 & 8.4$\times$ \\
+PyTorch CPU bf16 & 3.4 GB & 33.8 & 17.8 & 7.4$\times$ \\
+PyTorch CPU fp32 & 6.9 GB & 253.4 & 1.4 & 93$\times$（不公平，见下） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 解码快 7--8 倍的主要原因是读取的字节少：三值权重的 0.46 GB 只有 bf16 的 1/7.5。它不是线程数造成的：PyTorch 线程数为 4，而原始 torch GEMV 测得 bf16 带宽 64.6 GB/s，对应的理想上限只有 18.8 token/s，实测 17.8 已达到上限的 95\%。fp32 解码只有 1.4 token/s，是 macOS 内存压缩造成的病态：三值取值的 fp32 权重很容易压缩，8 步解码引发约 207 万次解压缩和 200 万次缺页（\code{metrics.json}）。不压缩时的理想值约为 8.8 token/s。所以 93 倍不能当作内核的优势。另一方面，MPS 的预填充比 DASMind 快 2.2 倍：GPU 的算力优势在计算密集的预填充阶段很明显。
+
+%=====================================================================
+\barhead{投机}{05 / 提示查找投机解码}
+\section{投机解码}
+
+验证 $k$ 个 token 的一次调用耗时为：$k=1$ 8.26 ms，$k=2$ 10.43 ms，$k=4$ 17.10 ms，$k=8$ 32.48 ms；单步解码为 7.64 ms。SMMLA 以 token 对为单位，所以偶数个 token 更划算，调度器只在 0、1、3 个草稿之间选择。图~\ref{fig:spec} 的 7 个任务（1.7B，贪心，最多 192 个 token）中，投机与普通解码的输出逐 token 相同。
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.78\linewidth]{figures/spec.pdf}
+\caption{提示查找投机解码的加速比（\textsf{A}，\code{data/spec_1p7b.json}）。}\label{fig:spec}
+\end{figure}
+
+\noindent 输出大量复述输入的任务（原样重复、摘要、改写代码）加速 1.17--1.56 倍。开放问答和数数几乎没有可用的草稿，自适应策略把损失控制在 0.4\%--4.1\%。第 6.3 节的对话中，复述检索到的记忆的一次回答达到 165 token/s，高于不投机时的最好值 130.9，说明草稿被接受了。
+
+%=====================================================================
+\barhead{记忆}{06 / 长期记忆}
+\section{长期记忆}
+
+\subsection{设计}
+每轮对话结束后，“请记住…”“我叫…”“my name is…”这类陈述存为重要度 0.9 的\emph{事实}，其他轮次存为重要度 0.3 的\emph{对话片段}；也可以让模型把整个会话总结为记忆。检索时，当前会话的历史还在上下文里（少于 24 条消息），就排除本会话的记忆，避免重复。前 4 条检索结果作为“长期记忆（可能相关）”块注入用户消息。用户可以在页面上查看每次回答用了哪些记忆，也可以搜索、添加、删除记忆。
+
+文本特征包括中日韩字符的 1/2/3-gram，以及英文的词和相邻词对（简单去复数和所有格）。每个特征映射到一个伪随机 $\pm1$ 超向量，加权相加后取符号，得到 1024 位记忆码。相同文本的码相同，近重复文本的码汉明距离小（SimHash 原理）。新记忆与已有记忆的特征重合度 $\ge 0.92$ 时合并，不再新增。
+
+\subsection{改进前后的对比}
+初版只用汉明前 64 作候选、不加 IDF，规模变大后出现两类漏检：（1）短中文问句（如“我叫什么名字？”）的码离事实太远，事实排在第 428--1585 位，进不了候选；（2）“What car do I drive?”被大量含“car”的干扰项压过。初版还为每个特征缓存一个 4 KB 的 float32 向量，5 万条记忆时峰值内存达 653 MB。第二版把 FTS5 BM25 前 64 并入候选，用 FTS5 词表的文档频率给特征加 IDF 权重，特征向量改为打包位缓存（128 字节）。新旧版本生成的记忆码逐位相同（420/420），已有数据库无需迁移。
+
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{figures/memory.pdf}
+\caption{左：40 条事实（中英各 20）在不同干扰规模下的召回率。右：一次检索的中位耗时。}\label{fig:mem}
+\end{figure}
+
+{\small
+\begin{longtable}{lrrrrrrr}
+\caption{\code{bench/bench_memory.py}：40 条事实，每条一个“原词”查询和一个“换说法”查询，干扰项按模板随机生成（\textsf{A}）。NEON、NumPy 为一次检索的中位耗时（ms），写入为每条耗时（ms），内存为峰值常驻内存（MB）。}\label{tab:mem}\\
+\toprule
+干扰条数 & 原词 @1 & 原词 @4 & 换说法 @4 & NEON & NumPy & 写入 & 内存 \\
+\midrule\endfirsthead
+\toprule 干扰条数 & 原词 @1 & 原词 @4 & 换说法 @4 & NEON & NumPy & 写入 & 内存 \\ \midrule\endhead
+0 & 0.975 & 1.000 & 0.075 & 0.26 & 0.29 & --- & 38.5 \\
+1,000 & 0.975 & 1.000 & 0.075 & 0.43 & 0.44 & 0.22 & 43.0 \\
+10,000 & 0.975 & 1.000 & 0.075 & 0.81 & 1.12 & 0.16 & 62.4 \\
+50,000 & 0.975 & 1.000 & 0.075 & 0.84 & 1.66 & 0.17 & 110.8 \\
+\midrule
+50,000（初版） & 0.925 & 0.925 & 0.050 & 0.46 & 1.26 & 0.08 & 653 \\
+\bottomrule
+\end{longtable}}
+
+\noindent 第二版在 5 万干扰下原词召回 @1 从 0.925 提高到 0.975，@4 达到 1.0，峰值内存降为 1/6。代价是单次检索多了一次 FTS5 查询，从 0.46 ms 增加到 0.84 ms，仍远小于一次解码（7.6 ms）。唯一的 @1 漏检是“What is my dog's name?”：事实写的是“named”，没有词干还原，以 0.2717 对 0.2724 的微小差距排在第 2。\textbf{换说法召回只有 7.5\%}，例如“我怎么记住登录方式？”找不到“笔记本密码提示是第一所学校的名字”。要做到语义召回，需要额外的嵌入模型，本工作没有做。
+
+\subsection{端到端对话}
+\code{bench/bench_chat.py} 通过与网页相同的 \code{ChatService} 测量真实对话轮次：先在库中写入 1 万条干扰记忆，用 1.7B 模型、6 线程、温度 0，在会话 A 中告诉模型一个事实并追问一轮，再在新会话 B 中提问。
+
+\begin{center}\small
+\begin{tabular}{L{0.30\linewidth}rrrr}
+\toprule
+新会话中的提问 → 回答 & 提示 token & 复用 KV & 首 token 时延 & 解码 token/s \\
+\midrule
+我最喜欢的编程语言是什么？→ 我最喜欢的编程语言是 Rust。 & 141 & 83 & 155 ms & 134 \\
+我的猫叫什么名字？→ 我的猫叫年糕，今年三岁。 & 140 & 111 & 84 ms & 165 \\
+What is my project called? → Your project is called Aurora. & 144 & 94 & 136 ms & 109 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 3/3 跨会话问题都检索到了正确事实并答对（\textsf{A}，\code{data/chat_1p7b.json}）。同一会话的追问能复用 81\%--90\% 的提示 KV，首 token 时延为 62--85 ms。全部 9 个轮次的首 token 时延在 62--170 ms 之间，其中记忆检索 1--3 ms。这只是 3 个场景的冒烟测试，不是记忆问答准确率的统计评估。
+
+%=====================================================================
+\barhead{应用}{07 / 本地应用、安装与测试}
+\section{本地应用、安装与测试}
+
+\hd{功能}
+网页（\code{http://127.0.0.1:8765}）包括：多会话列表与完整历史；流式回答与“停止”；每条回答显示参考的记忆、速度和投机接受率；记忆页（搜索、添加、删除、按会话总结）；设置页（温度、top-k/p、重复惩罚、最大长度、投机开关、记忆开关与条数）；状态页（模型、线程、KV 大小、累计统计、下载与切换模型、关闭服务）。\code{dasmind chat} 是共享同一数据库的命令行界面。
+
+\hd{安全边界}
+服务器只监听回环地址，拒绝 Host 不是回环名称的请求（防 DNS 重绑定）。写操作必须是 \code{application/json} 且同源，以阻止其他网站的跨站表单提交。模型不能调用工具，也不能访问文件。本机上的其他进程仍然可以访问这个服务，所以它不适合暴露到网络上。
+
+\hd{安装}
+安装脚本 \code{install.sh}（可选参数 \code{--mirror} 使用国内镜像，\code{--model} 选择模型）依次完成以下步骤。（1）检查 arm64 与 I8MM（读取 sysctl 键 \code{FEAT_I8MM}）、clang++ 和 Python $\ge$ 3.10。（2）在 \code{~/.dasmind/venv} 安装依赖，只有 NumPy 和 tokenizers。（3）编译内核。（4）下载模型并校验 SHA-256；huggingface.co 不通时自动改用 hf-mirror.com，支持断点续传。（5）把 \code{dasmind} 命令链接到 \code{~/.local/bin}。（6）在 macOS 上生成 \code{~/Applications/DASMind.app}。在临时 HOME 中实测（模型用链接代替下载），整个安装用时 14 秒；\code{.app} 首次启动到页面可用用时 1.9 秒，服务已在运行时只重新打开页面（\textsf{A}）。
+
+\hd{测试}
+\code{python3 -m pytest -q tests} 共 15 项，全部通过：记忆（特征、汉明、去重、持久化、NEON 与 NumPy 一致）；投机草稿与采样；分词与官方 chat 模板一致；服务器安全规则、会话、SSE、记忆接口；以及真实模型下调度器贪心输出与朴素解码逐 token 相同（含投机）、跨会话记忆召回与 KV 复用。在全新虚拟环境（NumPy 2.5.5、tokenizers 0.23.3）中同样全部通过。没有下载模型时，依赖模型的测试自动跳过。
+
+%=====================================================================
+\barhead{对照}{08 / 要求逐项对照}
+\section{要求逐项对照}
+
+\begin{center}\small
+\begin{tabular}{L{0.26\linewidth}L{0.10\linewidth}L{0.54\linewidth}}
+\toprule
+要求 & 判定 & 依据 \\
+\midrule
+搜索匹配的开源资源 & \ok & 表~\ref{tab:survey}：模型 2 个系列、推理实现 3 个、算法 6 类；选用 Ternary-Bonsai。 \\
+用本项目技术落地本地可用 AI 内核 & \ok & 自研 ARM 内核运行 1.7B/4B/8B；1.7B 与 fp32 参考 KL $\le$ 0.0017，4B/8B 与 llama.cpp 贪心输出对拍，分叉都是近似平局；技术对应见第 2 节。语言模型部分是整数点积，不是纯布尔逻辑。 \\
+加速吞吐 & \partok & 1.7B/4B 的解码、长上下文解码（对 CPU）和并发都超过 llama.cpp CPU，1.7B 单流解码超过 Metal；8B 解码与 llama.cpp CPU 基本持平（$-$4\%）。预填充比 Metal 慢 2.4--2.7 倍，长上下文解码比 Metal 慢 8\%--23\%。对 PyTorch 解码快 7--8 倍。 \\
+本地交互页面 & \ok & 离线网页、命令行、macOS 应用；流式、多会话、可停止。 \\
+长期记忆维持 & \partok & 跨会话、跨重启持久化；原词召回 @4 = 100\%（5 万干扰）；换说法召回只有 7.5\%。 \\
+打包安装 & \ok & \code{install.sh}、\code{pyproject.toml}、\code{DASMind.app}；在全新环境中验证。 \\
+开源 & \ok & MIT，\code{dasmind/} 目录；模型权重不随仓库分发，安装时下载并校验，按要求署名。 \\
+AI 能力提升 & \nt & 本工作只提高速度，不改变权重；没有测量任务准确率。 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%=====================================================================
+\barhead{局限}{09 / 局限与下一步}
+\section{局限与下一步}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{模型能力}：1.7B 模型速度快，但事实性和推理错误常见；4B、8B 更好也更慢（6 线程解码 59.1 和 34.8 token/s）。厂商称三值化后的 8B 平均分比原版 Qwen3-8B 低 3.8 分（\textsf{V}）。一个例子：第 6.3 节的一次贪心回答写成了“猫一般活约 12 臍 15 年”。“至”在这里由两个字节 token 组成（58464 与 111），模型第二个选成了 235，得到同前缀的“臍”。重复惩罚为 1.0，解码文本由分词器对全部 token 一次解码，所以不是流式拼接错误；但我们没有确定原因是模型本身还是 int8 激活量化。
+\item \textbf{没有 GPU 和 SME2}：预填充是计算密集型，Metal 快 2.4--2.7 倍。8B 的单流解码已达到约 84 GB/s 有效带宽（标称值的 70\%），内核再优化的空间有限。M4 的 SME2 外积单元（DAS-AGI 的 M4 实验用过）理论上可以加速预填充，本工作没有实现。
+\item \textbf{记忆是词面的}：换说法召回只有 7.5\%；英文词干还原过于简单。下一步可以加一个小型多语言嵌入模型做语义候选。
+\item \textbf{提示格式偏差}：为了跨轮复用 KV，历史中助手的回答保留一个空的 \code{<think></think>} 块，官方 Qwen3 模板会删去它。可以在设置中用 \code{kv_history_think} 关闭；我们没有测量它对回答质量的影响。
+\item \textbf{硬件要求}：需要 I8MM（Apple M2 及以后）；M1 不支持。只在 M4 上测试过，ARM Linux 版本可以编译，但未测试。
+\item \textbf{测量环境}：机器同时运行其他程序，负载平均值为 3--6，内存压缩占用 2.8--3.6 GB。我们报告多次运行中的最好值；单次运行可能低 5\%--15\%。
+\end{itemize}
+
+%=====================================================================
+\barhead{复现}{10 / 命令}
+\section{复现}
+{\footnotesize
+\begin{verbatim}
+cd dasmind && ./install.sh --dev      # or: python3 -m pip install -e '.[test,reference]'
+python3 -m pytest -q tests
+G=~/.dasmind/models/Ternary-Bonsai-1.7B-PQ2_0.gguf   # also -4B-, -8B- (dasmind download)
+python3 -m dasmind.reference $G --prompts tools/verify_prompts.json --out ref.npz
+python3 tools/verify_kernel.py $G --ref ref.npz --json verify_1p7b.json
+python3 tools/xcheck_llama.py $G --llama-simple llama-simple --threads 6 \
+        --json xcheck_llama_1p7b.json
+python3 bench/bench_engine.py $G --out engine_1p7b.json
+python3 bench/bench_spec.py   $G --out spec_1p7b.json
+python3 bench/bench_memory.py --sizes 0,1000,10000,50000 --out memory.json
+python3 bench/bench_chat.py   --distractors 10000 --out chat_1p7b.json
+python3 bench/bench_torch.py  $G --configs mps:float16,cpu:bfloat16,cpu:float32 \
+        --out torch_1p7b.json
+# PrismML llama.cpp build (CPU: -ngl 0; Metal: -ngl 99)
+llama-bench -m $G -p 512 -n 128 -d 0,1024 -t 4,6,8 -r 3 -ngl 0 -o json
+llama-bench -m $G -p 512 -n 128 -d 0,1024 -t 4 -r 3 -ngl 99 -o json
+llama-batched-bench -m $G -c 8192 -npp 128 -ntg 64 -npl 1,2,4,8,16 -t 6 -ngl 0 \
+        --output-format jsonl
+cd ../reports/dasmind_20261128 && python3 make_figures.py \
+        && tectonic -X compile dasmind_report.tex
+\end{verbatim}}
+
+\begin{thebibliography}{99}\small
+\bibitem{bonsai} PrismML. Ternary-Bonsai models (1.7B/4B/8B GGUF). \url{https://huggingface.co/prism-ml}. ``Created using Bonsai by Prism ML'', Apache-2.0.
+\bibitem{qwen3} A. Yang et al. Qwen3 Technical Report. arXiv:2505.09388, 2025.
+\bibitem{bitnet158} S. Ma et al. The Era of 1-bit LLMs: All Large Language Models are in 1.58 Bits. arXiv:2402.17764, 2024.
+\bibitem{bitnet2b4t} S. Ma et al. BitNet b1.58 2B4T Technical Report. arXiv:2504.12285, 2025.
+\bibitem{bitnetcpp} J. Wang et al. 1-bit AI Infra: Part 1.1, Fast and Lossless BitNet b1.58 Inference on CPUs. arXiv:2410.16144, 2024.
+\bibitem{tmac} J. Wei et al. T-MAC: CPU Renaissance via Table Lookup for Low-Bit LLM Deployment on Edge. arXiv:2407.00088, 2024.
+\bibitem{llamacpp} ggml authors; PrismML fork. llama.cpp. \url{https://github.com/PrismML-Eng/llama.cpp}, MIT.
+\bibitem{pld} A. Saxena. Prompt Lookup Decoding. \url{https://github.com/apoorvumang/prompt-lookup-decoding}, 2023.
+\bibitem{leviathan} Y. Leviathan, M. Kalman, Y. Matias. Fast Inference from Transformers via Speculative Decoding. ICML 2023, arXiv:2211.17192.
+\bibitem{chen} C. Chen et al. Accelerating Large Language Model Decoding with Speculative Sampling. arXiv:2302.01318, 2023.
+\bibitem{orca} G.-I. Yu et al. Orca: A Distributed Serving System for Transformer-Based Generative Models. OSDI 2022.
+\bibitem{vllm} W. Kwon et al. Efficient Memory Management for Large Language Model Serving with PagedAttention. SOSP 2023, arXiv:2309.06180.
+\bibitem{simhash} M. S. Charikar. Similarity Estimation Techniques from Rounding Algorithms. STOC 2002.
+\bibitem{kanerva} P. Kanerva. Hyperdimensional Computing: An Introduction to Computing in Distributed Representation with High-Dimensional Random Vectors. Cognitive Computation 1(2), 2009.
+\bibitem{bm25} S. Robertson, H. Zaragoza. The Probabilistic Relevance Framework: BM25 and Beyond. Foundations and Trends in IR 3(4), 2009.
+\bibitem{memgpt} C. Packer et al. MemGPT: Towards LLMs as Operating Systems. arXiv:2310.08560, 2023.
+\end{thebibliography}
+\end{document}

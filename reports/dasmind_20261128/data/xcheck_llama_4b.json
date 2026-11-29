@@ -1,0 +1,44 @@
+{
+ "model": "Ternary-Bonsai-4B-PQ2_0.gguf",
+ "tokens": 32,
+ "rows": [
+  {
+   "prompt": 0,
+   "ours": "北京是中国的首都，是中国最大的城市之一，也是中国政治、经济、文化和交通中心。",
+   "llama": "北京是中国的首都，是中国最大的城市之一，也是中国政治、文化和商业中心。",
+   "common_prefix_chars": 27,
+   "shorter_chars": 35,
+   "same_up_to_shorter": false,
+   "diverge_step": 14,
+   "logit_gap_ours_vs_llama_choice": 0.0271
+  },
+  {
+   "prompt": 1,
+   "ours": "The capital of France is Paris.",
+   "llama": "The capital of France is Paris.",
+   "common_prefix_chars": 31,
+   "shorter_chars": 31,
+   "same_up_to_shorter": true
+  },
+  {
+   "prompt": 2,
+   "ours": " a data structure that stores data in a tree-like structure, where each node has at most two children. The key property of a binary search tree is that for",
+   "llama": " a data structure that allows for efficient searching, insertion, and deletion operations. It is a tree data structure where each node has at most two children, and the",
+   "common_prefix_chars": 23,
+   "shorter_chars": 155,
+   "same_up_to_shorter": false,
+   "diverge_step": 4,
+   "logit_gap_ours_vs_llama_choice": 0.0004
+  },
+  {
+   "prompt": 3,
+   "ours": "我叫小明，我喜欢量子物理。",
+   "llama": "我叫小明，喜欢量子物理。",
+   "common_prefix_chars": 5,
+   "shorter_chars": 12,
+   "same_up_to_shorter": false,
+   "diverge_step": 5,
+   "logit_gap_ours_vs_llama_choice": 0.0436
+  }
+ ]
+}
