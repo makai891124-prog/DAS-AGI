@@ -1,6 +1,7 @@
 """Chat service: sessions, prompt assembly, long-term memory, streaming."""
 from __future__ import annotations
 
+import json
 import re
 import threading
 import time
@@ -44,7 +45,14 @@ def _memory_block(mems: list[dict]) -> str:
 
 class ChatService:
     def __init__(self, model: str = models.DEFAULT_MODEL, n_slots: int = 4, ctx: int = 4096, threads: int = 0,
-                 db_path: str | Path | None = None, progress=None):
+                 db_path: str | Path | None = None, progress=None, prune: str | None = None,
+                 draft_model: str | None = None):
+        self.prune = prune if prune and prune != "dense" else None
+        self.draft_model = draft_model or None
+        self.draft = None
+        if self.prune and any(p.split(":")[0] == "vocab" for p in self.prune.removeprefix("combo:").split("+")):
+            raise ValueError("vocabulary trimming changes the sampled distribution; it is only for speculative drafts")
+        self.prune_info = None
         self.store = Store(db_path or models.home() / "data" / "dasmind.db")
         self.n_slots, self.ctx, self.threads = n_slots, ctx, threads
         self.running: dict[str, Request] = {}
@@ -62,19 +70,54 @@ class ChatService:
                 self.sched.shutdown()
             if self.engine:
                 self.engine.close()
+            if self.draft:
+                self.draft.close()
+                self.draft = None
             t0 = time.time()
             self.engine = Engine(gguf, n_threads=self.threads, n_seq=self.n_slots, ctx=self.ctx)
-            self.load_s = time.time() - t0
             self.tok = Tokenizer(tok)
-            self.sched = Scheduler(self.engine, self.tok.stop_ids, lambda ids: self.tok.decode(ids, True))
+            if self.draft_model and self.draft_model != model:
+                self.draft = self._load_draft(progress)
+            self.load_s = time.time() - t0
+            self.prune_info = self._apply_prune() if self.prune else None
+            self.sched = Scheduler(self.engine, self.tok.stop_ids, lambda ids: self.tok.decode(ids, True),
+                                   draft=self.draft)
             self.store.lib = self.engine.lib
             self.model_name = model if model in models.MODELS else Path(gguf).name
+
+    def _load_draft(self, progress=None) -> Engine:
+        """Small model of the same family that drafts tokens for speculative decoding (lossless: the main
+        model verifies every token, so outputs follow the main model's distribution exactly)."""
+        dgguf, dtok = models.ensure(self.draft_model, progress)
+        D = Engine(dgguf, n_threads=self.threads, n_seq=1, ctx=self.ctx)
+        if D.n_vocab != self.engine.n_vocab or Tokenizer(dtok).stop_ids != self.tok.stop_ids:
+            D.close()
+            raise ValueError(f"draft model {self.draft_model} does not share the main model's tokenizer")
+        return D
+
+    def _apply_prune(self) -> dict:
+        """Install the pruning plan ``self.prune`` (see dasmind.prune.plan_from_spec) on the main profile.
+
+        Calibration statistics and greedy depth searches are cached under ~/.dasmind/calib."""
+        from .prune import calib as pcal
+        from .prune.plan import apply_plan, plan_from_spec
+
+        cal = pcal.calibrate(self.engine, self.tok)
+        gpath = pcal.calib_dir() / f"{self.engine.path.stem}_greedy.json"
+        cache = json.loads(gpath.read_text()) if gpath.exists() else {}
+        plan = plan_from_spec(self.prune, cal, self.engine, self.tok, cache)
+        gpath.write_text(json.dumps(cache))
+        apply_plan(self.engine, plan, cal)
+        return {"spec": self.prune, "skip_attn": plan.skip_attn, "skip_ffn": plan.skip_ffn,
+                "ffn_mode": plan.ffn_mode, "ffn_drop": plan.ffn_drop}
 
     def close(self):
         if self.sched:
             self.sched.shutdown()
         if self.engine:
             self.engine.close()
+        if self.draft:
+            self.draft.close()
         self.store.close()
 
     # ------------------------------------------------------------ settings
@@ -98,6 +141,7 @@ class ChatService:
             "weights_mb": round(e.weight_bytes / 1e6, 1), "threads": e.n_threads, "slots": e.n_seq, "ctx": e.ctx,
             "kv_mb": round(e.kv_bytes() / 1e6, 1), "load_s": round(self.load_s, 2), "memories": self.store.count_memories(),
             "busy": self.sched.busy(), "totals": dict(self.sched.totals), "models": models.list_models(),
+            "prune": self.prune_info, "draft": self.draft_model if self.draft else None,
         }
 
     # ------------------------------------------------------------ prompts

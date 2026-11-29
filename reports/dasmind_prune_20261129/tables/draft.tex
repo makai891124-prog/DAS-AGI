@@ -1,0 +1,29 @@
+{\small\setlength{\tabcolsep}{3.5pt}
+\begin{longtable}{llrrrrrrrr}
+\caption{应用路径的投机解码（DASMind 调度器，每任务 192 token；$T{=}0$ 取 3 次最好，$T{=}0.5$ 取 3 个种子的中位数；“查表”为提示查找草稿，“草稿”为 1.7B 草稿模型，括号内为草稿接受率）。}\label{tab:draft}\\
+\toprule
+ & & \multicolumn{4}{c}{$T{=}0$（贪心）} & \multicolumn{4}{c}{$T{=}0.5$（采样）} \\
+模型 & 任务 & 基线 tok/s & 查表 & 草稿 & 相同 & 基线 tok/s & 查表 & 草稿 & \\
+\midrule\endfirsthead
+\toprule 模型 & 任务 & 基线 tok/s & 查表 & 草稿 & 相同 & 基线 tok/s & 查表 & 草稿 & \\ \midrule\endhead
+4B & open\_zh & 65.2 & 0.99$\times$ & 0.99$\times$ (0.50) & \ok & 64.5 & 0.99$\times$ & 1.00$\times$ (0.00) &  \\
+4B & open\_en & 65.1 & 1.00$\times$ & 1.00$\times$ (0.83) & \ok & 64.4 & 0.99$\times$ & 0.99$\times$ (0.00) &  \\
+4B & repeat & 59.9 & \textbf{1.55$\times$} & 1.00$\times$ (0.00) & \ok & 58.9 & \textbf{1.41$\times$} & 1.00$\times$ (0.00) &  \\
+4B & count & 65.5 & 0.96$\times$ & 0.99$\times$ (0.00) & \ok & 63.5 & 0.96$\times$ & 1.01$\times$ (1.00) &  \\
+4B & code\_edit & 63.7 & 1.03$\times$ & 1.00$\times$ (0.00) & \ok & 62.0 & \textbf{1.06$\times$} & 0.90$\times$ (0.86) &  \\
+4B & summarise & 63.1 & \textbf{1.53$\times$} & 1.00$\times$ (0.00) & \ok & 62.3 & \textbf{1.30$\times$} & 0.99$\times$ (0.86) &  \\
+4B & translate & 63.3 & 1.02$\times$ & 0.99$\times$ (0.00) & \ok & 62.6 & 1.02$\times$ & 1.00$\times$ (0.00) &  \\
+4B & 几何平均 &  & 1.13$\times$ & 1.00$\times$ &  &  & 1.09$\times$ & 0.99$\times$ &  \\
+4B & \textcolor{gray}{v0 几何平均} &  & 1.11$\times$ & 0.72$\times$ &  &  & 1.08$\times$ & 0.72$\times$ &  \\
+\midrule
+8B & open\_zh & 38.2 & 1.01$\times$ & 0.87$\times$ (0.30) & \ok & 38.1 & 0.99$\times$ & 0.89$\times$ (0.46) &  \\
+8B & open\_en & 38.1 & 1.00$\times$ & 0.99$\times$ (0.62) & \ok & 38.3 & 0.99$\times$ & 0.94$\times$ (0.65) &  \\
+8B & repeat & 37.6 & \textbf{1.67$\times$} & 1.00$\times$ (0.00) & \ok & 37.5 & \textbf{1.62$\times$} & 0.99$\times$ (0.00) &  \\
+8B & count & 38.4 & 0.96$\times$ & 1.00$\times$ (0.00) & \ok & 38.0 & \textbf{1.09$\times$} & \textbf{1.31$\times$} (1.00) &  \\
+8B & code\_edit & 37.5 & \textbf{1.06$\times$} & \textbf{1.09$\times$} (0.88) & \ok & 37.8 & \textbf{1.17$\times$} & \textbf{1.08$\times$} (0.86) &  \\
+8B & summarise & 37.7 & \textbf{1.63$\times$} & 1.03$\times$ (0.94) & \ok & 37.4 & \textbf{1.59$\times$} & 1.01$\times$ (0.89) &  \\
+8B & translate & 37.7 & 1.03$\times$ & 0.98$\times$ (0.82) & \ok & 37.1 & 1.04$\times$ & 0.98$\times$ (0.81) &  \\
+8B & 几何平均 &  & 1.16$\times$ & 0.99$\times$ &  &  & 1.19$\times$ & 1.02$\times$ &  \\
+8B & \textcolor{gray}{v0 几何平均} &  & 1.15$\times$ & 0.96$\times$ &  &  & 1.17$\times$ & 0.90$\times$ &  \\
+\bottomrule
+\end{longtable}}

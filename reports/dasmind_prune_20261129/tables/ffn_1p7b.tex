@@ -1,0 +1,36 @@
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{L{0.22\linewidth}rrrrrrrr}
+\caption{1.7B FFN 稀疏与组合（“实测保留”为评测中实际计算的神经元比例）。}\label{tab:ffn}\\
+\toprule
+配置 & 实测保留 & 少读权重 & 综合分 & $\Delta$(pp) & PPL & PPL 比 & top-1 一致 & 解码加速 \\
+\midrule\endfirsthead
+\toprule
+配置 & 实测保留 & 少读权重 & 综合分 & $\Delta$(pp) & PPL & PPL 比 & top-1 一致 & 解码加速 \\
+\midrule\endhead
+\code{dense} & -- & 0.0\% & 57.8 & -- & 23.56 & 1.00 & 100.0\% & 1.01$\times$ \\
+\midrule
+\code{combo:greedy:4+}\allowbreak\code{h:0.7} & 31\% & 18.1\% & 55.6 & $-2.2$$\pm$0.9 & 26.33 & 1.12 & 81.1\% & 1.06$\times$ \\
+\code{combo:greedy:4+}\allowbreak\code{up:0.5} & 50\% & 24.1\% & 54.7 & $-3.0$$\pm$0.9 & 26.94 & 1.14 & 80.0\% & 1.11$\times$ \\
+\code{combo:attn:8+}\allowbreak\code{up:0.5} & 49\% & 26.7\% & 50.7 & $-7.1$$\pm$1.2 & 39.85 & 1.69 & 65.2\% & 1.16$\times$ \\
+\code{combo:greedy:8+}\allowbreak\code{up:0.7} & 29\% & 36.0\% & 48.6 & $-9.1$$\pm$1.4 & 41.32 & 1.75 & 62.7\% & 1.29$\times$ \\
+\midrule
+\code{ffn:gate:0.5} & 48\% & 21.4\% & 56.1 & $-1.6$$\pm$0.8 & 24.28 & 1.03 & 87.6\% & 1.07$\times$ \\
+\code{ffn:gate:0.7} & 29\% & 29.2\% & 53.5 & $-4.3$$\pm$1.0 & 26.35 & 1.12 & 79.5\% & 1.18$\times$ \\
+\midrule
+\code{ffn:h:0.5} & 51\% & 10.0\% & 58.1 & $+0.3$$\pm$0.4 & 23.50 & 1.00 & 96.2\% & 1.00$\times$ \\
+\code{ffn:h:0.7} & 32\% & 14.0\% & 57.3 & $-0.4$$\pm$0.5 & 23.62 & 1.00 & 92.8\% & 1.01$\times$ \\
+\code{ffn:h:0.9} & 11\% & 18.2\% & 54.3 & $-3.5$$\pm$1.0 & 26.55 & 1.13 & 78.5\% & 1.08$\times$ \\
+\midrule
+\code{ffn:static:0.25} & 75\% & 15.4\% & 46.4 & $-11.4$$\pm$1.3 & 27.73 & 1.18 & 79.8\% & 1.02$\times$ \\
+\code{ffn:static:0.5} & 50\% & 30.7\% & 41.4 & $-16.4$$\pm$1.5 & 46.28 & 1.96 & 60.7\% & 1.17$\times$ \\
+\midrule
+\code{ffn:static:0.5:nobias} & 50\% & 30.7\% & 40.6 & $-17.2$$\pm$1.5 & 44.92 & 1.91 & 60.7\% & 1.17$\times$ \\
+\midrule
+\code{ffn:up:0.5} & 51\% & 20.0\% & 57.2 & $-0.6$$\pm$0.7 & 24.29 & 1.03 & 90.2\% & 1.06$\times$ \\
+\code{ffn:up:0.7} & 31\% & 28.1\% & 56.3 & $-1.5$$\pm$1.0 & 26.39 & 1.12 & 81.1\% & 1.20$\times$ \\
+\code{ffn:up:0.9} & 11\% & 36.6\% & 44.0 & $-13.8$$\pm$1.5 & 68.67 & 2.91 & 50.5\% & 1.29$\times$ \\
+\midrule
+\code{ffn:up:0.5:plain} & 51\% & 20.0\% & 57.8 & $+0.1$$\pm$0.6 & 24.01 & 1.02 & 91.5\% & 1.05$\times$ \\
+\code{ffn:up:0.7:plain} & 32\% & 27.7\% & 58.6 & $+0.9$$\pm$0.9 & 26.00 & 1.10 & 83.5\% & 1.15$\times$ \\
+\bottomrule
+\end{longtable}}

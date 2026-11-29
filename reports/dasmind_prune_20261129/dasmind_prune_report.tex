@@ -1,0 +1,536 @@
+% !TeX program = xelatex
+% Build: python3 make_figures.py && python3 make_tables.py && tectonic -X compile dasmind_prune_report.tex
+\documentclass[UTF8,11pt,a4paper,fontset=none]{ctexart}
+\usepackage[a4paper,top=22mm,bottom=22mm,left=21mm,right=21mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,xcolor,hyperref,graphicx,longtable,array,colortbl,needspace,multirow}
+\IfFontExistsTF{Songti SC}{\setCJKmainfont{Songti SC}}{\setCJKmainfont{FandolSong-Regular}}
+\IfFontExistsTF{PingFang SC}{\setCJKsansfont{PingFang SC}}{\setCJKsansfont{FandolHei-Regular}}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+\IfFontExistsTF{Arial}{\setsansfont{Arial}}{}
+\IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=MatchLowercase]}{}
+\definecolor{ink}{HTML}{164D58}
+\definecolor{warn}{HTML}{9A3B1B}
+\definecolor{good}{HTML}{2E7D32}
+\definecolor{amber}{HTML}{B07A00}
+\definecolor{shade}{HTML}{EEF4F5}
+\hypersetup{colorlinks=true,urlcolor=ink,linkcolor=ink,citecolor=ink,
+pdftitle={DASMind 剪枝、稀疏与投机解码：M4 本地三值大模型的能力--速度实验报告},pdfauthor={DAS-AGI contributors}}
+\newcommand{\hd}[1]{\par\medskip\noindent{\sffamily\bfseries\color{ink}#1}\par\nobreak}
+\newcommand{\barhead}[2]{\par\bigskip\needspace{12\baselineskip}\noindent{\sffamily\bfseries\color{ink}#1\hfill #2}\par}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\ok}{\textcolor{good}{\textsf{\textbf{达成}}}}
+\newcommand{\partok}{\textcolor{amber}{\textsf{\textbf{部分}}}}
+\newcommand{\no}{\textcolor{warn}{\textsf{\textbf{未达成}}}}
+\newcommand{\nt}{\textcolor{gray}{\textsf{\textbf{未测试}}}}
+\newcommand{\best}[1]{\textbf{#1}}
+\setlength{\parskip}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\emergencystretch}{3em}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\LTcapwidth}{\linewidth}
+\pagestyle{plain}
+\begin{document}
+\barhead{DAS-AGI 研究报告}{2026 年 11 月 29 日}
+\vspace{5mm}
+\noindent{\LARGE\sffamily\bfseries DASMind 剪枝、激活稀疏与投机解码：\\[1mm]M4 本地三值大模型的能力--速度实验报告\par}
+\noindent{\large 七类最新免训练剪枝方法的内核级实现、32 种剪枝配置的能力评测、无损加速与工程化接入\par}
+\vspace{3mm}
+
+\noindent\colorbox{shade}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small
+\textbf{结论速览}（全部为本机实测，\textsf{A}）
+\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\item \textbf{能力代价最小的剪枝是 FFN 激活稀疏。}\code{ffn:up:0.5} 每 token 少读约 20\% 的权重；quick 综合分变化为 1.7B $-0.6$、4B $+0.7$、8B $-1.7$ 个百分点，GSM8K 为 $-2.7$、$+1.7$、$-1.0$。但单流解码只快 1.05--1.08$\times$：内核只兑现了理论加速的约 1/4。
+\item \textbf{深度剪枝兑现完整加速，但伤害推理。}1.7B 上损失最小的 \code{greedy:4}，quick 只降 2.5，GSM8K 却降 15.7 个百分点；4B 上同类配置基本无损。只看英文多选题会严重低估损失。
+\item \textbf{剪枝不能代替选择模型规模。}可接受的剪枝最多提速约 1.2$\times$，而相邻规模之间的速度差为 1.7--2.2$\times$。
+\item \textbf{无损加速}（输出与原模型逐 token 相同；63 组投机运行全部一致）：内核 v1 使多 token 前向快 7\%--14\%；默认线程由 6 改为 8，解码快 6\%--9\%、预填充快约 15\%；提示查找在复述类任务上 1.5--1.7$\times$；8B 配 1.7B 草稿 1.08--1.10$\times$。自投机在本机 CPU 上无法加速。
+\item \textbf{M4 SME} 的 int8 外积峰值约 2.2 TMAC/s，是 NEON 的 2 倍。但 Bonsai 的逐 128 尺度迫使频繁读出瓦片，三值矩阵乘只在 $n\ge16$（预填充）时快于 NEON，暂未接入内核。
+\end{itemize}}}
+
+\vspace{2mm}
+\noindent\textbf{摘要}\quad
+用户要求：用本项目在 M4 上的加速成果，对 DASMind 本地模型（Ternary-Bonsai 1.7B/4B/8B）做\emph{实质能力}的加速实验；参考最新的本地剪枝技术，与现有内核结合做工程实现；做对比分析并开源。第~\ref{sec:problem} 节说明为什么解码加速只能来自“少读权重”或“一次读权重产出多个 token”。第~\ref{sec:survey} 节调研 2023--2026 年的免训练剪枝与投机解码文献，并给出与本实现的对应关系。第~\ref{sec:impl} 节是实现：在自研 ARM 内核里加入层/子层跳过、四种 FFN 激活稀疏执行路径（与掩码稠密计算逐位相同）、裁剪词表头、双配置档的自投机与跨模型投机解码，以及批量能力评测框架。第~\ref{sec:correct} 节是正确性，第~\ref{sec:evalmethod} 节是评测方法。第~\ref{sec:depth}--\ref{sec:scale} 节是实测：1.7B 上 32 种剪枝配置（另加稠密基线）的能力（5 个多选任务 1,200 题与 WikiText-2 困惑度）、解码速度与能力--速度的帕累托比较、投机解码与词表裁剪、4B/8B 上的验证以及中文知识与数学推理。第~\ref{sec:app} 节是接入 DASMind 应用的方式，第~\ref{sec:req} 节逐项对照要求，第~\ref{sec:limits} 节写局限。所有数字都在同一台 Apple M4 Mac mini（4 个性能核 + 6 个能效核，16 GB）上测得；原始结果在 \code{data/}，图表由 \code{make_figures.py} 与 \code{make_tables.py} 从这些文件生成。
+
+\hd{证据标记}
+\textsf{A}：本工作实测，结果文件在 \code{data/}。\textsf{V}：论文或厂商的声明，本工作没有复验。判定词：\ok{}、\partok{}、\no{}、\nt{}。
+
+{\setlength{\parskip}{0pt}\tableofcontents}
+\newpage
+
+%=====================================================================
+\barhead{问题}{01 / 加速从哪里来}
+\section{问题：本地解码的瓶颈与可用的加速手段}\label{sec:problem}
+
+上一份报告（\code{reports/dasmind_20261128}）实现了 DASMind 的三值内核：权重按位平面重排，矩阵乘内循环是 int8 整数点积（SDOT/USDOT/I8MM）。单流解码时每生成一个 token 都要把全部权重读一遍：1.7B 为 456.9 MB，8B 为 2,010 MB（上一份报告记为 2,175 MB，差值 165 MB 恰为一个 $151{,}669\times4{,}096$ 的三值矩阵，即 8B 单独存放、每 token 只读一行的输入嵌入）。实测 1.7B 解码 130.9 token/s、8B 34.8 token/s（6 线程），有效带宽已达 60--84 GB/s。四个三值矩阵乘加词表头占单 token 时间的 89\%--93\%（\textsf{A}，上一份报告图 2）。所以在不换硬件的前提下，解码只有两条加速路径：
+
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{每个 token 少读权重}：去掉层或子层（深度剪枝）、每个 token 只计算一部分 FFN 神经元（激活稀疏或静态宽度剪枝）、只算一部分词表的 logits（词表裁剪）。这些方法都会改变模型输出，\emph{必须测量能力损失}。
+\item \textbf{读一次权重产出多个 token}：投机解码。先用便宜的草稿（同一模型的剪枝版本，或更小的模型）猜 $k$ 个 token，再用完整模型一次前向验证 $k+1$ 个位置。贪心解码下输出与原模型逐 token 相同，\emph{能力不变}，但只有当验证 $k+1$ 个 token 的耗时明显小于 $k+1$ 次单 token 解码时才有收益。
+\end{enumerate}
+
+\noindent 第二条在 GPU 上通常很有效，因为 GPU 的算力与带宽之比很高，验证几个 token 几乎和验证一个一样快。在 M4 CPU 上，三值权重每字节含 4 个权重，解包（移位、掩码）和 int8 乘加本身就消耗大量指令，算力余量小。第~\ref{sec:spec} 节实测了这条“验证成本曲线”，它决定了哪些投机配置能加速。
+
+\hd{“实质能力”在本报告中的含义}
+剪枝本身\emph{不能}提高模型能力，只能用能力换速度。本报告的问题是：(a) 每种方法每换来 1\% 的速度要付出多少能力；(b) 同样的速度下，“剪枝后的大模型”是否比“稠密的小模型”更强；(c) 无损的投机解码能把大模型提速多少。这三个问题都可以在本机直接测量。
+
+%=====================================================================
+\barhead{调研}{02 / 方法与文献}
+\section{方法调研与对应实现}\label{sec:survey}
+
+我们只考虑\emph{免训练}方法：16 GB 内存的 M4 无法微调 4B/8B 模型，而且三值权重的再训练需要量化感知训练。表~\ref{tab:survey} 是调研结果，以及每类方法在本实现中的对应形式。
+
+{\small
+\begin{longtable}{L{0.17\linewidth}L{0.36\linewidth}L{0.39\linewidth}}
+\caption{免训练剪枝与无损加速方法调研（论文声明为 \textsf{V}）。}\label{tab:survey}\\
+\toprule
+类别 & 代表方法 & 本实现中的形式（规格串） \\
+\midrule\endfirsthead
+\toprule 类别 & 代表方法 & 本实现中的形式（规格串） \\ \midrule\endhead
+整层删除 & ShortGPT \cite{shortgpt}（按 Block Influence 删层）；LaCo \cite{laco}；Gromov 等 \cite{gromov}（删去输入输出角距离最小的连续块）；PCC \cite{pcc}、GradMAP \cite{gradmap}、Ghosted Layers \cite{ghosted}（删层后的补偿） & \code{depth:shortgpt:n}、\code{depth:gromov:n}；删除的层可用校准集上的平均输出补偿（\code{:nobias} 关闭）。 \\
+子层删除 & What Matters in Transformers \cite{whatmatters}（删注意力子层）；BlockPruner \cite{blockpruner}（注意力/FFN 子层，按困惑度贪心）；High-Layer Attention Pruning \cite{hlap}；When Attention Collapses \cite{collapse} & \code{depth:attn:n}、\code{depth:sublayer:n}（按子层 BI）、\code{greedy:n}（每步删去使校准 NLL 最低的子层，候选为 BI 最低的 10 个）。 \\
+FFN 激活稀疏（动态） & CATS \cite{cats}（按 $|\mathrm{silu}(g)|$ 阈值）；TEAL \cite{teal}（按激活幅值）；WINA \cite{wina}（激活幅值乘权重列范数）；R-Sparse \cite{rsparse}、WiSparse \cite{wisparse}、TopK-Guided \cite{topkguided}、RoShift \cite{roshift}、SVDP \cite{svdp}；ReLU Strikes Back \cite{relu} & \code{ffn:gate:p}、\code{ffn:up:p}、\code{ffn:h:p}：每层按校准直方图设阈值，使约 $p$ 比例的神经元被跳过；默认乘以 WINA 式贡献因子（\code{:plain} 关闭）。 \\
+FFN 宽度剪枝（静态） & FLAP \cite{flap}（按“波动”$\mathrm{Var}(h_j)\|W_{\mathrm{down}}[:,j]\|^2$ 选神经元，并加偏置补偿）；LayerTrim \cite{layertrim}；COEC \cite{coec} & \code{ffn:static:p}：每层固定保留 $1-p$ 的神经元，删去部分用其平均贡献作偏置。 \\
+词表裁剪 & FR-Spec \cite{frspec}（草稿只算高频词的 logits） & \code{vocab:n[:rank|freq|mix]}：词表头只算 $n$ 个词加控制符。 \\
+自投机解码 & Draft\&Verify \cite{draftverify}、LayerSkip \cite{layerskip}、SWIFT \cite{swift}、CAS-Spec \cite{casspec}、SDFP \cite{sdfp}、KnapSpec \cite{knapspec}、ConfLayers \cite{conflayers}、Quasar \cite{quasar} & 同一引擎的第 2 个配置档作为草稿（任意上述剪枝组合），主配置档验证；KV 缓存共享，验证时覆盖草稿位置。 \\
+跨模型投机解码 & Leviathan 等 \cite{leviathan} & 小模型（1.7B，可再剪枝或裁剪词表）为 4B/8B 起草；两个引擎各有 KV 缓存。 \\
+\bottomrule
+\end{longtable}}
+
+\noindent 文献给出的两点警告与本项目直接相关（\textsf{V}）：(1) 删层在分类式多选任务上损失小，但在生成式推理（GSM8K、代码）上损失大得多 \cite{limits,collapsepruned,ttsprune}，所以我们单独测了 GSM8K；(2) 激活稀疏的加速依赖“少读的权重能真正跳过”，在 GPU 上需要专门的稀疏核 \cite{teal}，而 SPARTA \cite{sparta} 等三值加速器把稀疏与三值做进了专用硬件。我们在 M4 CPU 上实现了对应的稀疏内核，第~\ref{sec:speed} 节给出实测加速与理论值的差距。
+
+%=====================================================================
+\barhead{实现}{03 / 内核与工具}
+\section{实现}\label{sec:impl}
+
+\subsection{内核：配置档、子层跳过与偏置}
+引擎有两个配置档（0 = 主模型，1 = 草稿），每个配置档对每层记录：是否跳过注意力/FFN 子层、子层输出上要加的常量偏置、FFN 执行模式、阈值与每神经元因子（或静态保留列表），以及是否使用裁剪词表头。跳过的子层不读任何权重；若设置了偏置，残差流加上该子层在校准集上的平均输出（ShortGPT/FLAP 式补偿）。两个配置档共用同一份权重和 KV 缓存，切换没有开销。
+
+\subsection{内核：四种稀疏 FFN 路径}
+Qwen3 的 FFN 为 $y = W_{\mathrm{down}}\,(\mathrm{silu}(W_{\mathrm{gate}}x)\odot W_{\mathrm{up}}x)$，中间维度 $F$（1.7B 为 6,144）。设 $g,u$ 为 gate/up 输出，$h=\mathrm{silu}(g)\odot u$。每种模式决定先算哪部分、按什么跳过：
+
+\begin{center}\small
+\begin{tabular}{L{0.12\linewidth}L{0.30\linewidth}L{0.48\linewidth}}
+\toprule
+模式 & 保留神经元 $j$ 的条件 & 计算顺序与每 token 读取的 FFN 权重（$\rho$ = 保留比例） \\
+\midrule
+\code{up} & $|u_j|\cdot f_j > t$ & 稠密算 $u$；按行收集保留神经元的 gate 行；按列收集 down 列。读取 $DF(1+2\rho)$ \\
+\code{gate} & $|\mathrm{silu}(g_j)|\cdot f_j > t$ & 稠密算 $g$；收集 up 行与 down 列。读取 $DF(1+2\rho)$ \\
+\code{h} & $|h_j|\cdot f_j > t$ & 稠密算 $g,u$；只收集 down 列。读取 $DF(2+\rho)$ \\
+\code{static} & $j$ 在固定保留列表中 & 只算保留神经元的 gate/up 行与 down 列。读取 $3DF\rho$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 为此在加载时按需构建两种新的权重布局（只在启用该模式的层上构建）：\code{RowMat}，gate 或 up 矩阵的行主序副本，一行的 2-bit 码连续存放，供“行收集 GEMV”使用；\code{ColMat}，down 矩阵的转置（神经元主序），一个神经元的全部 $D$ 个输出码连续存放，不活跃的神经元完全不产生内存访问。单 token 解码时，每 128 个神经元（一个量化组）作为一个任务：选出保留的神经元、收集缺失的 gate/up 行、计算 SwiGLU、对这一组做 int8 量化，然后用 \code{vmlal_s8} 把该组活跃神经元对全部输出的贡献累加成\emph{精确}的 int16 部分和（$|\Sigma|\le 2\cdot127\cdot128<2^{15}$）。最后一步按原内核的浮点尾处理顺序逐组合并。
+
+这样设计的结果是：稀疏路径的输出与“先稠密计算、再把被跳过的 $h_j$ 置零”的掩码稠密模拟\emph{逐位相同}（第~\ref{sec:correct} 节验证）。因此批量前向（评测、预填充、投机验证）可以直接走掩码稠密路径，评测结果就是稀疏内核的结果。行收集与列收集都加了软件预取（被收集的行是分散的）。
+
+\subsection{校准与计划}
+校准用 16 个 512 token 的窗口：一半来自 WikiText-2 \emph{训练集}，一半来自 GSM8K \emph{训练集}的解答，与评测集不重叠。内核在前向中统计：每个子层输入与输出的余弦（Block Influence = 1 $-$ 平均余弦）、层边界状态间的角距离矩阵（Gromov 法）、子层平均输出（偏置补偿）、每个神经元 $u,|g|,h$ 的一二阶矩，以及 $|u|,|\mathrm{silu}(g)|,|h|$ 的 1/16 倍频程直方图（第二遍乘以 WINA 式因子：按 $|u|$ 路由时因子为 $\mathbb{E}|\mathrm{silu}(g_j)|\cdot\|W_{\mathrm{down}}[:,j]\|$，依此类推）。down 列范数直接从三值码精确计算。阈值从直方图读出，使被跳过的比例约为目标值。校准结果缓存在 \code{~/.dasmind/calib}。
+
+\code{dasmind.prune.plan_from_spec} 把规格串（表~\ref{tab:survey} 第 3 列，以及 \code{combo:a+b} 组合）变成计划，\code{apply_plan} 把计划装到指定配置档上。
+
+\subsection{投机解码与评测框架}
+\code{prune/selfspec.py} 实现贪心自投机（草稿为配置档 1）和跨模型投机（草稿为另一个引擎），每轮草稿 $k$ 个 token，主模型一次前向验证 $k+1$ 个位置，接受最长一致前缀加一个修正 token。跨模型草稿单独维护“草稿 KV 中有效位置数”，每轮先补喂草稿没见过的 token。所有投机运行都检查输出与稠密贪心逐 token 相同。
+
+\code{evals/harness.py} 在本引擎上做批量评测：WikiText-2 测试集困惑度（512 token 不重叠窗口，同时记录每个位置的 argmax，用于计算与稠密模型的“top-1 一致率”）；零样本多选题，按 lm-evaluation-harness 的方式比较各选项续写的对数似然（\code{acc}）或按字节长度归一化的对数似然（\code{acc_norm}）；同一题的各选项共享公共前缀，前缀只前向一次再复制 KV；GSM8K 用聊天模板贪心生成，多题并行。头部打分只计算所需位置的目标 token 对数概率，不物化整行 logits。
+
+%=====================================================================
+\barhead{正确性}{04 / 逐位一致与无损}
+\section{正确性}\label{sec:correct}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{稀疏内核 = 掩码稠密}（\textsf{A}，\code{tests/test_prune.py}）：对 \code{up/gate/h/static} 四种模式，在同一配置下分别用稀疏内核与掩码稠密路径逐 token 解码，每一步的全词表 logits 最大差为 \textbf{0}（逐位相同），并且两条路径统计的保留神经元数相同。带偏置补偿时同样成立。
+\item \textbf{稠密路径未改变}（\textsf{A}，\code{data/verify_1p7b.json}）：加入全部剪枝功能后，\code{tools/verify_kernel.py} 与 PyTorch fp32 参考对拍仍为 PASS，4 个提示的最大 KL 为 0.0017（第 4 个提示；4 个提示依次为 0.00026、0.00043、0.00037、0.00166），与上一份报告相同。
+\item \textbf{评测框架}（\textsf{A}）：\code{score} 给出的目标 token 对数概率与完整 logits 的 log-softmax 差 $<10^{-6}$；多选题共享前缀的结果与逐选项单独前向完全相同（含 WinoGrande 的“上下文不同、续写相同”形式）。测试还发现并修复了一个缺陷：选项数多于引擎序列槽时 KV 复制会越界，现在会直接报错。
+\item \textbf{投机解码无损}（\textsf{A}）：本报告中全部 63 组自投机与跨模型投机运行，输出都与稠密贪心解码逐 token 相同（\code{data/spec_*.json} 的 \code{lossless} 字段）。
+\end{itemize}
+
+%=====================================================================
+\barhead{评测}{05 / 能力评测方法}
+\section{能力评测方法}\label{sec:evalmethod}
+\begin{center}\small
+\begin{tabular}{L{0.20\linewidth}L{0.12\linewidth}L{0.15\linewidth}L{0.43\linewidth}}
+\toprule
+任务 & 题数 & 指标 & 说明 \\
+\midrule
+WikiText-2 测试集 \cite{wikitext} & 24 窗口 & 困惑度 & 512 token 不重叠窗口，共 12,264 个预测位置；另记 top-1 一致率（与稠密模型的逐位置 argmax 相同的比例）。 \\
+ARC-Easy / Challenge \cite{arc} & 250 / 250 & acc / acc\_norm & 科学常识选择题。 \\
+HellaSwag \cite{hellaswag} & 200 & acc\_norm & 情境续写。 \\
+PIQA \cite{piqa} & 250 & acc\_norm & 物理常识。 \\
+WinoGrande \cite{winogrande} & 250 & acc & 指代消解（部分评分）。 \\
+\midrule
+C-Eval 验证集 \cite{ceval} & 52 科 $\times$ 5 = 260 & acc & 中文考试题，比较 A/B/C/D 的对数似然（reason 套件）。 \\
+GSM8K 测试集 \cite{gsm8k} & 300 & 精确匹配 & 聊天模板零样本贪心生成，最多 320 token，取最后一个数字（reason 套件）。 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent 题目用固定随机种子（1234）从各测试/验证集中抽取，所有配置用同一批题。“综合分”是前 5 个多选任务主指标的平均（quick 套件，共 1,200 题）。由于所有配置答同一批题，我们报告与稠密模型的\emph{配对}差值及其标准误（每题对错之差的标准差 $/\sqrt{n}$）；综合分差值的标准误按 5 个任务独立合成，约为 0.9--1.3 个百分点。因此小于约 2 个百分点的综合分差异不能视为显著。数据集只在本机下载使用，不随仓库分发（许可：WikiText CC BY-SA 3.0，ARC CC BY-SA 4.0，HellaSwag MIT，PIQA AFL-3.0，WinoGrande CC-BY，GSM8K MIT，C-Eval CC BY-NC-SA 4.0）。
+
+%=====================================================================
+\barhead{结果}{06 / 深度剪枝}
+\section{结果一：1.7B 深度剪枝}\label{sec:depth}
+
+表~\ref{tab:depth} 与图~\ref{fig:qvw} 上排是 16 种深度剪枝配置（\textsf{A}）。横轴“少读权重”是每个 token 少读的线性层权重占比（含词表头），它决定了理论上限：解码时间几乎正比于读取的权重量，所以少读 6\% 的权重最多快约 6\%。
+
+\input{tables/depth_1p7b.tex}
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.94\linewidth]{figures/quality_vs_weights_1.7B.pdf}
+\caption{1.7B：每 token 少读的权重与能力损失（\textsf{A}）。上排为深度剪枝，下排为 FFN 激活稀疏、静态宽度剪枝与组合。左：quick 综合分相对稠密的变化；右：WikiText-2 困惑度之比（对数轴）。}\label{fig:qvw}
+\end{figure}
+
+\hd{观察}
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{深度剪枝换来的权重很少。}1.7B 使用分组查询注意力（16 个查询头、8 个 KV 头），一个注意力子层只有 12.6M 权重，而一个 FFN 子层有 37.7M，词表头 311M。删去 4 个注意力子层只少读 2.9\% 的权重，综合分却下降 2.2 个百分点（$\pm$0.9）。
+\item \textbf{在少读约 3--6\% 时，三种方法相当。}\code{depth:attn:4}、\code{greedy:4}、\code{depth:shortgpt:2} 的综合分都下降约 2--2.5 个百分点（差异在一个标准误内）。困惑度最好的是贪心搜索（\code{greedy:4}，PPL 比 1.11，top-1 一致率 82.6\%）。
+\item \textbf{继续加大比例时，整层删除比删注意力更划算。}同样少读 11.7\%，删 16 个注意力子层下降 16.6 个百分点，删 4 个整层（ShortGPT）下降 7.9 个百分点。连续块删除（Gromov 法）在本模型上最差：少读 11.7\% 就下降 11.8 个百分点。这与文献在 7B--70B 模型上“半数注意力可删”的结论 \cite{whatmatters,hlap} 不同：小模型的注意力子层更少冗余（\textsf{V} 与 \textsf{A} 的对比，不是同一模型）。
+\item \textbf{偏置补偿改善困惑度，但对多选题没有显著作用。}\code{depth:attn:8} 加偏置时 PPL 38.5，不加时 43.9；综合分 52.3 对 53.3，差距在标准误内。
+\item \textbf{即使损失最小的深度配置，也有约 1/5 的位置预测不同。}top-1 一致率最高为 82.6\%，即约 17\% 的位置 argmax 与稠密模型不同。多选准确率只下降 2 个百分点，是因为这些改变大多不改变选项排序。生成式任务是否对此更敏感，见第~\ref{sec:scale} 节。
+\end{enumerate}
+
+%=====================================================================
+\barhead{结果}{07 / FFN 稀疏与组合}
+\section{结果二：1.7B FFN 激活稀疏、静态宽度剪枝与组合}\label{sec:ffn}
+
+表~\ref{tab:ffn} 与图~\ref{fig:qvw} 下排（\textsf{A}）。“实测保留”是评测全部 token 上实际计算的神经元比例。它与目标值的偏差来自阈值的校准误差：校准集是 WikiText 与 GSM8K，评测集包含其他领域。
+
+\input{tables/ffn_1p7b.tex}
+
+\hd{观察}
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{动态激活稀疏是能力代价最小的方法，约为深度剪枝的十分之一。}\code{ffn:up:0.5} 少读 20.0\% 的权重，综合分只下降 0.6$\pm$0.7 个百分点，PPL 比 1.03，top-1 一致率 90.2\%。深度剪枝少读 16\% 时已下降约 12 个百分点（表~\ref{tab:depth}）。
+\item \textbf{按 $h$ 路由几乎无损，但节省有限。}\code{ffn:h:0.7} 只计算 32\% 的 down 列，综合分 $-0.4\pm0.5$，PPL 比 1.003，top-1 一致率 92.8\%。$h$ 模式必须稠密计算 gate 和 up，所以同一保留率下少读的权重只有 up 模式的一半（14.0\% 对 28.1\%）。继续加大到 \code{ffn:h:0.9}（实测保留 11\%）也只少读 18.2\%，综合分却下降 3.5$\pm$1.0、PPL 比 1.13；少读同样多权重（20.0\%）的 \code{ffn:up:0.5} 只下降 0.6。所以要省更多权重时，up 模式更划算。
+\item \textbf{按 up 预测优于按 gate 预测。}保留约 50\% 时，up 路由 $-0.6$、gate 路由（CATS 式）$-1.6$；保留约 30\% 时为 $-1.5$ 对 $-4.3$。两者读取的权重相同。一个可能的原因（未单独验证）：SiLU 把大量负的 $g$ 压到接近 0，$|\mathrm{silu}(g)|$ 小的神经元仍可能有大的 $|u|$，而 $h=\mathrm{silu}(g)\,u$ 同时依赖两者。
+\item \textbf{WINA 式加权在本模型上没有帮助。}去掉加权（\code{:plain}）后，保留约 50\% 时综合分 $+0.1\pm0.6$（加权 $-0.6\pm0.7$），PPL 比 1.019 对 1.031，top-1 一致率 91.5\% 对 90.2\%；保留约 30\% 时综合分 $+0.9\pm0.9$ 对 $-1.5\pm1.0$，PPL 比 1.104 对 1.120，top-1 一致率 83.5\% 对 81.1\%，实测保留率相近（32.3\% 对 31.3\%）。两个保留率下都是不加权略好；综合分之差不超过约两个标准误，单独看不显著，但困惑度与 top-1 一致率的方向一致。这与 WINA \cite{wina} 在 Qwen/Llama 半精度模型上的结论不同。一个可能的原因是：三值权重的 down 列范数差异小（每列都是 $\{-1,0,1\}$ 乘以按 128 分组共享的尺度），加权主要引入了 $\mathbb{E}|\mathrm{silu}(g_j)|$ 这个与单个 token 无关的平均量。这只是推测，我们没有做消融。
+\item \textbf{保留率低于约 30\% 时出现断崖。}\code{ffn:up:0.9}（实测保留 11\%）下降 13.8 个百分点，PPL 变为 2.9 倍。
+\item \textbf{静态宽度剪枝（FLAP 式）在本模型上很差。}固定删去 25\% 的神经元（少读 15.4\%）就下降 11.4 个百分点，其中 ARC-Easy 下降 24.4 个百分点，其他任务下降 7--10 个百分点；PPL 只升到 1.18 倍。删去 50\% 时，有无偏置补偿的结果相近（41.4 与 40.6；PPL 46.3 与 44.9）。我们的解释（未验证）：选择标准 $\mathrm{Var}(h_j)\|W_{\mathrm{down}}[:,j]\|^2$ 在 WikiText/GSM8K 上估计，偶尔才激活的“知识神经元”方差小而被删去，困惑度对它们不敏感，科学常识题却依赖它们。动态稀疏不受此影响，因为这类神经元在需要时会被选中。文献中的静态宽度剪枝通常配合恢复训练 \cite{flap,layertrim,coec}，我们没有条件做。
+\item \textbf{组合会叠加损失。}损失大致相加，较激进时略多于相加：\code{combo:attn:8+up:0.5}（少读 26.7\%）下降 7.1$\pm$1.2，两者单独为 5.4 与 0.6；\code{combo:greedy:8+up:0.7}（少读 36.0\%）下降 9.1$\pm$1.4，单独为 6.0 与 1.5。较温和的组合 \code{combo:greedy:4+up:0.5}（少读 24.1\%）下降 3.0$\pm$0.9，\code{combo:greedy:4+h:0.7}（少读 18.1\%）下降 2.2$\pm$0.9。在 1.7B 上，加入深度剪枝换来的权重很贵：只用 FFN 稀疏的 \code{ffn:up:0.7:plain} 少读 27.7\% 而综合分不降。4B 的结果不同（第~\ref{sec:scale} 节）。
+\end{enumerate}
+
+%=====================================================================
+\barhead{结果}{08 / 解码速度}
+\section{结果三：解码速度与能力--速度帕累托}\label{sec:speed}
+
+\hd{测量方法}
+单流解码，6 线程（4 个性能核 + 2 个能效核，内核默认值），每个配置生成 128 token，并与紧邻测量的稠密基线配对（\code{data/speed_*.json}，\textsf{A}）。这些速度在内核 v0 上测得。第~\ref{sec:spec} 节的内核 v1 改动针对多 token 前向；单 token 解码在 300 token 上下文后为 1.7B 7.99 对 8.01 ms、4B 17.31 对 16.53 ms、8B 28.56 对 27.60 ms（表~\ref{tab:verify} 的 $n{=}1$ 列），剪枝的相对加速不受影响。
+
+\hd{稠密解码离内存带宽上限有多远}
+稠密模型每生成一个 token 要把全部线性层权重与词表头读一遍。PQ2\_0 格式每 128 个权重占 32 字节码字加 2 字节尺度（2.125 bit/权重），所以 1.7B、4B、8B 每 token 分别读 456.8、1,068、2,010 MB（只计每 token 实际读取的矩阵）。按实测解码速度（140.4、65.3、38.5 token/s）换算，有效读带宽为 64、70、77 GB/s。我们用 \code{bench/m4_mem_bandwidth.cpp} 实测了本机的可达读带宽（1 GiB 缓冲区顺序读，\code{data/m4_mem_bandwidth.json}，\textsf{A}）：1 线程 69.0 GB/s，4 线程 81.6，6 线程 109.0，10 线程 111.7 GB/s；6 MiB 缓冲区（驻留 L2）时 4 线程 331、10 线程 500 GB/s。只用 4 个性能核时读带宽约 82 GB/s，加上能效核才能到约 110 GB/s。稠密解码的有效带宽是可达值的 57\%--71\%，模型越小比例越低：除了读权重，每个 token 还有激活量化、注意力、线程同步和词表头取最大值等开销，这些开销不随权重量缩放。所以对 1.7B 来说，除了少读权重，减少这些固定开销（第~\ref{sec:spec} 节的线程数调整）同样能提速。
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.94\linewidth]{figures/ffn_speed_1.7B.pdf}
+\caption{1.7B FFN 稀疏的解码加速（\textsf{A}）。左：加速比与校准时设定的丢弃比例；右：加速比与每 token 少读的线性层权重比例。}\label{fig:ffnspeed}
+\end{figure}
+
+\input{tables/realise.tex}
+
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{深度剪枝基本兑现理论加速。}跳过一个子层就省掉它的全部工作（权重读取、激活量化、注意力），所以实测加速与“少读的权重比例”一致：\code{depth:shortgpt:8} 与 \code{depth:gromov:8} 少读 23.4\%，理论 1.31$\times$，实测 1.30$\times$。只删注意力子层时实测略高于理论（\code{depth:attn:16} 1.17$\times$ 对 1.13$\times$），因为注意力还要读 KV 缓存，这部分不计入权重。
+\item \textbf{FFN 激活稀疏只兑现理论加速的约 1/4 到 1/2。}\code{ffn:up:0.5} 少读 19.7\%，理论 1.25$\times$，实测 1.06$\times$（兑现 24\%）；\code{ffn:up:0.7} 少读 28.0\%，理论 1.39$\times$，实测 1.20$\times$（52\%）。4B 与 8B 情况相同：\code{ffn:up:0.7} 实测 1.21$\times$ 与 1.20$\times$，兑现 48\% 与 41\%。\code{h} 模式只省 down 投影的读取，几乎没有加速（0.997--1.008$\times$）。兑现比例随稀疏度上升（丢弃 50\% 时约 25\%，70--90\% 时约 50\%），说明稀疏路径有一部分与稀疏度无关的固定开销。我们没有逐项拆分这个差距。可能的原因有两个：(i) 稀疏路径按行收集 gate 行、按列收集 down 列，每次只读一个神经元的 $D/4$ 字节（1.7B 为 512 字节），地址分散，硬件预取难以跟上，软件预取只能部分弥补；(ii) 为了与掩码稠密计算逐位相同，down 投影改用 \code{vmlal_s8} 逐组精确累加 int16，每个权重的指令数比稠密路径的 SDOT 多。
+\item \textbf{词表裁剪接近理论值}（\code{vocab:32768:mix} 实测 1.19$\times$，理论 1.17$\times$），但它只能用于投机草稿（第~\ref{sec:spec} 节）。
+\end{enumerate}
+
+\hd{问题 (a)：每 1\% 速度的能力代价}
+按 quick 综合分计，1.7B 上 \code{ffn:up:0.5} 每 1\% 速度约损失 0.1 个百分点，\code{ffn:up:0.7} 约 0.07，深度剪枝 \code{greedy:4} 约 0.6、\code{depth:shortgpt:8} 约 0.5。按 GSM8K 计，代价高得多：\code{ffn:up:0.5} 约 0.5（$-2.7$ 换 5.9\%），\code{greedy:4} 约 3.7（$-15.7$ 换 4.3\%）。FFN 激活稀疏的能力代价比深度剪枝低一个数量级，但它的加速只兑现了一部分；深度剪枝兑现完整，但能力代价高。
+
+\hd{问题 (b)：剪枝后的大模型是否比稠密的小模型更好}
+图~\ref{fig:speedq} 把三种规模的全部配置画在一起。三种规模的速度区间\emph{不重叠}：8B 最快的配置（\code{ffn:up:0.7}，45.8 token/s）仍慢于稠密 4B（65.3），4B 最快的配置（\code{ffn:up:0.7}，78.5）远慢于稠密 1.7B（140.4）。在 quick 损失不超过约 3 个百分点的范围内，剪枝最多提速约 1.2$\times$，而相邻规模的速度差为 1.7--2.2$\times$。所以在本机上，“剪枝后的大模型”和“稠密的小模型”落不到同一速度上，剪枝不能代替选择模型规模，只能在同一规模内用少量能力换取至多约 20\% 的速度。相邻规模之间的能力差（quick 综合分 1.7B 57.8、4B 63.6、8B 69.4；GSM8K 65.3\%、71.3\%、73.7\%）远大于可接受剪枝造成的损失：如果速度够用，换更大的稠密模型得到的能力，远多于同一规模剪枝所损失的能力。
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.9\linewidth]{figures/speed_vs_quality.pdf}
+\caption{三种规模的全部配置：单流解码速度与 quick 综合分（\textsf{A}）。五角星为稠密模型，带黑边的粗十字为最好的无损投机解码配置在稠密能力下达到的速度（内核 v1，第~\ref{sec:spec} 节）。}\label{fig:speedq}
+\end{figure}
+
+%=====================================================================
+\barhead{结果}{09 / 无损加速与 M4 内核 v1}
+\section{结果四：投机解码、验证成本与 M4 内核 v1}\label{sec:spec}
+
+\hd{验证成本曲线决定投机能否加速}
+投机解码每轮让草稿猜 $k$ 个 token，再让主模型一次前向验证 $n=k+1$ 个位置。设逐 token 接受率为 $a$，每轮期望产出 $E=(1-a^{k+1})/(1-a)$ 个 token；设 $c(n)$ 为一次处理 $n$ 个新 token 的前向耗时，$c_d$ 为一步草稿耗时，则加速比为
+\[ S=\frac{E\cdot c(1)}{k\,c_d+c(k+1)}\le\frac{(k+1)\,c(1)}{c(k+1)} . \]
+右边是草稿免费且全部接受时的上限，完全由主模型的验证成本曲线 $c(n)/c(1)$ 决定。表~\ref{tab:verify} 是三个模型在 300 token 上下文之后实测的 $c(n)$（\code{bench/verify_cost.py}，\textsf{A}）。
+
+\begin{table}[ht]\centering
+\caption{一次前向处理 $n$ 个新 token 的耗时（ms，6 线程，300 token 上下文之后）与相对 $n{=}1$ 的倍数，内核 v0 与 v1（\textsf{A}）。}\label{tab:verify}
+\input{tables/verify.tex}
+\end{table}
+
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{在 M4 CPU 上，多验证一个 token 并不便宜。}内核 v1 上验证 2 个 token 是 1 个的 1.18--1.22 倍，8 个是 3.5--3.7 倍。GPU 上常见的“验证几个 token 几乎和一个一样快”在这里不成立。即使草稿免费、全部接受，$k{=}1$ 的上限也只有 $2/1.18\approx1.7\times$，$k{=}3$ 为 $4/1.85\approx2.2\times$（1.7B）。
+\item \textbf{曲线是台阶状的。}$n{=}3$ 与 $n{=}4$、$n{=}5$ 与 $n{=}6$ 几乎同价。原因在内核的分块方式：多 token 矩阵乘把 token 两两配对（I8MM 的 SMMLA/USMMLA 一次处理两行激活），每遍历一次权重处理 4 对、2 对或 1 对 token；$n{=}3$ 要补成 2 对，$n{=}5$ 要走 2 对加 1 对两遍。所以草稿长度应取 $k{=}1$ 或 $k{=}3$，取 $k{=}2$ 或 $k{=}4$ 不划算。
+\end{enumerate}
+
+\hd{为什么多 token 前向这么贵：实测 M4 的 int8 算力}
+单 token 解码受内存带宽限制；多 token 前向读同样多的权重，但每个权重字节（4 个三值权重）要先解包成 int8，再做 $n$ 次乘加，于是变成受整数算力限制。我们用 \code{bench/m4_int8_throughput.cpp} 实测了一个性能核的 int8 乘加吞吐（表~\ref{tab:m4}，\textsf{A}）：时钟约 4.32 GHz，SDOT/USDOT 每周期 3.7--3.8 条、SMMLA/USMMLA 每周期 1.88 条，折合每周期约 60 个 int8 乘加，4 个性能核的峰值约 $4\times60\times4.32\approx1{,}040$ GMAC/s。单条依赖链的 SMMLA 每周期只有 0.17 条（每条 1.37 ns），即延迟约 6 个周期；按每周期 1.88 条的吞吐，需要约 11 条独立的累加链才能跑满。内核 v1 的 4 对 token 路径在每个 128 维块内只有 8 条累加链（2 行 $\times$ 4 对）。我们把它改成 16 条链（整数求和，结果逐位相同）做了对照，矩阵乘耗时在噪声内不变（\code{data/threads_sweep.json}）：各块的累加链彼此独立，乱序执行可以重叠相邻块，所以累加链延迟不是瓶颈。
+
+\begin{table}[ht]\centering
+\caption{M4 int8 乘加指令的实测吞吐（\code{bench/m4_int8_throughput.cpp}，\textsf{A}）。NEON 为单个性能核；SME 为流模式，1/2/4 个线程同时运行时的合计。}\label{tab:m4}
+\input{tables/m4.tex}
+\end{table}
+
+\begin{table}[ht]\centering
+\caption{内核 v1 三值矩阵乘的实测（6 线程，\code{bench_matmul}，\textsf{A}）。$n{=}1$ 列为权重读取带宽（GB/s，矩阵反复读取，较小的矩阵驻留在 L2）；其余列为 int8 乘加速率（GMAC/s）；最后一列相对 4 个性能核的实测峰值。}\label{tab:gemm}
+\input{tables/gemm.tex}
+\end{table}
+
+\noindent 表~\ref{tab:gemm} 中 $n{=}8$ 的线性层矩阵达到 686--785 GMAC/s，词表头 643--666 GMAC/s，相当于 4 个性能核峰值的 62\%--76\%。但 6 个线程中有 2 个运行在能效核上，所以这个比例高估了性能核本身的效率：单线程（一个性能核）的 1.7B gate-up 在 $n{=}8$ 时只有 175 GMAC/s，即每周期约 40 个乘加，为单核峰值的 68\%。累加链延迟已经排除（见上），我们推测剩余的约 1/3 来自解包：每 16 字节码字要做移位、掩码与减偏置，这些指令与乘加指令争用同样的 NEON 流水线。这一点没有用性能计数器验证。
+
+\hd{SME/SME2 能否帮忙}
+M4 是第一款支持 SME/SME2（可伸缩矩阵扩展）的苹果芯片。我们实测了它能否接手三值矩阵乘（\code{bench/m4_int8_throughput.cpp} 与 \code{bench/sme_ternary_gemm.cpp}；表~\ref{tab:m4}、表~\ref{tab:sme}；\textsf{A}）：
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{SME 单元很快，但由整个性能簇共享。}SMOPA（int8 外积，累加到 ZA32 瓦片）每条做 1,024 个乘加。1 个线程每周期 0.45 条（463 MAC/周期，约 2.0 TMAC/s），4 个线程合计也只有 517 MAC/周期（约 2.2 TMAC/s）：增加线程几乎不提速，与“每个性能簇一个 SME 单元”一致。即便如此，它仍是 4 个性能核 NEON 峰值的约 2 倍。
+\item \textbf{三值解包几乎免费。}SME2 的 LUTI2 指令用 2 bit 索引查表，一条指令就把 PQ2\_0 码字展开成 $\{-1,0,1\}$ 的 int8 向量（减 1 的偏移直接写在表里）。只做“LUTI2 解包 + SMOPA”时，16 个 token 的三值矩阵乘达到 1.7--2.2 TMAC/s，接近 SMOPA 峰值。
+\item \textbf{逐块尺度使速度减半。}Bonsai 的 fp16 尺度在同一行内每 128 个输入就变化一次（三个模型中，同一行内最大与最小尺度之比的中位数为 1.26--1.48），所以每 128 个输入都必须读出 ZA 瓦片、转成 fp32、乘尺度并清零。加上这一步后结果正确（与标量参考的最大相对误差 $1.5\times10^{-7}$），串行实现为 0.68--0.99 TMAC/s；用两组瓦片交替（一组做外积时读出另一组）为 0.86--1.15 TMAC/s。
+\item \textbf{只有 $n\ge16$ 时 SME 才划算。}外积瓦片固定处理 16 个 token，$n\le16$ 时耗时与 $n$ 无关，$n{=}8$ 只有一半算力有效。在同样的矩阵上与内核 v1（6 线程 NEON）比较：$n{=}16$ 时 SME 快 1.41--1.47$\times$（若 NEON 用下文的 8 线程，约 1.25--1.3$\times$），$n{=}8$ 时只有 0.73--0.74$\times$。投机验证的 $n$ 为 2--4，单 token 解码受带宽限制，所以 SME 对本报告的解码与验证没有帮助；它对预填充（$n$ 为数百）是约 1.3 倍的潜在收益。我们没有把它接入内核，因为这需要按 16 token 重排激活布局，还要安排 SME 线程与能效核上 NEON 线程的分工。这留作后续工作。
+\end{enumerate}
+
+\begin{table}[ht]\centering
+\caption{SME 上的三值矩阵乘（\code{bench/sme_ternary_gemm.cpp}，16 token 瓦片）与内核 v1 的 NEON 实现（6 线程）在同一矩阵上的比较（\textsf{A}）。后两列大于 1 表示 SME 更快。}\label{tab:sme}
+\input{tables/sme.tex}
+\end{table}
+
+\hd{线程数：让能效核参与}
+内核默认线程数沿用上一份报告的设置：性能核数 + 2，M4 上为 6。那份报告在内核 v0 上测得 1.7B 解码时 8 线程比 6 线程慢（125 对 131 token/s）。上面的测量给出了不同的信号：单个性能核在 $n{=}8$ 时只有 175 GMAC/s，而 gate-up 矩阵从 6 线程加到 10 线程，速率仍从 737 增至 923 GMAC/s；可达读带宽也要用上能效核才能从 82 增到约 110 GB/s。所以我们在内核 v1 上重新扫描了线程数（表~\ref{tab:threads}；同一引擎内交替切换线程数，3 轮取中位数；\textsf{A}）。
+
+\begin{table}[ht]\centering
+\caption{一次前向处理 $n$ 个新 token 的耗时（ms，内核 v1，300 token 上下文之后）与线程数。最后一行为 8 线程相对 6 线程的变化（\code{data/threads_sweep.json}，\textsf{A}）。}\label{tab:threads}
+\input{tables/threads.tex}
+\end{table}
+
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{8 线程在全部模型和全部 $n$ 上都快于 6 线程。}单 token 解码快 6\%--9\%，$n{=}8$（验证规模）快 8\%--13\%，$n{=}64$（预填充规模）快 14\%--15\%。上下文 1,024 时结论相同：1.7B 解码 9.25$\to$8.43 ms，8B 的 $n{=}8$ 为 113.2$\to$96.8 ms。
+\item \textbf{再多就不划算。}9 线程对 $n\ge8$ 还能再快几个百分点，但 8B 单 token 解码反而变慢（27.1 ms，比 8 线程慢 8\%）；10 线程时 1.7B 也变慢。用满全部核心时，每次矩阵乘都要等最慢的线程，而系统本身也要占用能效核。
+\item \textbf{端到端复测。}在 8 线程下重跑 8B 的两项投机实验：稠密基线从 26.42 降到 24.24 ms/token（1.09$\times$）；应用中的普通解码从 37.1--38.4 升到 39.9--41.3 token/s。
+\item \textbf{与上一份报告不一致。}上一份报告在内核 v0 上测得 1.7B 解码 8 线程比 6 线程慢。可能的原因是内核 v1 把激活量化也并行化了，各线程的分工更均匀；也可能是两次的后台负载不同。我们没有在 v0 上复测，原因未确定。
+\end{enumerate}
+据此，内核的默认线程数改为“全部性能核 + 能效核数减 2（限制在 2--4 之间）”：M4（4 性能核 + 6 能效核）上为 8；能效核不超过 4 个的芯片（如 4+4 的 M1--M3 与 M4 Pro）仍为性能核数 + 2，与原设置相同。新规则只在这台 M4 上验证过，\code{--threads} 可以覆盖。除本节与标注 8 线程的复测外，报告中其他速度数据都在 6 线程下测得，因此相对 6 线程基线的加速比仍然成立。
+
+\hd{内核 v1：针对多 token 前向的三处改动}
+根据以上测量，我们对内核做了三处改动。v1 与 v0 逐位相同：23 个场景（不同 $n$、不同上下文长度、剪枝与草稿配置档）的 logits 与生成结果逐位比较完全相同，\code{verify_kernel} 对拍的 KL 值也不变（\textsf{A}）。
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{少 token 时并行量化激活。}v0 在 token 对少于 4 时由主线程串行量化，v1 把 128 维的块按 8 块一组分给线程池。
+\item \textbf{$1<n<8$ 时 FFN 中间结果的融合。}SwiGLU 与 int8 量化合成一个任务（每个任务处理一对 token 的一个 128 维组），与 $n{=}1$ 的路径相同，少一次线程池同步，也少写回一次中间结果。
+\item \textbf{共享 KV 行的注意力。}同一 KV 头下的 $g$ 个查询头（1.7B $g{=}2$，4B/8B $g{=}4$）与同一轮的全部新 token，一起读取 K/V 缓存的每一行，而不是每个查询各读一遍。P$\cdot$V 部分把 32 维 $\times$ 2 个查询的输出留在寄存器里，按 $t$ 的原顺序做 \code{vfmaq_n_f32}，所以每个查询的运算顺序与 v0 相同，结果逐位相同。
+\end{enumerate}
+\noindent 效果（表~\ref{tab:verify}、图~\ref{fig:stages}）：$c(2)/c(1)$ 从 1.31、1.28、1.24 降到 1.18、1.20、1.22（1.7B、4B、8B）；$n{=}8$ 的前向从 32.7、68.9、111.1 ms 降到 28.1、59.9、103.0 ms（$-14\%$、$-13\%$、$-7\%$）。下降最多的是注意力：4B $n{=}8$ 从 12.1 降到 7.6 ms，1.7B 从 5.0 降到 3.1 ms。4B 与 8B 的单 token 解码也快了 3--5\%（注意力中 4 个查询头共享 KV 行）。
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.94\linewidth]{figures/verify_stages_1.7B.pdf}
+\caption{1.7B 一次前向的耗时拆分，内核 v0（浅色）与 v1（深色），300 token 上下文之后（\textsf{A}）。}\label{fig:stages}
+\end{figure}
+
+\hd{投机解码结果（内核 v1）}
+表~\ref{tab:spec} 是 \code{bench/prune_spec.py} 在内核 v1 上的结果；最后一列是同一配置在 v0 上的加速比。自投机的草稿是同一模型的剪枝版本（配置档 1），跨模型投机的草稿是稠密或剪枝的 1.7B。
+
+\input{tables/spec.tex}
+
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{全部无损。}表中每一组运行的输出都与稠密贪心解码逐 token 相同。
+\item \textbf{自投机在 1.7B 上不能加速。}最好的草稿 \code{ffn:up:0.7}（$k{=}1$，接受率 0.87）为 0.91$\times$（v0 为 0.81$\times$）。原因是草稿太贵：剪枝后的同一模型每步仍需 6.5 ms，是稠密单步（7.6 ms）的 0.85 倍。代入上式，$S=1.87\times7.6/(6.5+9.1)\approx0.91$。要让自投机加速，草稿至少要比主模型快约 2 倍，即大致删去一半的计算，而这样的草稿接受率很低：\code{combo:attn:12+up:0.9+vocab} 少读一半权重，接受率只有 0.27。
+\item \textbf{跨模型投机只在 8B 上加速。}用 1.7B 作草稿，$k{=}1$ 时 8B 为 1.10$\times$（v0 为 1.06$\times$），接受率 0.79；$k{=}3$ 为 1.01--1.02$\times$。对 4B，1.7B 的单步（约 10.7 ms）是 4B 单步（16.1 ms）的 2/3，太贵，最好只有 0.87$\times$。
+\item \textbf{剪枝 1.7B 草稿没有额外收益。}草稿用 \code{ffn:up:0.5} 时每轮草稿耗时少 0\%--6\%，接受率基本不变，8B 上同为 1.10$\times$。再加词表裁剪，草稿快约 12\%，但接受率从 0.79 降到 0.65，整体反而降为 1.03$\times$。
+\item \textbf{内核 v1 把多数配置提高了 0\%--12\%}（与最后一列比较；少数配置低 1\%--2\%，在噪声范围内）：1.7B 自投机 \code{ffn:up:0.7}（$k{=}1$）从 0.81 升到 0.91，8B 跨模型从 1.06 升到 1.10。
+\item \textbf{8 线程复测（8B，稠密 1.7B 草稿）。}稠密基线从 26.42 降到 24.24 ms/token；投机 $k{=}1$ 从 24.00 降到 22.50 ms/token，相对各自基线的加速比从 1.10 降到 1.08$\times$（接受率 0.79 不变），$k{=}2$、$k{=}3$ 为 0.95、1.00$\times$。线程数提高后单步更便宜，投机能省下的部分相对变少。两项相加，相对原 6 线程稠密解码为 1.17$\times$，全部无损。
+\end{enumerate}
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.94\linewidth]{figures/speculative.pdf}
+\caption{左：验证成本曲线 $c(n)/c(1)$，虚线为内核 v0，实线为 v1；点线为 $c(n)=n\,c(1)$。右：每种草稿的最好无损加速（柱为 v1，空心点为 v0）（\textsf{A}）。}\label{fig:spec}
+\end{figure}
+
+\hd{应用路径：草稿模型与提示查找}
+DASMind 调度器本身支持两种草稿：提示查找（从上下文中找与最近几个 token 相同的片段，把后续 token 当草稿，几乎零成本）与 1.7B 草稿模型（\code{--draft bonsai-1.7b}）。表~\ref{tab:draft} 是 \code{bench/draft_spec.py} 在 7 类任务上的实测（内核 v1；灰色行为内核 v0 与修正前调度器的几何平均）。
+
+\input{tables/draft.tex}
+
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{温度 0 时三种模式的输出全部相同}（“相同”列）。
+\item \textbf{提示查找是稳健的收益。}在需要复述上下文的任务上（repeat、summarise），4B 为 1.53--1.55$\times$，8B 为 1.63--1.67$\times$；温度 0.5 时仍有 1.30--1.62$\times$。开放式生成约 1.0$\times$，count 略慢（0.96$\times$）。几何平均：4B 1.09--1.13$\times$，8B 1.16--1.19$\times$。提示查找是应用的默认设置。
+\item \textbf{1.7B 草稿模型在应用中大致持平。}8B 的几何平均为 0.99--1.02$\times$：code\_edit（1.08--1.09$\times$）与温度 0.5 的 count（1.31$\times$）有收益，open\_zh 慢 11\%--13\%。应用路径比上一表多两项开销：每个请求开始时，草稿模型要先读入提示；草稿长度由调度器在线决定，探测期也要付出代价。
+\item \textbf{修正了一个调度缺陷。}原调度器在每个请求开始时就让草稿模型追上整个提示，短回答摊不回这笔成本，4B 用草稿的几何平均只有 0.72$\times$。现在改为惰性追赶：只有当成本模型决定起草时才追，每轮最多追 64 个 token。成本模型按实测的草稿与主模型单步耗时之比，以及接受率的滑动平均，选择草稿长度（0 表示不起草）。4B 上草稿单步是主模型的约 2/3，成本模型几乎从不起草，因此 4B 从 0.72$\times$ 回到 0.99--1.00$\times$；8B 从 0.90--0.96$\times$ 升到 0.99--1.02$\times$（\code{tests/test_model.py} 中有对应测试）。
+\item \textbf{8 线程复测（8B，温度 0）。}普通解码 39.9--41.3 token/s（6 线程时为 37.1--38.4）；提示查找的几何平均为 1.18$\times$（summarise 1.78$\times$），草稿模型为 0.98$\times$，七个任务的输出仍与普通解码相同。
+\end{enumerate}
+
+\hd{词表裁剪}
+词表裁剪只用于草稿。\code{bench/prune_vocab.py} 用三种方式选出保留的 token：按 token id 从小到大（\code{rank}，BPE 合并顺序，近似频率）、按校准语料（WikiText-2 与 GSM8K 训练集，均为英文）上的实测频率（\code{freq}）、以及两者混合（\code{mix}），然后测量覆盖率与 1.7B 的解码速度（图~\ref{fig:vocab}，\textsf{A}）。保留 32K 个 token 时 1.7B 解码快 1.19$\times$；\code{mix} 对模型自身英文输出的覆盖率为 92.0\%，对中文输出只有 39.2\%，对 C-Eval 题面为 46.9\%。即使按 id 保留 64K 个 token，中文输出的覆盖率也只有 52.3\%，说明 Qwen3 词表里的中文 token 大多 id 靠后；按英文语料统计的频率更差（32K 时中文输出仅 13.6\%）。被裁掉的 token 一旦出现，草稿必然猜错，所以面向中文对话时，词表裁剪的草稿几乎没有收益。
+
+\begin{figure}[ht]\centering
+\includegraphics[width=0.94\linewidth]{figures/vocab.pdf}
+\caption{词表裁剪：左为保留词表大小与 token 覆盖率；右为 1.7B 解码加速比（\textsf{A}）。}\label{fig:vocab}
+\end{figure}
+
+\hd{结论：本机无损加速的上限}
+在这台 M4 的 CPU 上，无损加速的空间比 GPU 上常见的结果小得多。(1) 多 token 验证不便宜：$c(2)/c(1)\approx1.2$，$c(8)/c(1)\approx3.2$--3.5；即使草稿免费且全部被接受，$k{=}1$ 的上限也只有约 1.7$\times$。(2) 同一模型的剪枝草稿只比原模型快约 1.2 倍，自投机无法加速。(3) 8B 配 1.7B 草稿是唯一有收益的模型草稿组合，约 1.1$\times$。稳健的无损收益来自另外三处：提示查找（复述类任务 1.5--1.7$\times$）、内核 v1 的多 token 前向（$n{=}8$ 快 7\%--14\%）、以及把默认线程数改为 8（解码快 6\%--9\%，预填充快约 15\%）。这三项都不改变模型输出，已经设为应用的默认值。
+
+%=====================================================================
+\barhead{结果}{10 / 规模与推理}
+\section{结果五：分任务、中文知识、数学推理与 4B/8B}\label{sec:scale}
+
+\hd{分任务结果}
+表~\ref{tab:tasks} 把综合分拆成 5 个任务（\textsf{A}）。综合分接近的配置，损失可能集中在不同任务：\code{greedy:4} 主要损失在 ARC-Challenge 与 HellaSwag（各约 $-3.5$），\code{depth:shortgpt:2} 主要损失在 WinoGrande（$-5.6$）；静态宽度剪枝的损失集中在 ARC-Easy（$-24.4$）。每个任务 200--250 题，单任务差值的标准误约为 2--3 个百分点，所以单个任务上的差异只有大于约 5 个百分点才可信。
+
+\begin{table}[ht]\centering
+\caption{1.7B 分任务结果（quick 套件，括号内为与稠密的差值，百分点；\textsf{A}）。}\label{tab:tasks}
+\input{tables/tasks_1p7b.tex}
+\end{table}
+
+\hd{中文知识与数学推理（reason 套件）}
+多选题只比较几个选项的对数似然，模型只要把正确选项排在前面就算对；而 GSM8K 要求模型自己连续生成两三百个 token 的解题过程，任何一步出错都会导致答案错误。第~\ref{sec:depth} 节已经看到，即使损失最小的深度配置也有约 17\% 的位置 argmax 与稠密模型不同。表~\ref{tab:reason} 是 reason 套件的结果（C-Eval 260 题、GSM8K 300 题；\textsf{A}）。
+
+\begin{table}[ht]\centering
+\caption{中文知识（C-Eval）与数学推理（GSM8K）。$\Delta$ 为与同模型稠密的配对差值 $\pm$ 标准误（百分点）。}\label{tab:reason}
+\input{tables/reason.tex}
+\end{table}
+
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{深度剪枝使数学推理崩溃。}在 quick 套件上只下降 5.4 个百分点的 \code{depth:attn:8}，GSM8K 从 65.3\% 降到 5.0\%；\code{depth:shortgpt:4}（quick $-7.9$）降到 24.7\%；损失最小的深度配置 \code{greedy:4}（quick $-2.5$）也下降 15.7$\pm$2.5 个百分点。这与文献中“删层对生成式推理的损害远大于对多选题” \cite{limits,collapsepruned} 的结论一致，而且在 1.7B 这样的小模型上更严重。
+\item \textbf{FFN 激活稀疏在保留约一半时基本守住推理能力，再激进就不行。}\code{ffn:up:0.5}：GSM8K $-2.7\pm2.1$、C-Eval $-1.9\pm2.2$，都在约 1.3 个标准误以内。\code{ffn:h:0.7}：C-Eval 不变，GSM8K $-5.0\pm2.2$（quick 套件只有 $-0.4$）。\code{ffn:up:0.7:plain} 在 quick 套件上是 $+0.9$，在这里 C-Eval $-7.3\pm2.7$、GSM8K $-8.7\pm2.4$。它在 reason 套件上实测保留 29.4\% 的神经元，与 quick 套件的 32.3\% 相近，所以这不是阈值在中文或数学文本上失准造成的，而是这两类任务本身对 FFN 稀疏更敏感。
+\item \textbf{组合配置的推理损失由深度剪枝主导。}\code{combo:greedy:4+up:0.5}：GSM8K $-18.0\pm2.6$，与 \code{greedy:4} 单独的 $-15.7$ 接近，再加上 \code{ffn:up:0.5} 单独的 $-2.7$ 大致相加。
+\item \textbf{结论：只看英文多选题会严重低估损失。}按 quick 套件，\code{ffn:up:0.7:plain} 和 \code{greedy:4} 都像是“几乎免费”；按 GSM8K，它们分别损失 8.7 与 15.7 个百分点。下文的应用建议因此以 reason 套件为准。
+\end{enumerate}
+
+\hd{4B 与 8B}
+表~\ref{tab:scale} 是 1.7B、4B、8B 上相同配置的结果（\textsf{A}）。8B 的每个配置需要约 35 分钟评测，所以只测了 4 个配置（稠密、\code{ffn:up:0.5}、\code{ffn:up:0.7}、\code{greedy:4}），reason 套件只测了稠密与 \code{ffn:up:0.5}。
+
+\begin{table}[ht]\centering
+\caption{三种规模上的相同配置（quick 套件；token/s 为 6 线程单流解码，第~\ref{sec:speed} 节）。}\label{tab:scale}
+\input{tables/scale.tex}
+\end{table}
+
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{4B 比 1.7B 更耐剪枝。}\code{ffn:up:0.5} $+0.7\pm0.6$，\code{greedy:4} $-0.9\pm0.8$（1.7B 为 $-2.5$），两者组合 $+0.1\pm0.9$（1.7B 为 $-3.0$），\code{ffn:up:0.7} $-1.0\pm1.0$。reason 套件上也是如此：\code{ffn:up:0.5} 的 C-Eval $-1.9\pm2.0$、GSM8K $+1.7\pm1.7$；\code{greedy:4} 为 $-0.8\pm2.1$ 与 $-0.3\pm2.0$。同样是“删 4 个子层”，1.7B 的 GSM8K 下降 15.7 个百分点，4B 不变。两者删去的子层不同：1.7B 的贪心搜索删了 3 个注意力子层和第 12 层的 FFN 子层（少读 4.4\%），4B 只删了 36 层中第 16、25、26、33 层的注意力子层（少读 2.6\%）。
+\item \textbf{8B 并不比 4B 更耐剪枝。}\code{ffn:up:0.5} $-1.7\pm0.6$（约 2.8 个标准误，显著），\code{ffn:up:0.7} $-2.7\pm0.9$，困惑度之比与 4B 相近（1.04 与 1.17）。删 4 个注意力子层的 \code{greedy:4}（第 26、28、31、32 层，少读 2.2\%）为 $-2.1\pm0.8$，PPL 比 1.04，top-1 一致率 86.7\%，同样比 4B 的 $-0.9$ 差。reason 套件上 \code{ffn:up:0.5} 的 C-Eval $-1.9\pm1.7$、GSM8K $-1.0\pm1.9$（稠密 48.8\% 与 73.7\%），都在约 1 个标准误内，与 4B 相近。 也就是说，“越大的模型越耐剪枝”在这三个模型上不成立；能力损失需要逐个模型测量，这也是应用里提供 \code{dasmind prune} 的原因。
+\end{enumerate}
+
+
+%=====================================================================
+\barhead{工程化}{11 / 接入 DASMind 应用}
+\section{接入 DASMind 应用}\label{sec:app}
+
+剪枝计划已接入 DASMind 应用本身，不只是评测脚本：
+
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \code{dasmind serve} 与 \code{dasmind chat} 增加 \code{--prune} 参数（也可用环境变量 \code{DASMIND_PRUNE}），取值为剪枝规格。加载模型后先校准（结果缓存在 \code{~/.dasmind/calib}，之后加载不再计算；\code{greedy:n} 的搜索结果也缓存），再把计划装到主配置档。之后网页对话、多路并发调度、长期记忆都在剪枝后的模型上运行；\code{/api/status} 的 \code{prune} 字段返回实际删去的子层与 FFN 模式。
+\item 词表裁剪只用于投机草稿（主模型必须给出完整分布），所以 \code{--prune vocab:...} 在启动时直接报错，不会加载模型。
+\item \code{dasmind prune --model bonsai-4b --out r.json dense ffn:up:0.5 ...} 在本机重跑第~\ref{sec:depth}--\ref{sec:scale} 节的评测（调用 \code{bench/prune_eval.py}，参数原样传递），用户可以先在自己关心的任务上量出能力损失，再决定是否启用。
+\item 应用默认不剪枝。根据第~\ref{sec:speed}--\ref{sec:scale} 节的结果，我们的建议如下。(1) 保持默认。(2) 若需要更快，可以选 \code{ffn:up:0.5}：三种规模上 quick、C-Eval 与 GSM8K 的损失最多 2.7 个百分点（都在约 1.3 个标准误以内），但单流解码只快 5\%--8\%。(3) 不要在 1.7B 上用任何深度剪枝：即使损失最小的 \code{greedy:4}，GSM8K 也下降 15.7 个百分点。(4) \code{--draft bonsai-1.7b} 只建议用于 8B，并且最好先用 \code{bench/draft_spec.py} 在自己的任务上确认确实更快。(5) 提示查找保持默认开启。(6) 面向中文对话时，不要用词表裁剪的草稿。
+\end{itemize}
+
+%=====================================================================
+\barhead{对照}{12 / 要求对照}
+\section{要求对照}\label{sec:req}
+{\small
+\begin{longtable}{L{0.20\linewidth}L{0.60\linewidth}c}
+\toprule
+要求 & 本工作的结果（证据） & 判定 \\
+\midrule\endfirsthead
+\toprule 要求 & 本工作的结果（证据） & 判定 \\ \midrule\endhead
+用 M4 加速成果对本地模型做实质加速实验 & 在 1.7B/4B/8B 三个模型上实测解码、验证与预填充（第~\ref{sec:speed}、\ref{sec:spec} 节）。实测 M4 的 int8 算力、内存带宽与 SME，据此做了内核 v1（多 token 前向快 7\%--14\%，与 v0 逐位相同）和线程默认值调整（解码快 6\%--9\%，预填充快约 15\%）。\textsf{A} & \ok \\
+参考最新的本地剪枝技术 & 调研 2023--2026 年的免训练剪枝、激活稀疏与投机解码文献（表~\ref{tab:survey}），实现其中 7 类：子层/整层删除（ShortGPT、Gromov、BlockPruner 式贪心）、CATS/TEAL/WINA 式 FFN 激活稀疏、FLAP 式静态宽度剪枝、FR-Spec 式词表裁剪、自投机与跨模型投机。 & \ok \\
+与现有技术结合做工程实现 & 稀疏 FFN 在自研 ARM 内核中实现，与掩码稠密计算逐位相同；剪枝与草稿已接入应用（\code{--prune}、\code{--draft}、\code{dasmind prune}），有 27 个自动测试。\textsf{A} & \ok \\
+对比分析 & 1.7B 上 32 种配置加稠密基线，4B/8B 各 4--5 种；英文多选、困惑度、中文知识、数学推理四类指标；理论与实测加速、能力--速度帕累托、v0/v1、6/8 线程、SME/NEON 的对比。\textsf{A} & \ok \\
+“实质能力”的提升 & 剪枝不能提高能力，只能用能力换速度：本机上可接受的剪枝最多快约 20\%，且损失须逐个模型测量。不改变输出的加速已实现：线程调整、内核 v1、提示查找（复述类 1.5--1.7$\times$）与 8B 跨模型投机（合计约 1.17$\times$）。剪枝后的大模型与稠密小模型速度区间不重叠，“同速度更强”无法通过剪枝实现。\textsf{A} & \partok \\
+利用 M4 的 SME/SME2 & 实测 SMOPA 峰值约 2.2 TMAC/s，并写出正确的 LUTI2 + SMOPA 三值矩阵乘（16 token 时比 NEON 快 1.25--1.47$\times$）。对解码与验证无帮助，未接入内核。\textsf{A} & \partok \\
+开源 & 代码、测试、基准脚本、结果数据与本报告以 MIT 许可发布在 \code{makai891123-prog/DAS-AGI}；模型权重、数据集与校准缓存不进入仓库。 & \ok \\
+\bottomrule
+\end{longtable}}
+
+%=====================================================================
+\barhead{局限}{13 / 没有证明的事}
+\section{局限}\label{sec:limits}
+\begin{enumerate}\setlength{\itemsep}{1pt}
+\item \textbf{样本量有限。}quick 套件 1,200 题，C-Eval 260 题，GSM8K 300 题。综合分差值的标准误约 0.9--1.3 个百分点，GSM8K 与 C-Eval 约 1.7--3.6 个百分点。文中“基本无损”都指“差值在约 1--2 个标准误内”，不是“没有损失”。
+\item \textbf{评测只覆盖单轮、短上下文。}GSM8K 为零样本贪心生成，最多 320 token；没有测长上下文、多轮对话、代码生成和指令遵循。长上下文时注意力读 KV 缓存的比例变大，FFN 稀疏省下的比例会变小。Bonsai v1 是非思考模型，聊天模板固定插入空的 \code{<think></think>}，我们没有测思考模式。
+\item \textbf{校准集小且领域窄。}16 个 512 token 窗口（WikiText-2 与 GSM8K 训练集）。阈值在其他领域上偏离目标（表~\ref{tab:ffn} 的“实测保留”），贪心子层搜索也只在这批数据上最优。没有比较其他校准集。
+\item \textbf{没有恢复训练。}文献中的静态宽度剪枝与删层通常配合 LoRA 或蒸馏恢复 \cite{flap,layertrim,pcc,ghosted}。16 GB 的 M4 无法微调 4B/8B 的三值模型，所以本报告中的静态与深度剪枝结果相对文献偏悲观。文献中的数字（\textsf{V}）都是在别的模型（多为 7B 以上半精度）上得到的，不能直接与本报告的 \textsf{A} 比较。
+\item \textbf{4B/8B 覆盖不全。}4B 测了 5 个配置，8B 测了 4 个；reason 套件在 4B 上测了 3 个、8B 上 2 个配置。16 GB 内存放不下 4B/8B 的 fp32 参考，它们的内核正确性沿用上一份报告与 llama.cpp 的贪心对拍。
+\item \textbf{速度是单台机器、带后台负载的测量。}每个配置都与紧邻测量的稠密基线配对，以抵消负载漂移，但 1--3\% 的速度差仍在噪声内。除线程扫描与标注 8 线程的复测外，速度都在 6 线程下测量（线程默认值在实验后期才改为 8）；没有测功耗和多路并发下的剪枝收益。
+\item \textbf{投机解码的收益依赖文本。}接受率取决于草稿与主模型输出的一致程度；本报告的 8 个提示与应用基准的 7 类任务不能代表所有用法。跨模型草稿要多占用 1.7B 模型的内存（约 457 MB 权重加 KV 缓存）。温度大于 0 时输出分布与原模型相同，但具体文本不同，无法逐 token 比较。
+\end{enumerate}
+
+
+\section{复现}\label{sec:repro}
+{\footnotesize
+\begin{verbatim}
+cd dasmind && pip install -e . && python3 -m pytest -q tests   # 27 个测试
+python3 -m dasmind download bonsai-1.7b bonsai-4b bonsai-8b
+python3 tools/verify_kernel.py ~/.dasmind/models/Ternary-Bonsai-1.7B-PQ2_0.gguf \
+    --ref ~/.dasmind/ref/ref_1p7b.npz --json verify_1p7b.json
+R=../reports/dasmind_prune_20261129/data
+# 能力（quick 套件；--suite reason 为 C-Eval + GSM8K）与解码速度
+python3 bench/prune_eval.py --model bonsai-1.7b --no-speed --out $R/eval_1p7b_quick.json \
+    dense depth:attn:4 depth:attn:8 ... combo:greedy:8+up:0.7
+python3 bench/prune_eval.py --model bonsai-1.7b --suite reason --no-speed \
+    --greedy-from $R/eval_1p7b_quick.json --out $R/eval_1p7b_reason.json dense ffn:up:0.5 ...
+python3 bench/prune_eval.py --model bonsai-1.7b --no-eval --speed-tokens 128 \
+    --greedy-from $R/eval_1p7b_quick.json --out $R/speed_1p7b.json <同上配置>
+# 投机解码：离线（prune_spec）、验证成本（verify_cost）、应用路径（draft_spec）
+python3 bench/prune_spec.py --target bonsai-1.7b --self-drafts ... --out $R/spec_1p7b.json
+python3 bench/prune_spec.py --target bonsai-8b --draft bonsai-1.7b \
+    --cross-drafts ... --out $R/spec_8b.json
+python3 bench/verify_cost.py --model bonsai-8b --out $R/verify_cost_8b_v1.json
+python3 bench/draft_spec.py --model bonsai-8b --draft bonsai-1.7b --temps 0,0.5 \
+    --out $R/draft_8b_v1.json
+# 词表裁剪
+python3 bench/prune_vocab.py --model bonsai-1.7b --out $R/vocab_1p7b.json
+# 线程数与 M4 微基准（int8 指令吞吐、内存带宽、SME 三值矩阵乘）
+python3 bench/threads_sweep.py --models bonsai-1.7b,bonsai-4b,bonsai-8b --out threads.json
+for b in m4_int8_throughput m4_mem_bandwidth sme_ternary_gemm; do
+    clang++ -O3 -std=c++20 -mcpu=apple-m4 bench/$b.cpp -o /tmp/$b && /tmp/$b; done
+# 图表与 PDF
+cd $R/.. && python3 make_figures.py && python3 make_tables.py
+tectonic -X compile dasmind_prune_report.tex
+\end{verbatim}}
+
+\noindent 评测数据集由 \code{evals/data.py} 从 Hugging Face 镜像下载到 \code{~/.dasmind/eval}，模型权重与校准缓存都在 \code{~/.dasmind}，均不进入仓库。速度实验应在空闲机器上依次运行：两个引擎同时运行会争抢线程池，互相拖慢约 3 倍。
+
+\begin{thebibliography}{99}\small
+\bibitem{bonsai} PrismML. Ternary-Bonsai models (1.7B/4B/8B GGUF). \url{https://huggingface.co/prism-ml}. ``Created using Bonsai by Prism ML'', Apache-2.0.
+\bibitem{qwen3} A. Yang et al. Qwen3 Technical Report. arXiv:2505.09388, 2025.
+\bibitem{shortgpt} X. Men et al. ShortGPT: Layers in Large Language Models are More Redundant Than You Expect. arXiv:2403.03853, 2024.
+\bibitem{laco} Y. Yang et al. LaCo: Large Language Model Pruning via Layer Collapse. arXiv:2402.11187, 2024.
+\bibitem{gromov} A. Gromov et al. The Unreasonable Ineffectiveness of the Deeper Layers. arXiv:2403.17887, 2024.
+\bibitem{whatmatters} S. He et al. What Matters in Transformers? Not All Attention is Needed. arXiv:2406.15786, 2024.
+\bibitem{blockpruner} L. Zhong et al. BlockPruner: Fine-grained Pruning for Large Language Models. arXiv:2406.10594, 2024.
+\bibitem{hlap} S. Liu and P. Liu. High-Layer Attention Pruning with Rescaling. arXiv:2507.01900, 2025.
+\bibitem{collapse} S. Sanyal et al. When Attention Collapses: How Degenerate Layers in LLMs Enable Smaller, Stronger Models. arXiv:2404.08634, 2024.
+\bibitem{cats} D. Lee et al. CATS: Contextually-Aware Thresholding for Sparsity in Large Language Models. arXiv:2404.08763, 2024.
+\bibitem{teal} J. Liu et al. Training-Free Activation Sparsity in Large Language Models. arXiv:2408.14690, 2024.
+\bibitem{wina} S. Chen et al. WINA: Weight Informed Neuron Activation for Accelerating Large Language Model Inference. arXiv:2505.19427, 2025.
+\bibitem{rsparse} Z. Zhang et al. R-Sparse: Rank-Aware Activation Sparsity for Efficient LLM Inference. arXiv:2504.19449, 2025.
+\bibitem{wisparse} L. Chen et al. WiSparse: Boosting LLM Inference Efficiency with Weight-Aware Mixed Activation Sparsity. arXiv:2602.14452, 2026.
+\bibitem{topkguided} M. Agarwalla TopK-Guided: Adaptive, Budget-Aware Activation Sparsity for Efficient LLM Inference. arXiv:2610.01763, 2026.
+\bibitem{roshift} G. Song et al. RoShift: Lazy Shift and Weight-aware Rotation for Activation Sparsity in LLM Inference. arXiv:2611.20549, 2026.
+\bibitem{svdp} G. Serbin et al. SVDP: Training-Free Contextual Sparsity Predictors for Fast LLM Inference. arXiv:2603.14110, 2026.
+\bibitem{relu} I. Mirzadeh et al. ReLU Strikes Back: Exploiting Activation Sparsity in Large Language Models. arXiv:2310.04564, 2023.
+\bibitem{flap} Y. An et al. Fluctuation-based Adaptive Structured Pruning for Large Language Models. arXiv:2312.11983, 2023.
+\bibitem{layertrim} W. Lim et al. Unlocking Structured Pruning for Reasoning Language Models via Attention-Preserving MLP Trimming. arXiv:2610.19121, 2026.
+\bibitem{coec} P. Yu et al. COEC: Calibrated Orthogonal-Equivalence Compensation for Structured Pruning of Large Language Models. arXiv:2608.21142, 2026.
+\bibitem{frspec} W. Zhao et al. FR-Spec: Accelerating Large-Vocabulary Language Models via Frequency-Ranked Speculative Sampling. arXiv:2502.14856, 2025.
+\bibitem{draftverify} J. Zhang et al. Draft \& Verify: Lossless Large Language Model Acceleration via Self-Speculative Decoding. arXiv:2309.08168, 2023.
+\bibitem{layerskip} M. Elhoushi et al. LayerSkip: Enabling Early Exit Inference and Self-Speculative Decoding. arXiv:2404.16710, 2024.
+\bibitem{swift} H. Xia et al. SWIFT: On-the-Fly Self-Speculative Decoding for LLM Inference Acceleration. arXiv:2410.06916, 2024.
+\bibitem{casspec} Z. Ning et al. CAS-Spec: Cascade Adaptive Self-Speculative Decoding for On-the-Fly Lossless Inference Acceleration of LLMs. arXiv:2510.26843, 2025.
+\bibitem{sdfp} H. Wei et al. SDFP: Speculative Decoding with FIT-Pruned Models for Training-Free and Plug-and-Play LLM Acceleration. arXiv:2602.05499, 2026.
+\bibitem{knapspec} S. Cha et al. KnapSpec: Self-Speculative Decoding via Adaptive Layer Selection as a Knapsack Problem. arXiv:2602.20217, 2026.
+\bibitem{conflayers} W. Amer et al. ConfLayers: Adaptive Confidence-based Layer Skipping for Self-Speculative Decoding. arXiv:2604.14612, 2026.
+\bibitem{quasar} G. Huang Quasar: Quantized Self-Speculative Acceleration for Rapid Inference via Memory-Efficient Verification. arXiv:2603.01399, 2026.
+\bibitem{leviathan} Y. Leviathan et al. Fast Inference from Transformers via Speculative Decoding. arXiv:2211.17192, 2022.
+\bibitem{limits} S. Shrestha et al. On the Limits of Layer Pruning for Generative Reasoning in Large Language Models. arXiv:2602.01997, 2026.
+\bibitem{collapsepruned} B. Shi et al. Understanding Performance Collapse in Layer-Pruned Large Language Models via Decision Representation Transitions. arXiv:2605.07271, 2026.
+\bibitem{ttsprune} M. Song Rethinking LLM Pruning via Test-Time Scaling. arXiv:2611.01133, 2026.
+\bibitem{sparta} Y. Zhou et al. SPARTA: A Sparse Ternary LLM Accelerator with Adaptive Attention and Unified Datapath for Long-Context Edge Inference. arXiv:2610.34824, 2026.
+\bibitem{pcc} X. Wang et al. PCC: Pivotal Channel Compensation for Layer Pruning of Large Language Models. arXiv:2611.30183, 2026.
+\bibitem{gradmap} H. Liu et al. GradMAP: Faster Layer Pruning with Gradient Metric and Projection Compensation. arXiv:2602.14649, 2026.
+\bibitem{ghosted} V.-D. Yun et al. Ghosted Layers: Unconstrained Activation Alignment for Recovering Layer-Pruned LLMs. arXiv:2605.15491, 2026.
+\bibitem{massive} M. Sun et al. Massive Activations in Large Language Models. arXiv:2402.17762, 2024.
+\bibitem{bitnet158} S. Ma et al. The Era of 1-bit LLMs: All Large Language Models are in 1.58 Bits. arXiv:2402.17764, 2024.
+\bibitem{wikitext} S. Merity et al. Pointer Sentinel Mixture Models. arXiv:1609.07843, 2016.
+\bibitem{arc} P. Clark et al. Think you have Solved Question Answering? Try ARC, the AI2 Reasoning Challenge. arXiv:1803.05457, 2018.
+\bibitem{hellaswag} R. Zellers et al. HellaSwag: Can a Machine Really Finish Your Sentence?. arXiv:1905.07830, 2019.
+\bibitem{piqa} Y. Bisk et al. PIQA: Reasoning about Physical Commonsense in Natural Language. arXiv:1911.11641, 2019.
+\bibitem{winogrande} K. Sakaguchi et al. WinoGrande: An Adversarial Winograd Schema Challenge at Scale. arXiv:1907.10641, 2019.
+\bibitem{gsm8k} K. Cobbe et al. Training Verifiers to Solve Math Word Problems. arXiv:2110.14168, 2021.
+\bibitem{ceval} Y. Huang et al. C-Eval: A Multi-Level Multi-Discipline Chinese Evaluation Suite for Foundation Models. arXiv:2305.08322, 2023.
+\end{thebibliography}
+
+\end{document}

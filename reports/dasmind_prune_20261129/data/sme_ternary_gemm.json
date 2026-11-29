@@ -1,0 +1,169 @@
+{
+ "note": "SME: bench/sme_ternary_gemm.cpp (16-token tile, time independent of n<=16). NEON: DASMind kernel v1 bench_matmul, 6 threads, same matrix shape, activations pre-quantised.",
+ "shapes": [
+  {
+   "name": "1.7B gate_up",
+   "M": 12288,
+   "K": 2048,
+   "sme": {
+    "M": 12288,
+    "K": 2048,
+    "weight_mb": 6.29,
+    "tile_tokens": 16,
+    "full": {
+     "max_rel_err": 1.5e-07,
+     "threads_1": {
+      "us": 449.2,
+      "gmac_s_16tok": 896.4
+     },
+     "threads_2": {
+      "us": 409.6,
+      "gmac_s_16tok": 983.0
+     },
+     "threads_4": {
+      "us": 374.4,
+      "gmac_s_16tok": 1075.5
+     }
+    },
+    "full_serial": {
+     "max_rel_err": 1.5e-07,
+     "threads_1": {
+      "us": 519.7,
+      "gmac_s_16tok": 774.8
+     },
+     "threads_2": {
+      "us": 467.4,
+      "gmac_s_16tok": 861.4
+     },
+     "threads_4": {
+      "us": 416.6,
+      "gmac_s_16tok": 966.4
+     }
+    },
+    "no_readout": {
+     "note": "no per-block scaling, result not checked",
+     "threads_1": {
+      "us": 236.8,
+      "gmac_s_16tok": 1700.5
+     },
+     "threads_2": {
+      "us": 210.9,
+      "gmac_s_16tok": 1909.5
+     },
+     "threads_4": {
+      "us": 193.9,
+      "gmac_s_16tok": 2076.4
+     }
+    }
+   },
+   "neon_kernel_v1": {
+    "1": {
+     "us": 55.3,
+     "gmac_s": 455.3
+    },
+    "2": {
+     "us": 79.6,
+     "gmac_s": 632.1
+    },
+    "4": {
+     "us": 137.0,
+     "gmac_s": 735.0
+    },
+    "8": {
+     "us": 274.0,
+     "gmac_s": 734.7
+    },
+    "16": {
+     "us": 528.6,
+     "gmac_s": 761.8
+    },
+    "32": {
+     "us": 1083.5,
+     "gmac_s": 743.2
+    }
+   }
+  },
+  {
+   "name": "8B ffn_down",
+   "M": 4096,
+   "K": 12288,
+   "sme": {
+    "M": 4096,
+    "K": 12288,
+    "weight_mb": 12.58,
+    "tile_tokens": 16,
+    "full": {
+     "max_rel_err": 1.65e-07,
+     "threads_1": {
+      "us": 940.1,
+      "gmac_s_16tok": 856.6
+     },
+     "threads_2": {
+      "us": 789.6,
+      "gmac_s_16tok": 1019.9
+     },
+     "threads_4": {
+      "us": 701.2,
+      "gmac_s_16tok": 1148.4
+     }
+    },
+    "full_serial": {
+     "max_rel_err": 1.65e-07,
+     "threads_1": {
+      "us": 1183.8,
+      "gmac_s_16tok": 680.3
+     },
+     "threads_2": {
+      "us": 931.9,
+      "gmac_s_16tok": 864.1
+     },
+     "threads_4": {
+      "us": 814.1,
+      "gmac_s_16tok": 989.2
+     }
+    },
+    "no_readout": {
+     "note": "no per-block scaling, result not checked",
+     "threads_1": {
+      "us": 454.4,
+      "gmac_s_16tok": 1772.2
+     },
+     "threads_2": {
+      "us": 419.6,
+      "gmac_s_16tok": 1919.2
+     },
+     "threads_4": {
+      "us": 369.2,
+      "gmac_s_16tok": 2181.4
+     }
+    }
+   },
+   "neon_kernel_v1": {
+    "1": {
+     "us": 107.8,
+     "gmac_s": 466.7
+    },
+    "2": {
+     "us": 153.4,
+     "gmac_s": 656.0
+    },
+    "4": {
+     "us": 261.6,
+     "gmac_s": 769.6
+    },
+    "8": {
+     "us": 518.4,
+     "gmac_s": 776.8
+    },
+    "16": {
+     "us": 1034.1,
+     "gmac_s": 778.7
+    },
+    "32": {
+     "us": 2084.9,
+     "gmac_s": 772.5
+    }
+   }
+  }
+ ]
+}

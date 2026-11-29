@@ -1,0 +1,39 @@
+{\small\setlength{\tabcolsep}{4pt}
+\begin{longtable}{llrrrrr}
+\caption{单流解码：少读权重给出的理论加速（$1/$仍读取的权重比例）与实测加速（6 线程，128 token，与紧邻的稠密基线配对；内核 v0）。“兑现”为 (实测$-1$)/(理论$-1$)；$\Delta$ 为 quick 综合分变化。}\label{tab:realise}\\
+\toprule
+模型 & 配置 & 少读权重 & 理论 & 实测 & 兑现 & quick $\Delta$ \\
+\midrule\endfirsthead
+\toprule 模型 & 配置 & 少读权重 & 理论 & 实测 & 兑现 & quick $\Delta$ \\ \midrule\endhead
+1.7B & 稠密 & -- & -- & 140.4 tok/s & -- & -- \\
+1.7B & \code{depth:attn:8} & 5.9\% & 1.06$\times$ & 1.07$\times$ & 115\% & $-5.4$ \\
+1.7B & \code{depth:attn:16} & 11.7\% & 1.13$\times$ & 1.17$\times$ & 126\% & $-16.6$ \\
+1.7B & \code{depth:shortgpt:4} & 11.7\% & 1.13$\times$ & 1.13$\times$ & 94\% & $-7.9$ \\
+1.7B & \code{depth:shortgpt:8} & 23.4\% & 1.31$\times$ & 1.30$\times$ & 98\% & $-14.8$ \\
+1.7B & \code{depth:gromov:8} & 23.4\% & 1.31$\times$ & 1.30$\times$ & 98\% & $-17.5$ \\
+1.7B & \code{greedy:4} & 4.4\% & 1.05$\times$ & 1.04$\times$ & 94\% & $-2.5$ \\
+1.7B & \code{greedy:8} & 8.8\% & 1.10$\times$ & 1.09$\times$ & 95\% & $-6.0$ \\
+1.7B & \code{ffn:up:0.5} & 19.7\% & 1.25$\times$ & 1.06$\times$ & 24\% & $-0.6$ \\
+1.7B & \code{ffn:up:0.7} & 28.0\% & 1.39$\times$ & 1.20$\times$ & 52\% & $-1.5$ \\
+1.7B & \code{ffn:up:0.9} & 36.7\% & 1.58$\times$ & 1.29$\times$ & 51\% & $-13.8$ \\
+1.7B & \code{ffn:gate:0.5} & 22.1\% & 1.28$\times$ & 1.07$\times$ & 26\% & $-1.6$ \\
+1.7B & \code{ffn:gate:0.7} & 29.5\% & 1.42$\times$ & 1.18$\times$ & 42\% & $-4.3$ \\
+1.7B & \code{ffn:h:0.5} & 10.3\% & 1.12$\times$ & 1.00$\times$ & -2\% & $+0.3$ \\
+1.7B & \code{ffn:h:0.7} & 14.2\% & 1.17$\times$ & 1.01$\times$ & 5\% & $-0.4$ \\
+1.7B & \code{ffn:static:0.5} & 30.7\% & 1.44$\times$ & 1.17$\times$ & 38\% & $-16.4$ \\
+1.7B & \code{combo:greedy:4+}\allowbreak\code{up:0.5} & 24.1\% & 1.32$\times$ & 1.11$\times$ & 35\% & $-3.0$ \\
+1.7B & \code{combo:greedy:8+}\allowbreak\code{up:0.7} & 35.7\% & 1.56$\times$ & 1.29$\times$ & 53\% & $-9.1$ \\
+1.7B & \code{vocab:32768:mix} & 14.2\% & 1.16$\times$ & 1.19$\times$ & 113\% & -- \\
+\midrule
+4B & 稠密 & -- & -- & 65.3 tok/s & -- & -- \\
+4B & \code{ffn:up:0.5} & 21.9\% & 1.28$\times$ & 1.08$\times$ & 27\% & $+0.7$ \\
+4B & \code{ffn:up:0.7} & 30.1\% & 1.43$\times$ & 1.21$\times$ & 48\% & $-1.0$ \\
+4B & \code{greedy:4} & 2.6\% & 1.03$\times$ & 1.05$\times$ & 173\% & $-0.9$ \\
+4B & \code{combo:greedy:4+}\allowbreak\code{up:0.5} & 24.8\% & 1.33$\times$ & 1.13$\times$ & 39\% & $+0.1$ \\
+\midrule
+8B & 稠密 & -- & -- & 38.5 tok/s & -- & -- \\
+8B & \code{ffn:up:0.5} & 23.8\% & 1.31$\times$ & 1.05$\times$ & 17\% & $-1.7$ \\
+8B & \code{ffn:up:0.7} & 32.7\% & 1.49$\times$ & 1.20$\times$ & 41\% & $-2.7$ \\
+8B & \code{greedy:4} & 2.2\% & 1.02$\times$ & 1.02$\times$ & 91\% & $-2.1$ \\
+\bottomrule
+\end{longtable}}

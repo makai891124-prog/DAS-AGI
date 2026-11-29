@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def _service(a):
     from .chat import ChatService
-    return ChatService(a.model, n_slots=a.slots, ctx=a.ctx, threads=a.threads, progress=models.cli_progress)
+    return ChatService(a.model, n_slots=a.slots, ctx=a.ctx, threads=a.threads, progress=models.cli_progress,
+                       prune=a.prune, draft_model=a.draft)
 
 
 def cmd_serve(a):
@@ -26,6 +27,11 @@ def cmd_serve(a):
     url = f"http://{'127.0.0.1' if a.host in ('0.0.0.0', '::') else a.host}:{httpd.server_address[1]}/"
     print(f"DASMind {svc.model_name}: {svc.engine.n_layer} layers, {svc.engine.weight_bytes / 1e6:.0f} MB ternary weights, "
           f"{svc.engine.n_threads} threads, {svc.engine.n_seq}x{svc.engine.ctx} KV")
+    if svc.prune_info:
+        print(f"pruning plan {svc.prune}: skip attn {svc.prune_info['skip_attn']} ffn {svc.prune_info['skip_ffn']}, "
+              f"ffn {svc.prune_info['ffn_mode']}:{svc.prune_info['ffn_drop']}")
+    if svc.draft:
+        print(f"speculative drafts from {svc.draft_model} (outputs are still sampled from {svc.model_name})")
     print(f"data: {svc.store.path}")
     print(f"open {url}  (Ctrl+C to quit)")
     print(models.ATTRIBUTION)
@@ -129,6 +135,13 @@ def cmd_verify(a):
     sys.exit(_script("tools/verify_kernel.py", a.rest))
 
 
+def cmd_prune(a):
+    script = ROOT / "bench" / "prune_eval.py"
+    if not script.exists():
+        sys.exit("bench/prune_eval.py is only available in a source checkout (pip install -e .)")
+    sys.exit(subprocess.call([sys.executable, str(script), *a.rest]))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="dasmind", description="DASMind: local ternary LLM with long-term memory")
     p.add_argument("--version", action="version", version=f"dasmind {__version__}")
@@ -137,9 +150,13 @@ def main(argv=None):
     def add_engine(sp):
         sp.add_argument("--model", default=os.environ.get("DASMIND_MODEL", models.DEFAULT_MODEL),
                         help="bonsai-1.7b | bonsai-4b | bonsai-8b | path to PQ2_0 .gguf")
-        sp.add_argument("--threads", type=int, default=0, help="0 = auto (P-cores + 2)")
+        sp.add_argument("--threads", type=int, default=0, help="0 = auto (all P-cores + up to 4 E-cores, leaving 2 E-cores free; 8 on M4)")
         sp.add_argument("--slots", type=int, default=4, help="parallel KV slots (concurrent chats)")
         sp.add_argument("--ctx", type=int, default=4096, help="context length per slot")
+        sp.add_argument("--prune", default=os.environ.get("DASMIND_PRUNE"),
+                        help="pruning plan, e.g. depth:attn:4 or ffn:up:0.5 (see reports/dasmind_prune_20261129)")
+        sp.add_argument("--draft", default=os.environ.get("DASMIND_DRAFT"),
+                        help="smaller model that drafts tokens for lossless speculative decoding, e.g. bonsai-1.7b")
 
     s = sub.add_parser("serve", help="start the local web app")
     add_engine(s)
@@ -159,7 +176,7 @@ def main(argv=None):
     st = sub.add_parser("stop", help="stop a running server")
     st.add_argument("--port", type=int, default=8765)
     st.set_defaults(fn=cmd_stop)
-    for name, fn in (("bench", cmd_bench), ("verify", cmd_verify)):
+    for name, fn in (("bench", cmd_bench), ("verify", cmd_verify), ("prune", cmd_prune)):
         b = sub.add_parser(name, help=f"run {name} script (extra args are passed through)")
         b.add_argument("rest", nargs=argparse.REMAINDER)
         b.set_defaults(fn=fn)

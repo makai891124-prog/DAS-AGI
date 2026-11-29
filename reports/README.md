@@ -6,6 +6,7 @@ These reports were written in Chinese. All measurements were taken on one Apple 
 
 | Report / 报告 | Scope / 内容 | Main result / 主要结论 |
 |---|---|---|
+| [dasmind_prune_20261129](./dasmind_prune_20261129/dasmind_prune_report.pdf) | DASMind pruning, activation sparsity, speculative decoding and M4 (NEON/SME) acceleration on Ternary-Bonsai 1.7B/4B/8B / 剪枝、激活稀疏、投机解码与 M4 加速实验 | FFN activation sparsity (`ffn:up:0.5`) changes quick/GSM8K scores by −2.7 to +1.7 points but decode is only 1.05–1.08× faster; depth pruning costs up to 15.7 GSM8K points on 1.7B. Lossless: kernel v1 (multi-token forwards 7–14 % faster), 8-thread default (decode 6–9 %), prompt lookup 1.5–1.8× on repetitive tasks, 8B with a 1.7B draft 1.08–1.10×; 63/63 speculative runs identical to greedy. SME ternary GEMM beats NEON only at ≥16 tokens. / FFN 激活稀疏最多损失 2.7 个百分点但只快 5%–8%；深度剪枝使 1.7B 的 GSM8K 最多降 15.7 个百分点；剪枝不能提升能力；无损加速来自内核 v1、8 线程默认值、提示查找与 8B 跨模型投机；SME 只在 16 token 以上快于 NEON。 |
 | [dasmind_20261128](./dasmind_20261128/dasmind_report.pdf) | DASMind: local ternary LLM kernel, throughput, long-term memory and the installable chat app / 本地三值大模型内核、吞吐加速与长期记忆应用 | 1.7B decode 130.9 tok/s, 13 % above llama.cpp CPU and 9 % above its Metal backend; 16 streams 294 tok/s. The 8B model is 4 % behind llama.cpp CPU. Prefill is 2.7× slower than Metal. Memory recall@4 is 100 % for same-wording queries with 50k distractors but 7.5 % for paraphrases. Speed only; no capability gain measured. / 1.7B 解码比 llama.cpp CPU 快 13%、比 Metal 快 9%；8B 比 llama.cpp CPU 慢 4%；预填充比 Metal 慢 2.7 倍；原词记忆召回高、换说法召回低；只提速，未测能力提升。 |
 | [summary_20261128](./summary_20261128/das_agi_status.pdf) | Status of every subsystem against the original goals and the three goal briefs; all checks re-run on 2026-11-28 / 全项目功能与指标实现情况综合报告 | Tests, proofs and audits reproduce; speed gains are real but task-specific; no measured general AI capability gain. Lists five defects found during the re-run. / 测试、证明与审计均可复现；加速真实但依赖任务；没有测得通用 AI 能力提升；列出重跑中新发现的五处缺陷。 |
 | [math_audit_20261127](./math_audit_20261127/das_math_audit.pdf) | Order memory and spectral learning / 顺序记忆与谱学习数学审计 | Length-12 words: Clifford readout 4096/4096, best XOR 2080/4096. |
@@ -49,3 +50,13 @@ tectonic -X compile dasmind_report.tex
 ```
 
 The figures are drawn from the raw benchmark files in [data/](./dasmind_20261128/data/) and from [metrics.json](./dasmind_20261128/metrics.json). The latter holds only the values that have no raw file: the first memory design, the PyTorch fp32 diagnosis, installer timings and vendor claims. Model paths in the llama.cpp JSON files are shortened to `~/`. Section 10 of the report lists the commands that regenerate each data file.
+
+## Rebuild the pruning report / 重建剪枝报告
+
+```sh
+cd reports/dasmind_prune_20261129
+python3 make_figures.py && python3 make_tables.py
+tectonic -X compile dasmind_prune_report.tex
+```
+
+All tables and figures are generated from the result files in [data/](./dasmind_prune_20261129/data/). The reproduction section of the report lists the benchmark commands that produce each file; evaluation datasets, model weights and calibration caches stay in `~/.dasmind` and are not distributed.

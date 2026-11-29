@@ -66,10 +66,12 @@ cd dasmind && ./install.sh        # downloads bonsai-1.7b (463 MB); add --mirror
 dasmind serve --open              # http://127.0.0.1:8765
 ```
 
-中文：DASMind 是可一键安装的本地对话应用，自研三值推理内核运行 Ternary-Bonsai 模型，带跨会话长期记忆、网页界面、命令行和 macOS 应用。测量、对比与局限见[中文评估报告](./reports/dasmind_20261128/dasmind_report.pdf)。
+A follow-up [pruning and M4 acceleration report](./reports/dasmind_prune_20261129/dasmind_prune_report.pdf) implements seven classes of recent training-free pruning (layer and sublayer removal, FFN activation sparsity, static width pruning, vocabulary trimming) plus self- and cross-model speculative decoding, and measures them on the 1.7B, 4B and 8B models. The mildest pruning, FFN activation sparsity, loses at most 2.7 points on any suite (within noise) but speeds up decode by only 5–8 %. Depth pruning costs up to 15.7 points on GSM8K. Pruning cannot raise capability. The lossless gains are a faster kernel (v1), an 8-thread default on M4 (decode 6–9 % faster), prompt lookup (1.5–1.8× on repetitive tasks) and a 1.7B draft for the 8B model (1.08–1.10×). The report also measures the M4's SME unit, which is faster than NEON only for batches of 16 or more tokens.
+
+中文：DASMind 是可一键安装的本地对话应用，自研三值推理内核运行 Ternary-Bonsai 模型，带跨会话长期记忆、网页界面、命令行和 macOS 应用。测量、对比与局限见[中文评估报告](./reports/dasmind_20261128/dasmind_report.pdf)。剪枝、激活稀疏、投机解码与 M4（含 SME）加速实验见[剪枝与加速报告](./reports/dasmind_prune_20261129/dasmind_prune_report.pdf)：剪枝只能用能力换速度，可接受的剪枝最多快约 20%；无损收益来自内核 v1、8 线程默认值、提示查找和 8B 的跨模型投机。
 
 ## Reports / 研究报告
 
-The [Chinese status report (PDF)](./reports/summary_20261128/das_agi_status.pdf) compares every subsystem with the original goals and the three goal briefs. All checks were re-run on 2026-11-28. Tests, proofs and audits reproduce, and the speedups are real but task-specific. No general gain in AI capability was measured. The report also lists defects found during the re-run. The [reports index](./reports/README.md) also links the DASMind report and four earlier reports: math audit, HyperSSM transfer, H2Q world model and HyperWorld.
+The [Chinese status report (PDF)](./reports/summary_20261128/das_agi_status.pdf) compares every subsystem with the original goals and the three goal briefs. All checks were re-run on 2026-11-28. Tests, proofs and audits reproduce, and the speedups are real but task-specific. No general gain in AI capability was measured. The report also lists defects found during the re-run. The [reports index](./reports/README.md) also links the two DASMind reports and four earlier reports: math audit, HyperSSM transfer, H2Q world model and HyperWorld.
 
 中文：[项目功能与指标实现情况综合报告](./reports/summary_20261128/das_agi_status.pdf)逐项对照原始目标与三份目标书，并区分重跑结果、既有报告和私有历史统计。

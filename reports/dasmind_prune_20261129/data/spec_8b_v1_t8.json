@@ -1,0 +1,47 @@
+{
+ "meta": {
+  "target": "bonsai-8b",
+  "draft": "bonsai-1.7b",
+  "machine": "arm64",
+  "max_new": 128,
+  "prompts": 8,
+  "threads": 8
+ },
+ "self": {},
+ "cross": {
+  "dense": {
+   "draft_ms_per_token": 6.9361722597109505,
+   "k1": {
+    "ms_per_token": 22.502876268448645,
+    "speedup": 1.0773779140621311,
+    "lossless": true,
+    "acceptance": 0.791231732776618,
+    "tokens_per_call": 1.7807933194154488,
+    "draft_ms_per_call": 9.809147835448375,
+    "verify_ms_per_call": 30.25277311457243
+   },
+   "k2": {
+    "ms_per_token": 25.40006360021987,
+    "speedup": 0.9544898105802212,
+    "lossless": true,
+    "acceptance": 0.7395079594790159,
+    "tokens_per_call": 2.4653179190751446,
+    "draft_ms_per_call": 16.505680155904688,
+    "verify_ms_per_call": 46.10239366227404
+   },
+   "k3": {
+    "ms_per_token": 24.234810864006537,
+    "speedup": 1.0003833754075917,
+    "lossless": true,
+    "acceptance": 0.6346153846153846,
+    "tokens_per_call": 2.872053872053872,
+    "draft_ms_per_call": 22.687074380093065,
+    "verify_ms_per_call": 46.90512372789354
+   }
+  }
+ },
+ "dense": {
+  "ms_per_token": 24.244101894499433,
+  "tokens": 853
+ }
+}

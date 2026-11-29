@@ -73,8 +73,8 @@ def sha256_file(path: Path, chunk: int = 1 << 22) -> str:
     return h.hexdigest()
 
 
-def is_installed(rf: RemoteFile, verify: bool = False) -> bool:
-    p = models_dir() / rf.local
+def is_installed(rf: RemoteFile, verify: bool = False, dest: Path | None = None) -> bool:
+    p = (dest or models_dir()) / rf.local
     if not p.exists() or p.stat().st_size != rf.size:
         return False
     return sha256_file(p) == rf.sha256 if verify else True
@@ -102,10 +102,10 @@ def _fetch(url: str, dst: Path, size: int, progress) -> None:
     os.replace(part, dst)
 
 
-def download(rf: RemoteFile, progress=None, retries: int = 3) -> Path:
-    dst = models_dir() / rf.local
+def download(rf: RemoteFile, progress=None, retries: int = 3, dest: Path | None = None) -> Path:
+    dst = (dest or models_dir()) / rf.local
     dst.parent.mkdir(parents=True, exist_ok=True)
-    if is_installed(rf) and sha256_file(dst) == rf.sha256:
+    if is_installed(rf, dest=dest) and sha256_file(dst) == rf.sha256:
         return dst
     errors = []
     for ep in endpoints():

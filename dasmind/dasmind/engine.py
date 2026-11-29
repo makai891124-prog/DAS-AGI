@@ -130,6 +130,26 @@ class Engine:
                                 C.POINTER(C.c_uint64), ip, C.c_int, C.c_float, C.c_float]
         L.dm_hamming_topk.argtypes = [C.POINTER(C.c_uint64), C.c_int, C.c_int, C.POINTER(C.c_uint64), C.c_int, ip, ip]
         L.dm_profile.argtypes = [C.c_void_p, C.POINTER(C.c_double), C.c_int]
+        fp = C.POINTER(C.c_float)
+        L.dm_cfg_select.argtypes = [C.c_void_p, C.c_int]
+        L.dm_cfg_reset.argtypes = [C.c_void_p, C.c_int]
+        L.dm_cfg_skip.argtypes = [C.c_void_p, C.c_int, C.c_int, C.c_int, C.c_int]
+        L.dm_cfg_bias.argtypes = [C.c_void_p, C.c_int, C.c_int, C.c_int, fp]
+        L.dm_cfg_ffn.argtypes = [C.c_void_p, C.c_int, C.c_int, C.c_int, C.c_float, fp, ip, C.c_int, C.c_char_p,
+                                 C.c_int]
+        L.dm_set_subhead.argtypes = [C.c_void_p, ip, C.c_int, C.c_char_p, C.c_int]
+        L.dm_cfg_subhead.argtypes = [C.c_void_p, C.c_int, C.c_int]
+        L.dm_sparse_exec.argtypes = [C.c_void_p, C.c_int]
+        L.dm_sparse_counts.argtypes = [C.c_void_p, C.POINTER(C.c_int64), C.c_int]
+        L.dm_extra_bytes.restype = C.c_double
+        L.dm_extra_bytes.argtypes = [C.c_void_p]
+        L.dm_stats_begin.argtypes = [C.c_void_p, C.c_int]
+        L.dm_stats_fac.argtypes = [C.c_void_p, C.c_int, C.c_int, fp]
+        L.dm_stats_end.argtypes = [C.c_void_p]
+        L.dm_stats_get.restype = C.c_int64
+        L.dm_stats_get.argtypes = [C.c_void_p, C.c_int, C.POINTER(C.c_double)]
+        L.dm_score.argtypes = [C.c_void_p, C.c_int, ip, ip, ip, C.c_int, ip, ip, fp, ip, C.c_char_p, C.c_int]
+        L.dm_matvec.argtypes = [C.c_void_p, C.c_int, C.c_int, fp, fp]
         self.path = Path(gguf_path)
         with GGUFFile(self.path) as g:
             inv, attn = rope_params(g)
@@ -228,6 +248,123 @@ class Engine:
         return self.lib.dm_sample(lg.ctypes.data_as(C.POINTER(C.c_float)), lg.shape[-1], C.c_float(temp), int(top_k),
                                   C.c_float(top_p), C.c_float(min_p), st, rec.ctypes.data_as(C.POINTER(C.c_int)),
                                   len(rec), C.c_float(rep_penalty), C.c_float(presence_penalty))
+
+    # ------------------------------------------------------------------ pruning / sparsity / scoring
+    FFN_MODES = {"dense": 0, "up": 1, "gate": 2, "static": 3, "h": 4}
+
+    def cfg_select(self, profile: int) -> int:
+        """Activate profile 0 (main) or 1 (draft); returns the previous one."""
+        return self.lib.dm_cfg_select(self.h, int(profile))
+
+    def cfg_reset(self, profile: int = 0):
+        self.lib.dm_cfg_reset(self.h, int(profile))
+
+    def cfg_skip(self, layer: int, attn: bool = False, ffn: bool = False, profile: int = 0):
+        if self.lib.dm_cfg_skip(self.h, int(profile), int(layer), int(attn), int(ffn)) != 0:
+            raise KernelError("cfg_skip: bad profile/layer")
+
+    def cfg_bias(self, layer: int, which: int, vec=None, profile: int = 0):
+        """Constant added to a sublayer's output, or standing in for it when skipped (0 = attention, 1 = FFN)."""
+        v = None if vec is None else np.ascontiguousarray(vec, dtype=np.float32)
+        if v is not None and v.shape != (self.dim,):
+            raise ValueError("bias must have shape (dim,)")
+        rc = self.lib.dm_cfg_bias(self.h, int(profile), int(layer), int(which),
+                                  v.ctypes.data_as(C.POINTER(C.c_float)) if v is not None else None)
+        if rc != 0:
+            raise KernelError("cfg_bias: bad arguments")
+
+    def cfg_ffn(self, layer: int, mode: str | int = "dense", thr: float = 0.0, fac=None, idx=None, profile: int = 0):
+        m = self.FFN_MODES[mode] if isinstance(mode, str) else int(mode)
+        f = None if fac is None else np.ascontiguousarray(fac, dtype=np.float32)
+        if f is not None and f.shape != (self.ffn,):
+            raise ValueError("fac must have shape (ffn,)")
+        ix = np.ascontiguousarray([] if idx is None else idx, dtype=np.int32)
+        err = C.create_string_buffer(256)
+        rc = self.lib.dm_cfg_ffn(self.h, int(profile), int(layer), m, C.c_float(thr),
+                                 f.ctypes.data_as(C.POINTER(C.c_float)) if f is not None else None,
+                                 ix.ctypes.data_as(C.POINTER(C.c_int)), len(ix), err, 256)
+        if rc != 0:
+            raise KernelError(err.value.decode())
+
+    def set_subhead(self, ids=None):
+        """Install (or remove with None) a vocabulary subset for the trimmed LM head."""
+        a = np.ascontiguousarray([] if ids is None else ids, dtype=np.int32)
+        err = C.create_string_buffer(256)
+        if self.lib.dm_set_subhead(self.h, a.ctypes.data_as(C.POINTER(C.c_int)), len(a), err, 256) != 0:
+            raise KernelError(err.value.decode())
+
+    def cfg_subhead(self, on: bool, profile: int = 0):
+        self.lib.dm_cfg_subhead(self.h, int(profile), int(on))
+
+    def sparse_exec(self, on: bool):
+        """True: single-token decode uses the sparse kernels; False: masked-dense simulation."""
+        self.lib.dm_sparse_exec(self.h, int(on))
+
+    def sparse_counts(self, reset: bool = True) -> np.ndarray:
+        """[L, 2] FFN neurons (kept, seen) by sparse modes since the last reset."""
+        a = np.zeros(2 * self.n_layer, dtype=np.int64)
+        self.lib.dm_sparse_counts(self.h, a.ctypes.data_as(C.POINTER(C.c_int64)), int(reset))
+        return a.reshape(self.n_layer, 2)
+
+    def extra_bytes(self) -> float:
+        return self.lib.dm_extra_bytes(self.h)
+
+    def stats_begin(self, ang_stride: int = 4):
+        self.lib.dm_stats_begin(self.h, int(ang_stride))
+
+    def stats_fac(self, kind: int, layer: int, fac):
+        f = np.ascontiguousarray(fac, dtype=np.float32)
+        if self.lib.dm_stats_fac(self.h, int(kind), int(layer), f.ctypes.data_as(C.POINTER(C.c_float))) != 0:
+            raise KernelError("stats_fac: stats not active or bad arguments")
+
+    def stats_end(self):
+        self.lib.dm_stats_end(self.h)
+
+    def stats_get(self) -> dict:
+        """Calibration statistics collected since ``stats_begin``."""
+        L, D, F, NL = self.n_layer, self.dim, self.ffn, self.n_layer + 1
+        shapes = {1: (L, 2), 2: (NL, NL), 3: (L, 2, D), 4: (L, 5, F), 5: (L, 3, 512)}
+        out = {}
+        t = (C.c_double * 1)()
+        if self.lib.dm_stats_get(self.h, 0, t) < 0:
+            raise KernelError("stats not active")
+        out["tokens"] = int(t[0])
+        for what, name in ((1, "cos_sub"), (2, "angular"), (3, "sum_sub"), (4, "neuron"), (5, "hist")):
+            a = np.empty(int(np.prod(shapes[what])), dtype=np.float64)
+            self.lib.dm_stats_get(self.h, what, a.ctypes.data_as(C.POINTER(C.c_double)))
+            out[name] = a.reshape(shapes[what])
+        return out
+
+    def score(self, seq, tok, pos, out_rows, targets):
+        """Forward a batch; for each out row return (log p(target), argmax id) without full logits."""
+        ip = C.POINTER(C.c_int)
+        seq_a = np.ascontiguousarray(seq, dtype=np.int32)
+        tok_a = np.ascontiguousarray(tok, dtype=np.int32)
+        pos_a = np.ascontiguousarray(pos, dtype=np.int32)
+        out_a = np.ascontiguousarray(out_rows, dtype=np.int32)
+        tgt_a = np.ascontiguousarray(targets, dtype=np.int32)
+        if len(out_a) != len(tgt_a):
+            raise ValueError("out_rows and targets differ in length")
+        lp = np.empty(max(len(out_a), 1), dtype=np.float32)
+        am = np.empty(max(len(out_a), 1), dtype=np.int32)
+        err = C.create_string_buffer(256)
+        rc = self.lib.dm_score(self.h, len(tok_a), seq_a.ctypes.data_as(ip), tok_a.ctypes.data_as(ip),
+                               pos_a.ctypes.data_as(ip), len(out_a), out_a.ctypes.data_as(ip),
+                               tgt_a.ctypes.data_as(ip), lp.ctypes.data_as(C.POINTER(C.c_float)),
+                               am.ctypes.data_as(ip), err, 256)
+        if rc != 0:
+            raise KernelError(err.value.decode())
+        return lp[:len(out_a)], am[:len(out_a)]
+
+    def matvec(self, layer: int, which: int, x) -> np.ndarray:
+        """W x for one layer matrix (0 qkv, 1 o, 2 gate_up, 3 down) using the kernel's int8 activations."""
+        x = np.ascontiguousarray(x, dtype=np.float32)
+        y = np.empty(4 * (self.dim + self.n_head * self.head_dim + 2 * self.ffn), dtype=np.float32)
+        r = self.lib.dm_matvec(self.h, int(layer), int(which), x.ctypes.data_as(C.POINTER(C.c_float)),
+                               y.ctypes.data_as(C.POINTER(C.c_float)))
+        if r < 0:
+            raise KernelError("matvec: bad arguments")
+        return y[:r].copy()
 
     def close(self):
         if getattr(self, "h", None):

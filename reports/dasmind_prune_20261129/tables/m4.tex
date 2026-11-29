@@ -1,0 +1,19 @@
+\begin{center}\small
+\begin{tabular}{lL{0.42\linewidth}rr}
+\toprule
+指令 & 含义 & 每周期条数 & int8 MAC/周期 \\
+\midrule
+\code{SDOT} & 4 路 int8 点积 $\times$4（有符号） & 3.78 & 60.4 \\
+\code{USDOT} & 同上，无符号$\times$有符号（掩码码字技巧所用） & 3.73 & 59.6 \\
+\code{SMMLA} & $2{\times}8$ 与 $8{\times}2$ 的 int8 矩阵乘累加（v1 的 4 对 tile 所用） & 1.88 & 60.0 \\
+\code{USMMLA} & 同上，无符号$\times$有符号（1/2 对 tile 所用） & 1.88 & 60.0 \\
+\code{ADD.4S} & int32 向量加（参照） & 3.71 & 0.0 \\
+\code{SMMLA-lat} & 单条依赖链的 SMMLA（反映延迟而非吞吐） & 0.17 & 5.4 \\
+\midrule
+\multicolumn{4}{l}{SME/SME2（流模式，SVL=512 bit；P 簇共享的矩阵单元；1/2/4 线程合计）} \\
+\code{SMOPA-za32-s8} & int8 外积累加到 4 个 ZA32 瓦片 & 0.45 / 0.49 / 0.51 & 463 / 498 / 517 \\
+\code{SME2-SDOT-vg1x4} & SME2 多向量点积（GEMV 形状） & 0.91 / 1.06 / 1.16 & 233 / 272 / 296 \\
+\code{SSVE-AND-ADD} & 流模式 SVE 整数 add+and（参照：流模式下普通向量指令的速率） & 0.90 / 1.38 / 1.48 & -- \\
+\bottomrule
+\end{tabular}
+\end{center}

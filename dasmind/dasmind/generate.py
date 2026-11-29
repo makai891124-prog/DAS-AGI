@@ -122,6 +122,7 @@ class Request:
     rng: object = None
     np_rng: object = None
     acc_ema: float = 0.6
+    d_seeded: bool = False
     done: bool = False
     stats: dict = field(default_factory=dict)
     t_submit: float = 0.0
@@ -148,7 +149,8 @@ def _lcp(a: list[int], b: list[int]) -> int:
 
 
 class Scheduler:
-    def __init__(self, engine: Engine, stop_ids, detok, prefill_chunk: int = 256):
+    def __init__(self, engine: Engine, stop_ids, detok, prefill_chunk: int = 256, draft: Engine | None = None,
+                 draft_catchup: int = 64):
         self.eng = engine
         self.stop_ids = set(stop_ids)
         self.detok = detok
@@ -158,10 +160,20 @@ class Scheduler:
         self.active: list[Request] = []
         self.cv = threading.Condition()
         self.totals = {"steps": 0, "tokens_out": 0, "batched_rows": 0, "spec_calls": 0, "spec_drafted": 0,
-                       "spec_accepted": 0, "prefill_tokens": 0, "reused_tokens": 0}
+                       "spec_accepted": 0, "prefill_tokens": 0, "reused_tokens": 0, "draft_tokens_fed": 0}
         # relative cost of verifying n tokens in one call (calibrated online)
-        self.step_ms = {1: None, 2: None, 4: None}
-        self.cost_prior = {1: 1.0, 2: 1.27, 4: 2.08}
+        self.step_ms = {1: None, 2: None, 3: None, 4: None}
+        self.cost_prior = {1: 1.0, 2: 1.27, 3: 1.68, 4: 2.08}
+        # optional small draft model (same tokenizer) for speculative decoding of a single stream; its
+        # sequence 0 holds the KV of ``d_tokens``, re-synchronised by longest common prefix every round
+        self.draft = draft
+        self.draft_catchup = draft_catchup
+        self.d_tokens: list[int] = []
+        self.d_ms: float | None = None
+        self.d_cost_prior = draft.weight_bytes / engine.weight_bytes if draft is not None else 0.0
+        # acceptance of the draft model, kept across requests (a property of the model pair, unlike the
+        # per-request n-gram lookup); seeds each request's estimate
+        self.d_acc = 0.75
         self._stop = False
         self.thread = threading.Thread(target=self._loop, name="dasmind-scheduler", daemon=True)
         self.thread.start()
@@ -322,9 +334,11 @@ class Scheduler:
             self._emit(r, self._sample(r, lg, am[i]))
 
     def _cost(self, n: int) -> float:
-        t1, tn = self.step_ms[1], self.step_ms.get(n)
+        t1, tn, t2 = self.step_ms[1], self.step_ms.get(n), self.step_ms[2]
         if t1 and tn:
             return tn / t1
+        if t1 and t2 and n > 2:  # not tried yet: extrapolate the measured 2-token cost (corrected once tried)
+            return max(1.0, 1.0 + (n - 1) * (t2 / t1 - 1.0))
         return self.cost_prior[n]
 
     def _choose_draft(self, r: Request, draft: list[int]) -> list[int]:
@@ -344,12 +358,66 @@ class Scheduler:
             r.acc_ema += 0.03 * (0.5 - a)  # slowly re-probe after a bad stretch
         return draft[:best_d]
 
+    def _model_draft_len(self, r: Request, room: int) -> int:
+        """Draft length 0..max_draft maximising expected tokens per unit time, counting the draft model's
+        own decode steps (cost relative to one target step, measured online)."""
+        if not r.d_seeded:
+            r.acc_ema, r.d_seeded = self.d_acc, True
+        a = r.acc_ema
+        t1 = self.step_ms[1]
+        c = self.d_ms / t1 if (self.d_ms and t1) else self.d_cost_prior
+        best_d, best_v = 0, 1.0
+        for d in range(1, min(r.params.max_draft, 3, room) + 1):
+            v = sum(a ** i for i in range(d + 1)) / (self._cost(d + 1) + d * c)
+            if v > best_v:
+                best_d, best_v = d, v
+        if best_d == 0:
+            r.acc_ema += 0.05 * (max(self.d_acc, 0.8) - a)  # re-probe: costs one draft step now and then
+        return best_d
+
+    def _model_draft(self, r: Request) -> list[int]:
+        """Greedy draft tokens from the draft engine, or [] when drafting does not pay or the draft is still
+        catching up (fed up to ``draft_catchup`` tokens per round between ordinary steps).  The draft cache is
+        only advanced when a draft is wanted: while drafting does not pay it costs nothing, and the backlog is
+        later fed in a few batched calls instead of one call per generated token."""
+        D = self.draft
+        h = r.prompt + r.generated  # ends with r.next_tok, which is not in either cache yet
+        room = min(self.eng.ctx - r.n_past - 2, D.ctx - len(h) - 1)
+        if room <= 0:
+            return []
+        k = self._model_draft_len(r, room)
+        if k == 0:
+            return []
+        m = min(_lcp(self.d_tokens, h), len(h) - 1)
+        tail = h[m:]
+        if len(tail) > 4:  # catch up first, so the drafting call (and d_ms) only covers a short tail
+            part = tail[:min(len(tail) - 1, self.draft_catchup)]
+            D.decode([0] * len(part), part, list(range(m, m + len(part))), [], want_logits=False)
+            self.d_tokens = h[:m + len(part)]
+            self.totals["draft_tokens_fed"] += len(part)
+            return []
+        t0 = time.perf_counter()
+        _, am = D.decode([0] * len(tail), tail, list(range(m, len(h))), [len(tail) - 1], want_logits=False)
+        self.totals["draft_tokens_fed"] += len(tail)
+        self.d_tokens = list(h)
+        d = [int(am[0])]
+        while len(d) < k and d[-1] not in self.stop_ids:
+            _, am = D.decode([0], [d[-1]], [len(self.d_tokens)], [0], want_logits=False)
+            self.d_tokens.append(d[-1])
+            d.append(int(am[0]))
+        ms = (time.perf_counter() - t0) * 1e3 / len(d)
+        self.d_ms = ms if self.d_ms is None else 0.9 * self.d_ms + 0.1 * ms
+        return d
+
     def _spec_step(self, r: Request):
         sp = r.params
-        history = r.prompt + r.generated
-        draft = find_draft(history, sp.max_draft)
-        draft = draft[: max(0, self.eng.ctx - r.n_past - 2)]
-        draft = self._choose_draft(r, draft) if draft else []
+        if self.draft is not None:
+            draft = self._model_draft(r)
+        else:
+            history = r.prompt + r.generated
+            draft = find_draft(history, sp.max_draft)
+            draft = draft[: max(0, self.eng.ctx - r.n_past - 2)]
+            draft = self._choose_draft(r, draft) if draft else []
         toks = [r.next_tok] + draft
         n = len(toks)
         want = sp.needs_logits()
@@ -392,6 +460,8 @@ class Scheduler:
                         p /= p.sum()
                     nxt = int(ids[r.np_rng.choice(len(ids), p=p)])
             r.acc_ema = 0.85 * r.acc_ema + 0.15 * float(ok)
+            if self.draft is not None:
+                self.d_acc = 0.97 * self.d_acc + 0.03 * float(ok)
             if not ok:
                 self._emit(r, nxt)
                 return
@@ -413,6 +483,7 @@ class Scheduler:
             try:
                 self._step()
             except Exception as e:  # surface kernel errors to every waiting client
+                self.d_tokens = []
                 for r in self.active:
                     if not r.done:
                         r.done = True

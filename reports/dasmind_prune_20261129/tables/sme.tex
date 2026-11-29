@@ -1,0 +1,20 @@
+\begin{center}\small
+\begin{tabular}{L{0.42\linewidth}rrrrr}
+\toprule
+SME 实现 & \multicolumn{3}{c}{GMAC/s（16 token）} & \multicolumn{2}{c}{NEON/SME 耗时比} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6} & 1 线程 & 2 线程 & 4 线程 & $n{=}16$ & $n{=}8$ \\
+\midrule
+\multicolumn{6}{l}{\textit{1.7B gate-up（12288$\times$2048）}} \\
+LUTI2 解码 + 外积，不乘逐块尺度（结果不正确，只作上限） & 1700 & 1910 & 2076 & -- & -- \\
+每 128 个输入读出瓦片并乘尺度（串行） & 775 & 861 & 966 & 1.27 & 0.66 \\
+同上，两组瓦片交替（双缓冲） & 896 & 983 & 1076 & 1.41 & 0.73 \\
+对照：NEON 内核 v1，6 线程（GMAC/s：$n{=}8$ 为 735，$n{=}16$ 为 762） & & & & 1.00 & 1.00 \\
+\midrule
+\multicolumn{6}{l}{\textit{8B ffn-down（4096$\times$12288）}} \\
+LUTI2 解码 + 外积，不乘逐块尺度（结果不正确，只作上限） & 1772 & 1919 & 2181 & -- & -- \\
+每 128 个输入读出瓦片并乘尺度（串行） & 680 & 864 & 989 & 1.27 & 0.64 \\
+同上，两组瓦片交替（双缓冲） & 857 & 1020 & 1148 & 1.47 & 0.74 \\
+对照：NEON 内核 v1，6 线程（GMAC/s：$n{=}8$ 为 777，$n{=}16$ 为 779） & & & & 1.00 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{center}

@@ -1,0 +1,142 @@
+{
+ "meta": {
+  "model": "bonsai-8b",
+  "suite": "quick",
+  "machine": "arm64",
+  "threads": 6,
+  "layers": 36,
+  "dim": 4096,
+  "ffn": 12288,
+  "vocab": 151669
+ },
+ "runs": {
+  "dense": {
+   "plan": {
+    "name": "dense",
+    "skip_attn": [],
+    "skip_ffn": [],
+    "bias": true,
+    "ffn_mode": "dense",
+    "ffn_drop": 0.0,
+    "weighted": true,
+    "ffn_layers": null,
+    "vocab": 0,
+    "vocab_method": "rank"
+   },
+   "speed": {
+    "ms_per_token": 26.0004049531517,
+    "min_ms": 25.961571617244772,
+    "tok_s": 38.46093942774467,
+    "runs": [
+     25.961571617244772,
+     26.0004049531517,
+     26.349348953090157
+    ],
+    "dense_ms_per_token": 26.02633496087492,
+    "speedup": 1.0009972924564037
+   }
+  },
+  "ffn:up:0.5": {
+   "plan": {
+    "name": "ffn:up:0.5",
+    "skip_attn": [],
+    "skip_ffn": [],
+    "bias": true,
+    "ffn_mode": "up",
+    "ffn_drop": 0.5,
+    "weighted": true,
+    "ffn_layers": null,
+    "vocab": 0,
+    "vocab_method": "rank"
+   },
+   "speed": {
+    "ms_per_token": 24.849990882785278,
+    "min_ms": 24.82296419532304,
+    "tok_s": 40.24146345634057,
+    "runs": [
+     24.86639648441269,
+     24.849990882785278,
+     24.82296419532304
+    ],
+    "decode_density": 0.5024157206217448,
+    "dense_ms_per_token": 26.206572265664363,
+    "speedup": 1.0545908201446808
+   }
+  },
+  "ffn:up:0.7": {
+   "plan": {
+    "name": "ffn:up:0.7",
+    "skip_attn": [],
+    "skip_ffn": [],
+    "bias": true,
+    "ffn_mode": "up",
+    "ffn_drop": 0.7,
+    "weighted": true,
+    "ffn_layers": null,
+    "vocab": 0,
+    "vocab_method": "rank"
+   },
+   "speed": {
+    "ms_per_token": 21.822680984314502,
+    "min_ms": 21.81602441407904,
+    "tok_s": 45.82388390861647,
+    "runs": [
+     21.81602441407904,
+     21.822680984314502,
+     22.11914388283276
+    ],
+    "decode_density": 0.31650433010525175,
+    "dense_ms_per_token": 26.18761816404458,
+    "speedup": 1.200018374592355
+   }
+  },
+  "greedy:4": {
+   "plan": {
+    "name": "greedy:4",
+    "skip_attn": [
+     26,
+     28,
+     31,
+     32
+    ],
+    "skip_ffn": [],
+    "bias": true,
+    "ffn_mode": "dense",
+    "ffn_drop": 0.0,
+    "weighted": true,
+    "ffn_layers": null,
+    "vocab": 0,
+    "vocab_method": "rank"
+   },
+   "speed": {
+    "ms_per_token": 25.461441406264385,
+    "min_ms": 25.40867024220006,
+    "tok_s": 39.275074181541264,
+    "runs": [
+     25.40867024220006,
+     25.76695117181771,
+     25.461441406264385
+    ],
+    "dense_ms_per_token": 25.984950843735533,
+    "speedup": 1.0205608719914163
+   }
+  }
+ },
+ "greedy": {
+  "4:True": {
+   "skip_attn": [
+    26,
+    28,
+    31,
+    32
+   ],
+   "skip_ffn": [],
+   "trace": [
+    2.3477286786676888,
+    2.3502151002907112,
+    2.357364129844553,
+    2.3722427944730864
+   ]
+  }
+ }
+}

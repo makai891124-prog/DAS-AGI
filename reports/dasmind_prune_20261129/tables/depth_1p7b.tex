@@ -1,0 +1,33 @@
+{\small\setlength{\tabcolsep}{3pt}
+\begin{longtable}{L{0.22\linewidth}rrrrrrrr}
+\caption{1.7B 深度剪枝（quick 套件；$\Delta$ 为与稠密的配对差值 $\pm$ 标准误，单位百分点）。}\label{tab:depth}\\
+\toprule
+配置 & 删注意力/FFN & 少读权重 & 综合分 & $\Delta$(pp) & PPL & PPL 比 & top-1 一致 & 解码加速 \\
+\midrule\endfirsthead
+\toprule
+配置 & 删注意力/FFN & 少读权重 & 综合分 & $\Delta$(pp) & PPL & PPL 比 & top-1 一致 & 解码加速 \\
+\midrule\endhead
+\code{dense} & 0/0 & 0.0\% & 57.8 & -- & 23.56 & 1.00 & 100.0\% & 1.01$\times$ \\
+\midrule
+\code{depth:attn:4} & 4/0 & 2.9\% & 55.6 & $-2.2$$\pm$0.9 & 27.56 & 1.17 & 80.9\% & 1.02$\times$ \\
+\code{depth:attn:8} & 8/0 & 5.9\% & 52.3 & $-5.4$$\pm$1.1 & 38.50 & 1.63 & 66.4\% & 1.07$\times$ \\
+\code{depth:attn:12} & 12/0 & 8.8\% & 46.8 & $-10.9$$\pm$1.4 & 64.64 & 2.74 & 50.7\% & 1.12$\times$ \\
+\code{depth:attn:16} & 16/0 & 11.7\% & 41.2 & $-16.6$$\pm$1.5 & 181.46 & 7.70 & 34.1\% & 1.17$\times$ \\
+\midrule
+\code{depth:attn:8:nobias} & 8/0 & 5.9\% & 53.3 & $-4.5$$\pm$1.1 & 43.87 & 1.86 & 58.9\% & 1.12$\times$ \\
+\midrule
+\code{greedy:4} & 3/1 & 4.4\% & 55.3 & $-2.5$$\pm$0.8 & 26.16 & 1.11 & 82.6\% & 1.04$\times$ \\
+\code{greedy:8} & 6/2 & 8.8\% & 51.8 & $-6.0$$\pm$1.1 & 34.01 & 1.44 & 69.4\% & 1.09$\times$ \\
+\midrule
+\code{depth:gromov:4} & 4/4 & 11.7\% & 46.0 & $-11.8$$\pm$1.3 & 37.49 & 1.59 & 62.3\% & 1.13$\times$ \\
+\code{depth:gromov:8} & 8/8 & 23.4\% & 40.2 & $-17.5$$\pm$1.7 & 534.63 & 22.69 & 24.7\% & 1.30$\times$ \\
+\midrule
+\code{depth:shortgpt:2} & 2/2 & 5.9\% & 55.7 & $-2.1$$\pm$1.1 & 33.63 & 1.43 & 75.5\% & 1.07$\times$ \\
+\code{depth:shortgpt:4} & 4/4 & 11.7\% & 49.9 & $-7.9$$\pm$1.2 & 46.21 & 1.96 & 64.5\% & 1.13$\times$ \\
+\code{depth:shortgpt:8} & 8/8 & 23.4\% & 43.0 & $-14.8$$\pm$1.5 & 241.06 & 10.23 & 33.1\% & 1.30$\times$ \\
+\midrule
+\code{depth:sublayer:4} & 2/2 & 5.9\% & 55.7 & $-2.1$$\pm$1.1 & 33.63 & 1.43 & 75.5\% & 1.06$\times$ \\
+\code{depth:sublayer:8} & 5/3 & 10.2\% & 50.1 & $-7.7$$\pm$1.3 & 52.38 & 2.22 & 61.4\% & 1.08$\times$ \\
+\code{depth:sublayer:12} & 7/5 & 16.1\% & 46.1 & $-11.7$$\pm$1.4 & 92.78 & 3.94 & 48.2\% & 1.18$\times$ \\
+\bottomrule
+\end{longtable}}
