@@ -4,7 +4,7 @@
 - 构建：在本目录执行 `lake build`。
 - 公理检查：`lake env lean HyperWorld/Axioms.lean`，所有定理只依赖标准公理
   `propext` / `Classical.choice` / `Quot.sound`（或不依赖任何公理）。源码中没有 `sorry`、`admit`、新的 `axiom`。
-- 主文件：`HyperWorld/Basic.lean`（由库根 `HyperWorld.lean` 导入）。所有名字位于命名空间 `HyperWorld` 下。
+- 主文件：`HyperWorld/Basic.lean`、`HyperWorld/Affine.lean`、`HyperWorld/Tracking.lean`（由库根 `HyperWorld.lean` 导入）。所有名字位于命名空间 `HyperWorld` 下。
 
 ## 约定与定义
 
@@ -173,6 +173,25 @@ theorem DQuat.IsUnitDual.mul {a b : DQuat α} (ha : IsUnitDual a) (hb : IsUnitDu
 - 未涉及任何 CUDA / Python / NumPy 代码与本 Lean 定义之间的对应关系（即代码提取或代码验证）；
   `pairPass` / `pairReduce` 只是按描述手写的数学模型。
 - 未涉及复杂度、并行深度（`O(log n)`）或性能。
+
+## 7. Tracking channels (`HyperWorld/Tracking.lean`)
+
+Companion to the analysis of "Symmetry in Time" (arXiv:2611.17162); see
+`reports/symmetry_in_time_20261201/ANALYSIS.md`. Core Lean only; no `sorry`, no `native_decide`, no new axioms.
+The channel is `chan e a w = w.foldl (fun s x => a x * s) e`.
+
+| Theorem | Statement |
+|---|---|
+| `chan_perm`, `no_comm_tracking` | in a commutative monoid, permuting the word does not change the state, so no readout `ρ` can satisfy `ρ(state) = π(w)` for an order-sensitive `π` |
+| `qi_qj_ne_qj_qi`, `qj_qi_eq_neg`, `q8_no_comm_tracking` | `i·j = −(j·i)`, and the Q8 word problem on `{i, j}` cannot be tracked by any commutative channel |
+| `tracking_of_closed_invariant` | soundness of the BFS certificate: a relation that holds at the start, is preserved by every token and implies correctness, gives correctness for every word |
+| `v4_tracking` | one quaternion channel with generators `i`, `j` and the sign-even readout `(x²+z², y²+z²)` tracks the Klein group `Q8/{±1}` at every length |
+| `chan_q8_closed` | the channel state is always one of the eight signed units |
+| `SqBound.sq_bound` | over `Rat`: if `‖a x‖² ≤ 1`, `‖a' x‖² ≤ 1` and `‖a x − a' x‖² ≤ ε²`, then `‖Q − Q*‖² ≤ (T ε)²` after `T` tokens (telescoping, Euler's four-square identity, Cauchy–Schwarz via the Lagrange identity; no square roots) |
+
+**Not proved here:** anything over `ℝ`, square roots, floating point, the 120-element group 2I and the A5 / S5
+certificates (those are enumerations in `hyperworld/qtrack.py`, not Lean theorems), learning or optimisation, the
+paper's depth bound (Prop. 2), decay or noise theory, and anything about the Riemann Hypothesis.
 
 ## 6. Affine keep/reset elements (`HyperWorld/Affine.lean`)
 
