@@ -15,7 +15,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .algebra import qexp, qidentity, qmul, quad_features, sign_ste
+from . import cuda as hwc
+from .algebra import qconj, qexp, qidentity, qmul, quad_features, sign_ste
 from .scan import make_affine_quat_mul, prefix_scan
 
 
@@ -34,17 +35,29 @@ class HyperWorldSeq(nn.Module):
         readout: str = "quad",
         reset: bool = False,
         init_scale: float = 1.0,
+        backend: str = "torch",
+        transition: str = "left",
     ):
         super().__init__()
         if readout not in ("quad", "raw", "both"):
             raise ValueError(readout)
+        if backend not in ("torch", "cuda"):
+            raise ValueError(backend)
+        if transition not in ("left", "two_sided"):
+            raise ValueError(transition)
+        if transition == "two_sided" and reset:
+            raise ValueError("the two-sided SO(4) transition has no keep/reset variant")
+        self.backend = backend  # "cuda": fused scan / exp / feature kernels from hyperworld.cuda
+        # "two_sided": x_t = p_t x_{t-1} conj(q_t) in SO(4) = (S3 x S3)/+-1, tracked as the two independent
+        # left products P_t, Q_t (x_t = P_t conj(Q_t)); the 16 products P_i Q_j are the matrix entries of the element
+        self.ns = 2 if transition == "two_sided" else 1
         self.ks, self.kq, self.readout, self.reset = sign_channels, quat_channels, readout, reset
         q_in = d_in * (1 + sign_channels)
         if sign_channels:
             self.sign_gen = nn.Linear(d_in, sign_channels)
             nn.init.normal_(self.sign_gen.weight, 0.0, 1.5)
             nn.init.zeros_(self.sign_gen.bias)
-        self.quat_gen = nn.Linear(q_in, quat_channels * 3)
+        self.quat_gen = nn.Linear(q_in, quat_channels * 3 * self.ns)
         nn.init.normal_(self.quat_gen.weight, 0.0, init_scale)
         nn.init.zeros_(self.quat_gen.bias)
         if reset:
@@ -52,48 +65,64 @@ class HyperWorldSeq(nn.Module):
             nn.init.zeros_(self.keep.weight)
             nn.init.constant_(self.keep.bias, 4.0)
             self.anchor = nn.Linear(d_in, quat_channels * 4)
-        fq = {"quad": 10, "raw": 4, "both": 14}[readout]
+        fq = {"quad": 10 if self.ns == 1 else 16, "raw": 4, "both": 14 if self.ns == 1 else 20}[readout]
         self.feat_dim = quat_channels * fq * (1 + sign_channels)
         self.head = nn.Linear(self.feat_dim, n_classes) if n_classes else None
 
     def states(self, u: torch.Tensor, mask: torch.Tensor):
         B, T, _ = u.shape
         live = mask[..., None]
+        fast = self.backend == "cuda"
         if self.ks:
             sig = sign_ste(self.sign_gen(u))
             sig = torch.where(live, sig, torch.ones_like(sig))
-            s = prefix_scan(sig, lambda a, b: a * b)
+            # the sign channel only holds +-1, so a parity count is exactly the group scan
+            s = hwc.sign_cumprod(sig) if fast else prefix_scan(sig, lambda a, b: a * b)
             s_prev = _shift_prev(s, s.new_ones(1, 1, self.ks))
             inp = (u.unsqueeze(-1) * torch.cat((torch.ones_like(s_prev[..., :1]), s_prev), -1).unsqueeze(-2))
             inp = inp.flatten(2)
         else:
             s, inp = None, u
-        g = self.quat_gen(inp).view(B, T, self.kq, 3)
-        a = qexp(g)
-        ident = qidentity((B, T, self.kq), a.dtype, a.device)
-        a = torch.where(live[..., None], a, ident)
+        g = self.quat_gen(inp).view(B, T, self.kq * self.ns, 3)
+        if fast:
+            a = hwc.qexp(g, mask, self.kq * self.ns)
+        else:
+            a = qexp(g)
+            ident = qidentity((B, T, self.kq * self.ns), a.dtype, a.device)
+            a = torch.where(live[..., None], a, ident)
         if not self.reset:
-            q = prefix_scan(a, qmul)
+            q = hwc.prefix_product(a) if fast else prefix_scan(a, qmul)
         else:
             lam = torch.sigmoid(self.keep(u)).unsqueeze(-1)
             lam = torch.where(live[..., None], lam, torch.ones_like(lam))
             c = F.normalize(self.anchor(u).view(B, T, self.kq, 4), dim=-1)
-            b = (1 - lam) * c
-            el = torch.cat((lam, a, b), dim=-1)
-            # the initial state x_0 = 1 is folded in as an extra leading element
-            x0 = torch.cat((torch.zeros_like(lam[:, :1]), ident[:, :1], ident[:, :1]), dim=-1)
-            el = torch.cat((x0, el), dim=1)
-            q = prefix_scan(el, make_affine_quat_mul(qmul))[:, 1:, ..., 5:9]
+            if fast:
+                q = hwc.reset_scan(a, lam, c)
+            else:
+                ident = qidentity((B, T, self.kq), a.dtype, a.device)
+                el = torch.cat((lam, a, (1 - lam) * c), dim=-1)
+                # the initial state x_0 = 1 is folded in as an extra leading element
+                x0 = torch.cat((torch.zeros_like(lam[:, :1]), ident[:, :1], ident[:, :1]), dim=-1)
+                el = torch.cat((x0, el), dim=1)
+                q = prefix_scan(el, make_affine_quat_mul(qmul))[:, 1:, ..., 5:9]
+        if self.ns == 2:
+            q = q.view(B, T, self.kq, 2, 4)
         return s, q
 
     def features(self, u: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
         s, q = self.states(u, mask)
+        if self.ns == 2:
+            P, Q = q[..., 0, :], q[..., 1, :]
+            q = qmul(P, qconj(Q))  # x_t = P_t conj(Q_t)
+            quad = lambda _: (P.unsqueeze(-1) * Q.unsqueeze(-2)).flatten(-2)
+        else:
+            quad = hwc.quad_features if self.backend == "cuda" else quad_features
         if self.readout == "quad":
-            f = quad_features(q)
+            f = quad(q)
         elif self.readout == "raw":
             f = q
         else:
-            f = torch.cat((quad_features(q), q), -1)
+            f = torch.cat((quad(q), q), -1)
         f = f.flatten(2)
         if self.ks:
             low = torch.cat((torch.ones_like(s[..., :1]), s), -1)

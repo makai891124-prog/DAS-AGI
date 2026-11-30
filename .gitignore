@@ -53,3 +53,4 @@ __pycache__/
 *.egg-info/
 /dasmind/build/
 /native/build/
+/hyperworld/cuda/_build/

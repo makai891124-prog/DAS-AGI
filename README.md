@@ -22,7 +22,7 @@ In the audit's JSON output, compare `clifford_correct` and `xor_best_correct` at
 |---|---|
 | [Local design](./LOCAL_AGI.md) and [implementation](./das_agi/local_agi.py) | Change a reasoning rule or memory policy and compare it with the local validation suite. |
 | [Spectral experiments](./run_spectral_experiments.py) | Compare a sparse learner with baselines on held-out inputs, including a dense counterexample. |
-| [HyperWorld](./hyperworld/) and [tests](./tests/) | Experiment with quaternion scans, resets, permutation tasks, and SE(3) composition. |
+| [HyperWorld](./hyperworld/) and [tests](./tests/) | Experiment with quaternion scans, resets, permutation tasks, and SE(3) composition. On an NVIDIA GPU, pass `backend="cuda"` for fused kernels ([details](./hyperworld/cuda/__init__.py), [report](./reports/cuda_hypercomplex_20261130/REPORT.md)). |
 | [Lean proofs](./hyperworld_lean/README.md) | Check which identities hold in exact algebra; these are not floating-point error bounds. |
 | [Unified runner](./run_unified_agi.py) | Inspect the experimental scheduler for learning, code evaluation, diagnostics and paper generation. |
 
@@ -75,3 +75,15 @@ A follow-up [pruning and M4 acceleration report](./reports/dasmind_prune_2026112
 The [Chinese status report (PDF)](./reports/summary_20261128/das_agi_status.pdf) compares every subsystem with the original goals and the three goal briefs. All checks were re-run on 2026-11-28. Tests, proofs and audits reproduce, and the speedups are real but task-specific. No general gain in AI capability was measured. The report also lists defects found during the re-run. The [reports index](./reports/README.md) also links the two DASMind reports and four earlier reports: math audit, HyperSSM transfer, H2Q world model and HyperWorld.
 
 中文：[项目功能与指标实现情况综合报告](./reports/summary_20261128/das_agi_status.pdf)逐项对照原始目标与三份目标书，并区分重跑结果、既有报告和私有历史统计。
+
+## CUDA, quaternion weights and octonions / CUDA、四元数权重与八元数 (v0.2.0)
+
+[This report](./reports/cuda_hypercomplex_20261130/REPORT.md) (English and Chinese) was measured on a Windows PC with an RTX 4070 Ti SUPER, not on the M4 Mac mini of the other reports. It adds three things to [HyperWorld](./hyperworld/):
+
+- **A fused CUDA extension** ([hyperworld/cuda/](./hyperworld/cuda/), `backend="cuda"`, JIT-built on first use; the PyTorch path stays the default). Training steps run 1.9–6.1× faster than the PyTorch ops on the same GPU (3.1–5.8× when both use CUDA graphs) with loss differences of at most 0.0011. That is real, but the fair comparison is against PyTorch on the GPU; the 35–108× against the original CPU path also includes moving to the GPU.
+- **Quaternion and octonion weight layers** (`QLinear`, `PHMLinear`, `OLinear`) and a two-sided SO(4) state. The weight layers cut parameters by 43–51 % in a byte-level model and lost a small but statistically detectable amount of accuracy; none of them gained a capability, and they were 11–19 % slower. SO(4) did not help either.
+- **An octonion substrate** ([hyperworld/octonion.py](./hyperworld/octonion.py)). Octonions are not associative, so the quaternion product scan is wrong for them (measured error up to 1.74); the substrate scans 8×8 left-multiplication matrices instead, whose transition group is SO(8) (Lie algebra dimension 28, measured). It matched the quaternion model on the A5 word problem, left S5 unsolved (as every model here did), and is 2.6–9.4× slower per step because it has no CUDA kernel yet.
+
+The experiments use 5 seeds on small models. Read the limitations in section 8 of the report before reusing any number.
+
+中文：[报告](./reports/cuda_hypercomplex_20261130/REPORT.md)（中英双语）在 Windows + RTX 4070 Ti SUPER 上测得，不是其他报告所用的 M4 Mac mini。新增内容：(1) 融合 CUDA 扩展（`backend="cuda"`，首次使用时即时编译，默认仍为 PyTorch 路径），训练步比同一 GPU 上的 PyTorch 快 1.9–6.1 倍（都用 CUDA graph 时 3.1–5.8 倍），损失差 ≤ 0.0011；相对原 CPU 路径的 35–108 倍还包含了“搬到 GPU”的收益；(2) 四元数 / PHM / 八元数权重层与双侧 SO(4) 状态：参数减少 43%–51%，精度略降且统计上可检出，**没有新能力**，还慢 11%–19%；(3) 八元数底座：八元数不满足结合律，乘积扫描不成立，改用 8×8 左乘矩阵扫描（转移群 SO(8)，李代数维数 28）；在 A5 上与四元数持平，S5 仍未解出，因没有 CUDA 内核每步慢 2.6–9.4 倍。实验仅 5 个种子、模型很小，引用数字前请先读报告第 8 节的局限。

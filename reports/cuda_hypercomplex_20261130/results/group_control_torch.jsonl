@@ -1,0 +1,5 @@
+{"task": "A5_2", "model": "H", "seed": 0, "val_40_256": 1.0, "test_256_1000": 0.888671875, "attempts": 1, "params": 672, "steps_per_attempt": 4000, "seconds": 15.8, "backend": "torch"}
+{"task": "A5_2", "model": "H", "seed": 1, "val_40_256": 1.0, "test_256_1000": 0.994140625, "attempts": 3, "params": 672, "steps_per_attempt": 4000, "seconds": 36.2, "backend": "torch"}
+{"task": "A5_2", "model": "H", "seed": 2, "val_40_256": 1.0, "test_256_1000": 1.0, "attempts": 1, "params": 672, "steps_per_attempt": 4000, "seconds": 12.0, "backend": "torch"}
+{"task": "A5_2", "model": "H", "seed": 3, "val_40_256": 1.0, "test_256_1000": 1.0, "attempts": 1, "params": 672, "steps_per_attempt": 4000, "seconds": 10.1, "backend": "torch"}
+{"task": "A5_2", "model": "H", "seed": 4, "val_40_256": 1.0, "test_256_1000": 0.998046875, "attempts": 2, "params": 672, "steps_per_attempt": 4000, "seconds": 21.9, "backend": "torch"}

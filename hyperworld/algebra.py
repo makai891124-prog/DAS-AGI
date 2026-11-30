@@ -36,14 +36,29 @@ _LIDX = torch.tensor([[0, 1, 2, 3], [1, 0, 3, 2], [2, 3, 0, 1], [3, 2, 1, 0]])
 _LSGN = torch.tensor([[1.0, -1.0, -1.0, -1.0], [1.0, 1.0, -1.0, 1.0], [1.0, 1.0, 1.0, -1.0], [1.0, -1.0, 1.0, 1.0]])
 
 
+_CONST_CACHE: dict = {}
+
+
+def _const(name: str, src: torch.Tensor, device, dtype=None) -> torch.Tensor:
+    """Device copy of a module constant, made once so that later calls are CUDA-graph capturable."""
+    key = (name, str(device), dtype)
+    out = _CONST_CACHE.get(key)
+    if out is None:
+        out = _CONST_CACHE[key] = src.to(device=device, dtype=dtype) if dtype is not None else src.to(device)
+    return out
+
+
 def qmul_mat(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
     """Same Hamilton product as ``qmul`` via the left-multiplication matrix L(a) b (fewer autograd ops)."""
-    L = a[..., _LIDX.to(a.device)] * _LSGN.to(a.device, a.dtype)
+    L = a[..., _const("lidx", _LIDX, a.device)] * _const("lsgn", _LSGN, a.device, a.dtype)
     return (L @ b.unsqueeze(-1)).squeeze(-1)
 
 
+_CONJ = torch.tensor([1.0, -1.0, -1.0, -1.0])
+
+
 def qconj(q: torch.Tensor) -> torch.Tensor:
-    return q * q.new_tensor([1.0, -1.0, -1.0, -1.0])
+    return q * _const("conj", _CONJ, q.device, q.dtype)
 
 
 def qidentity(shape, dtype=torch.float32, device=None) -> torch.Tensor:
@@ -80,7 +95,7 @@ def qrotate(q: torch.Tensor, p: torch.Tensor) -> torch.Tensor:
 
 def quad_features(q: torch.Tensor) -> torch.Tensor:
     """Upper triangle of q q^T (10 numbers): invariant under q -> -q."""
-    iu = torch.triu_indices(4, 4, device=q.device)
+    iu = _const("triu", torch.triu_indices(4, 4), q.device)
     outer = q.unsqueeze(-1) * q.unsqueeze(-2)
     return outer[..., iu[0], iu[1]]
 

@@ -34,6 +34,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from . import cuda as hwc
 from .algebra import qexp, qidentity, qmul_mat, quad_features, sign_ste
 from .scan import make_affine_quat_mul, prefix_scan
 
@@ -162,8 +163,11 @@ class ComplexMixer(nn.Module):
 class QuatMixer(nn.Module):
     """H, R+- -> H, or R+- -> H with keep/reset, all via exact Lie exponentials and associative scans."""
 
-    def __init__(self, dim: int, kind: str, quat: int = 8, signs: int = 1):
+    def __init__(self, dim: int, kind: str, quat: int = 8, signs: int = 1, backend: str = "torch"):
         super().__init__()
+        if backend not in ("torch", "cuda"):
+            raise ValueError(backend)
+        self.backend = backend
         self.token_local = kind.endswith("-local")
         kind = kind.removesuffix("-local")
         self.hard = kind == "RH-hardreset"
@@ -183,6 +187,7 @@ class QuatMixer(nn.Module):
 
     def forward(self, x, delim=None, tok=None):
         B, T, _ = x.shape
+        fast = self.backend == "cuda"
         if self.token_local:
             x = tok
         reset = self.kind == "RH-reset"
@@ -198,27 +203,33 @@ class QuatMixer(nn.Module):
             sig = sign_ste(self.sign_gen(x))
             if reset:
                 # s_t = keep * sig * s_{t-1} + (1 - keep) * (+1)
-                el = torch.stack((keep_s * sig, 1 - keep_s), -1)
-                x0 = torch.stack((torch.zeros_like(sig[:, :1]), torch.ones_like(sig[:, :1])), -1)
-                s = prefix_scan(torch.cat((x0, el), 1), _affine_scalar_mul)[:, 1:, ..., 1]
+                if fast:
+                    s = hwc.scalar_affine_scan(keep_s * sig, 1 - keep_s)
+                else:
+                    el = torch.stack((keep_s * sig, 1 - keep_s), -1)
+                    x0 = torch.stack((torch.zeros_like(sig[:, :1]), torch.ones_like(sig[:, :1])), -1)
+                    s = prefix_scan(torch.cat((x0, el), 1), _affine_scalar_mul)[:, 1:, ..., 1]
             else:
-                s = prefix_scan(sig, lambda a, b: a * b)
+                s = hwc.sign_cumprod(sig) if fast else prefix_scan(sig, lambda a, b: a * b)
             s_prev = torch.cat((torch.ones_like(s[:, :1]), s[:, :-1]), 1)
             low = torch.cat((torch.ones_like(s_prev[..., :1]), s_prev), -1)
             inp = (x.unsqueeze(-1) * low.unsqueeze(-2)).flatten(2)
         else:
             inp = x
-        a = qexp(self.gen(inp).view(B, T, self.kq, 3))
+        a = (hwc.qexp if fast else qexp)(self.gen(inp).view(B, T, self.kq, 3))
         if reset:
             lam = keep_q.unsqueeze(-1)
             anchor = F.normalize(self.anchor(x).view(B, T, self.kq, 4), dim=-1)
-            el = torch.cat((lam, a, (1 - lam) * anchor), -1)
-            ident = qidentity((B, 1, self.kq), a.dtype, a.device)
-            x0 = torch.cat((torch.zeros_like(lam[:, :1]), ident, ident), -1)
-            q = prefix_scan(torch.cat((x0, el), 1), make_affine_quat_mul(qmul_mat))[:, 1:, ..., 5:9]
+            if fast:
+                q = hwc.reset_scan(a, lam, anchor)
+            else:
+                el = torch.cat((lam, a, (1 - lam) * anchor), -1)
+                ident = qidentity((B, 1, self.kq), a.dtype, a.device)
+                x0 = torch.cat((torch.zeros_like(lam[:, :1]), ident, ident), -1)
+                q = prefix_scan(torch.cat((x0, el), 1), make_affine_quat_mul(qmul_mat))[:, 1:, ..., 5:9]
         else:
-            q = prefix_scan(a, qmul_mat)
-        f = quad_features(q).flatten(2)
+            q = hwc.prefix_product(a) if fast else prefix_scan(a, qmul_mat)
+        f = (hwc.quad_features if fast else quad_features)(q).flatten(2)
         if self.ks:
             low = torch.cat((torch.ones_like(s[..., :1]), s), -1)
             f = (f.unsqueeze(-1) * low.unsqueeze(-2)).flatten(2)
@@ -226,7 +237,7 @@ class QuatMixer(nn.Module):
 
 
 class Layer(nn.Module):
-    def __init__(self, dim: int, mixer: str | None, planes: int, pure: bool = False):
+    def __init__(self, dim: int, mixer: str | None, planes: int, pure: bool = False, backend: str = "torch"):
         super().__init__()
         self.pure = pure
         if not pure:  # pure: no conv / attention, so the recurrent mixer is the only path across time
@@ -240,7 +251,7 @@ class Layer(nn.Module):
         if mixer == "complex":
             self.mixer = ComplexMixer(dim)
         elif mixer is not None:
-            self.mixer = QuatMixer(dim, mixer)
+            self.mixer = QuatMixer(dim, mixer, backend=backend)
         if self.mixer is not None:
             self.nm = nn.LayerNorm(dim)
 
@@ -254,12 +265,14 @@ class Layer(nn.Module):
 
 
 class ByteLM(nn.Module):
-    def __init__(self, variant: str, dim: int = 64, layers: int = 2, planes: int = 64):
+    def __init__(self, variant: str, dim: int = 64, layers: int = 2, planes: int = 64, backend: str = "torch"):
         super().__init__()
         cfg = VARIANTS[variant]
         self.emb = nn.Embedding(256, dim)
         self.ungs = UNGS(dim) if cfg["ungs"] else None
-        self.layers = nn.ModuleList(Layer(dim, cfg["mixer"], planes, cfg.get("pure", False)) for _ in range(layers))
+        self.layers = nn.ModuleList(
+            Layer(dim, cfg["mixer"], planes, cfg.get("pure", False), backend) for _ in range(layers)
+        )
         mixer = cfg["mixer"] or ""
         self.oracle = mixer.startswith("RH-oraclereset")
         self.token_local = mixer.endswith("-local")
