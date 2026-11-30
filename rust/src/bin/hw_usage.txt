@@ -1,0 +1,13 @@
+hw - HyperWorld Rust port
+
+  hw verify [--json] [--only e1..e8]
+      exact checks of the Python experiments (group tables, tracking certificates, qubit dictionary, ...)
+  hw bench [--quick] [--budget SECONDS] [--sections primitives,models,scaling,toolkit] [--threads N] [--out FILE]
+      throughput of the scan primitives and of full training steps (JSON on stdout, progress on stderr)
+  hw train --task A5_2 [--ks 0|1 (default 0 for A5, 1 for S5)] [--kq 1] [--dim 4|8] [--dtype f32|f64] [--seeds 5] [--seed0 0]
+           [--steps 4000] [--batch 256] [--lr 0.01] [--attempts 9] [--mode last|dense]
+           [--gens i0,i1,...] [--out FILE]
+      the A5 / S5 word-problem protocol of run_hyperworld_group.py (JSON on stdout and, with --out, in FILE).
+      --gens pins the generator element indices (e.g. those of hyperworld.tasks.parse_task) instead of this crate's own draw
+  hw info
+      build and CPU information

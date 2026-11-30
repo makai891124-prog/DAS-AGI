@@ -54,3 +54,5 @@ __pycache__/
 /dasmind/build/
 /native/build/
 /hyperworld/cuda/_build/
+/rust/target/
+/rust/target_*/

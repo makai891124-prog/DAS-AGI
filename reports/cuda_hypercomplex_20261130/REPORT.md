@@ -7,6 +7,9 @@ All numbers below were measured on **one Windows machine with an NVIDIA GeForce 
 
 下列数字均在 **一台 Windows + NVIDIA GeForce RTX 4070 Ti SUPER** 上测得，不是本目录其他报告使用的 Apple M4 Mac mini。原始结果在 [results/](./results/)，图在 [figures/](./figures/)，重现命令见第 10 节。
 
+> **Erratum (2026-12-02) / 勘误.** This report states that S5 "stays unsolved by every substrate (0/5)". A 20-seed re-run of the original protocol (R+H on S5_8, 4000 steps × up to 9 attempts) solves **3/20** seeds (13, 15, 19), and the Rust port solves 6/20 (Fisher p = 0.45 between the two); see [section 8 of the Rust-port report](../rust_port_20261202/REPORT.md). With a per-seed solve rate of 15 % the chance of seeing 0/5 is 44 %, so the 0/5 results below (R+H, SO(4), R+O) are small-sample outcomes and **do not show that S5 is unlearnable or that the substrates differ on it**; they are inconclusive. The A5 results and all throughput numbers are unaffected.
+> 本报告称"S5 对所有底座均未解（0/5）"。用原协议对 S5_8（R+H，4000 步 × 最多 9 次重启）做 20 个种子的复跑，解出 **3/20**（种子 13、15、19），Rust 版解出 6/20（两者 Fisher p=0.45），见 [Rust 报告第 8 节](../rust_port_20261202/REPORT.md)。单种子解出率 15% 时，5 个种子全失败的概率为 44%，所以下文 S5 的 0/5（R+H、SO(4)、R+O）只是小样本结果，**不能说明 S5 学不会，也不能说明各底座在 S5 上有差别**，应视为未定。A5 结果与所有吞吐数字不受影响。
+
 ---
 
 ## 0. Summary / 摘要
@@ -15,7 +18,7 @@ All numbers below were measured on **one Windows machine with an NVIDIA GeForce 
 |---|---|---|
 | Can a CUDA port raise training throughput? | **Yes.** Fused scan/exp/feature kernels give 1.9–6.1× more training tokens/s than the PyTorch ops on the same GPU in eager mode and 3.1–5.8× when both sides use CUDA graphs, and 35–108× more than the original CPU path (which mixes in the GPU and graph effects). Loss parity vs PyTorch: max \|Δloss\| ≤ 0.0011 (nats or bits/byte). | **能。** 同一块 GPU 上训练吞吐比 PyTorch 算子高 1.9–6.1 倍（eager），两侧都用 CUDA graph 时高 3.1–5.8 倍；比原 CPU 路径高 35–108 倍（含 GPU 与 graph 的贡献）；与 PyTorch 的损失差 ≤ 0.0011。 |
 | Does rebuilding the weights from quaternions give a new capability? | **No.** Quaternion / PHM / octonion-block weight layers save 43–51 % of the parameters of ByteLM M5 and lose a small but statistically detectable amount (answer accuracy −0.005 to −0.007, bits/byte −0.002 to −0.004, paired n = 5, 95 % CI excludes 0). No mode extrapolates beyond length 16. They were also 11–19 % slower in this naive implementation. | **没有新能力。** 四元数 / PHM / 八元数块权重省 43%–51% 参数，但精度略降且统计上可检出；没有一种能外推到长度 16 以外；朴素实现还慢 11%–19%。 |
-| Does an octonion substrate help? | **Not on the tasks tried.** Octonions are not associative, so the product scan used by the quaternion model is *wrong* for them (error up to 1.74); the correct substrate is a scan over 8×8 matrices. On A5 (length 256–1000) the octonion model reaches 0.988 test accuracy (3/5 seeds ≥ 0.99), the same as the quaternion model (0.991, 4/5). On S5 every model stays at chance (0/5). It costs 2.6–9.4× more per step than CUDA quaternions because it has no CUDA kernel yet. | **目前任务上没有收益。** 八元数不满足结合律，四元数模型的乘积扫描对它是错的（误差最高 1.74），正确做法是 8×8 矩阵扫描。A5 上与四元数持平，S5 上全部为随机水平；因尚无 CUDA 内核，每步比 CUDA 四元数慢 2.6–9.4 倍。 |
+| Does an octonion substrate help? | **Not on the tasks tried.** Octonions are not associative, so the product scan used by the quaternion model is *wrong* for them (error up to 1.74); the correct substrate is a scan over 8×8 matrices. On A5 (length 256–1000) the octonion model reaches 0.988 test accuracy (3/5 seeds ≥ 0.99), the same as the quaternion model (0.991, 4/5). On S5 every model stays at chance (0/5; small sample, see the erratum above). It costs 2.6–9.4× more per step than CUDA quaternions because it has no CUDA kernel yet. | **目前任务上没有收益。** 八元数不满足结合律，四元数模型的乘积扫描对它是错的（误差最高 1.74），正确做法是 8×8 矩阵扫描。A5 上与四元数持平，S5 上全部为随机水平；因尚无 CUDA 内核，每步比 CUDA 四元数慢 2.6–9.4 倍。 |
 | Does a two-sided SO(4) transition help? | **No** (A5: 0.979 vs 0.991, claim gate INCONCLUSIVE; S5 0/5). | **没有**（A5 持平略低；S5 0/5）。 |
 
 The one clear win is engineering (throughput). The hypercomplex weight and substrate changes are parameter-efficiency trade-offs and research probes, and the data do not support calling them capability improvements.
@@ -221,7 +224,7 @@ So the octonion substrate's transition group is SO(8) with the orbit of e₀ bei
 ![group tasks](./figures/group_tasks.png)
 
 - On A5 the octonion model matches the quaternion model within noise (claim gate INCONCLUSIVE: −0.004 [−0.021, +0.018]) with 3.3× the parameters.
-- On S5_8 it does **not** learn the group, although the group is representable in principle (the repository already has an exact hand-built R+H solution, see its hyperworld report). Test accuracy is at chance (1/120 ≈ 0.008), like the quaternion model and SO(4). This matches the original repository's 4000-step S5_8 result (0/3 seeds for R+H); that report found 1/3 seeds at 20,000 steps per attempt, a longer protocol that was **not** rerun here. Representability is not learnability: with 9 restarts × 4000 steps the optimiser did not find the embedding.
+- On S5_8 it does **not** learn the group, although the group is representable in principle (the repository already has an exact hand-built R+H solution, see its hyperworld report). Test accuracy is at chance (1/120 ≈ 0.008), like the quaternion model and SO(4). This matches the original repository's 4000-step S5_8 result (0/3 seeds for R+H); that report found 1/3 seeds at 20,000 steps per attempt, a longer protocol that was **not** rerun here. Representability is not learnability: with 9 restarts × 4000 steps these 5 seeds did not find the embedding. (Erratum: with 20 seeds the quaternion R+H model does solve S5_8 in about 15–30 % of seeds, so this 0/5 does not show that the optimiser cannot find it; the octonion model was not re-run on 20 seeds.)
 - Cost per training step at B = 256 (`analysis.json`):
 
 | model | T = 40 | T = 256 |
@@ -257,7 +260,7 @@ The PyTorch backend on the GPU is not better than CUDA, so the gap to the CPU re
 ## 8. Negative results and limitations / 负面结果与局限
 
 1. **No capability gain from any hypercomplex change** (weights, SO(4), octonions): section 4 shows a small, statistically detectable *loss*; sections 5–6 are INCONCLUSIVE.
-2. **S5 stays unsolved** by every substrate (0/5), as in the original repository.
+2. **S5 stays unsolved** by every substrate in these 5-seed runs (0/5), as in the original repository's 3-seed run. *Erratum:* this is a small-sample result; see the note at the top.
 3. **No extrapolation** past L16 on the streaming A5 task for any weight mode.
 4. **Weight modes are slower** here (11–19 % fewer bytes/s), most likely because they are not fused.
 5. **No octonion CUDA kernel**; the octonion numbers use the PyTorch matrix scan.

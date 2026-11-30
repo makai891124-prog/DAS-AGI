@@ -1,0 +1,352 @@
+﻿{
+  "checks": [
+    {
+      "detail": "order 8 centre 2 derived (2, false) classes 4 readout 1.414214 rotation 180.0 deg",
+      "experiment": "e1",
+      "name": "binary group Q8: order, centre, derived series, readout margin",
+      "pass": true,
+      "seconds": 0.0000817,
+      "values": {
+        "classes": 4.0,
+        "min_readout_dist": 1.4142135623730951,
+        "order": 8.0
+      }
+    },
+    {
+      "detail": "order 24 centre 2 derived (3, false) classes 12 readout 0.866025 rotation 120.0 deg",
+      "experiment": "e1",
+      "name": "binary group 2T: order, centre, derived series, readout margin",
+      "pass": true,
+      "seconds": 0.0000536,
+      "values": {
+        "classes": 12.0,
+        "min_readout_dist": 0.8660254037844386,
+        "order": 24.0
+      }
+    },
+    {
+      "detail": "order 48 centre 2 derived (4, false) classes 24 readout 0.790569 rotation 90.0 deg",
+      "experiment": "e1",
+      "name": "binary group 2O: order, centre, derived series, readout margin",
+      "pass": true,
+      "seconds": 0.0002339,
+      "values": {
+        "classes": 24.0,
+        "min_readout_dist": 0.7905694150420947,
+        "order": 48.0
+      }
+    },
+    {
+      "detail": "order 120 centre 2 derived (-1, true) classes 60 readout 0.587785 rotation 72.0 deg",
+      "experiment": "e1",
+      "name": "binary group 2I: order, centre, derived series, readout margin",
+      "pass": true,
+      "seconds": 0.0030424,
+      "values": {
+        "classes": 60.0,
+        "min_readout_dist": 0.587785252292473,
+        "order": 120.0
+      }
+    },
+    {
+      "detail": "order 24 centre 2 derived (2, false) classes 12 readout 0.559017 rotation 60.0 deg",
+      "experiment": "e1",
+      "name": "binary group Dic6: order, centre, derived series, readout margin",
+      "pass": true,
+      "seconds": 0.0000549,
+      "values": {
+        "classes": 12.0,
+        "min_readout_dist": 0.5590169943749472,
+        "order": 24.0
+      }
+    },
+    {
+      "detail": "order 120",
+      "experiment": "e1",
+      "name": "2I group axioms (inverse, identity, associativity on a lattice of triples)",
+      "pass": true,
+      "seconds": 0.0003734,
+      "values": {
+        "order": 120.0
+      }
+    },
+    {
+      "detail": "60 elements, 60 classes, 0 violations, lifts generate order 120",
+      "experiment": "e2",
+      "name": "A5 -> 2I/{+-1}: isomorphism exists, is onto, is a projective homomorphism",
+      "pass": true,
+      "seconds": 0.0010703,
+      "values": {
+        "violations": 0.0
+      }
+    },
+    {
+      "detail": "reachable pairs 120 bad 0 bound 7200 bfs depth 10; accuracy at T=8..4000: 1.000/1.000/1.000/1.000/1.000",
+      "experiment": "e2",
+      "name": "A5 certificate + exact tracking to T=4000, n_gens=2",
+      "pass": true,
+      "seconds": 0.0030713,
+      "values": {
+        "acc_T4000": 1.0,
+        "bad_pairs": 0.0,
+        "reachable_pairs": 120.0
+      }
+    },
+    {
+      "detail": "reachable pairs 120 bad 0 bound 7200 bfs depth 5; accuracy at T=8..4000: 1.000/1.000/1.000/1.000/1.000",
+      "experiment": "e2",
+      "name": "A5 certificate + exact tracking to T=4000, n_gens=4",
+      "pass": true,
+      "seconds": 0.0032513,
+      "values": {
+        "acc_T4000": 1.0,
+        "bad_pairs": 0.0,
+        "reachable_pairs": 120.0
+      }
+    },
+    {
+      "detail": "reachable pairs 120 bad 0 bound 7200 bfs depth 4; accuracy at T=8..4000: 1.000/1.000/1.000/1.000/1.000",
+      "experiment": "e2",
+      "name": "A5 certificate + exact tracking to T=4000, n_gens=8",
+      "pass": true,
+      "seconds": 0.0033471,
+      "values": {
+        "acc_T4000": 1.0,
+        "bad_pairs": 0.0,
+        "reachable_pairs": 120.0
+      }
+    },
+    {
+      "detail": "reachable pairs 120 bad 0 bound 7200 bfs depth 3; accuracy at T=8..4000: 1.000/1.000/1.000/1.000/1.000",
+      "experiment": "e2",
+      "name": "A5 certificate + exact tracking to T=4000, n_gens=16",
+      "pass": true,
+      "seconds": 0.0030898,
+      "values": {
+        "acc_T4000": 1.0,
+        "bad_pairs": 0.0,
+        "reachable_pairs": 120.0
+      }
+    },
+    {
+      "detail": "reachable pairs 120 bad 0 bound 7200 bfs depth 2; accuracy at T=8..4000: 1.000/1.000/1.000/1.000/1.000",
+      "experiment": "e2",
+      "name": "A5 certificate + exact tracking to T=4000, n_gens=32",
+      "pass": true,
+      "seconds": 0.0033961,
+      "values": {
+        "acc_T4000": 1.0,
+        "bad_pairs": 0.0,
+        "reachable_pairs": 120.0
+      }
+    },
+    {
+      "detail": "accuracy 1.000/0.733/0.245 (Python: 1.0/0.795/0.24)",
+      "experiment": "e2",
+      "name": "negative control: per-step noise 0.02 destroys tracking (T=8/64/256)",
+      "pass": true,
+      "seconds": 0.0048798,
+      "values": {
+        "acc_T256": 0.245,
+        "acc_T64": 0.7325,
+        "acc_T8": 1.0
+      }
+    },
+    {
+      "detail": "triples 240 bad 0 order 120 worst accuracy 1.000",
+      "experiment": "e2",
+      "name": "S5 two-layer network: certificate and exact tracking, n_gens=2",
+      "pass": true,
+      "seconds": 0.0056932,
+      "values": {
+        "worst_accuracy": 1.0
+      }
+    },
+    {
+      "detail": "triples 240 bad 0 order 120 worst accuracy 1.000",
+      "experiment": "e2",
+      "name": "S5 two-layer network: certificate and exact tracking, n_gens=8",
+      "pass": true,
+      "seconds": 0.0052639,
+      "values": {
+        "worst_accuracy": 1.0
+      }
+    },
+    {
+      "detail": "triples 240 bad 0 order 120 worst accuracy 1.000",
+      "experiment": "e2",
+      "name": "S5 two-layer network: certificate and exact tracking, n_gens=32",
+      "pass": true,
+      "seconds": 0.0054907,
+      "values": {
+        "worst_accuracy": 1.0
+      }
+    },
+    {
+      "detail": "6 groups checked, none has S5 as a quotient",
+      "experiment": "e2",
+      "name": "S5 is not a quotient of any binary polyhedral group (no single quaternion channel)",
+      "pass": true,
+      "seconds": 0.0020414,
+      "values": {
+        "groups": 6.0
+      }
+    },
+    {
+      "detail": "A5 T=8: 9 Parikh vectors, Bayes bound 0.171; S5 T=128: held-out 0.0157 (chance 0.0083)",
+      "experiment": "e3",
+      "name": "commutative (Parikh) channel ceiling for A5 and S5",
+      "pass": true,
+      "seconds": 0.0226577,
+      "values": {
+        "a5_bayes_bound": 0.17133333333333334,
+        "s5_held_out": 0.015666666666666666
+      }
+    },
+    {
+      "detail": "max |Bloch(matrix) - Bloch(quaternion)| = 1.11e-16",
+      "experiment": "e4",
+      "name": "unit quaternion = SU(2): Bloch vector agrees with the matrix picture",
+      "pass": true,
+      "seconds": 5e-6,
+      "values": {
+        "max_err": 1.1102230246251565e-16
+      }
+    },
+    {
+      "detail": "max entry error 1.11e-16",
+      "experiment": "e4",
+      "name": "quaternion product = SU(2) matrix product",
+      "pass": true,
+      "seconds": 4.3e-6,
+      "values": {
+        "max_err": 1.1102230246251565e-16
+      }
+    },
+    {
+      "detail": "max |P0 - (1+z)/2| = 2.22e-16",
+      "experiment": "e4",
+      "name": "Born rule is sign-invariant and equals (1 + z)/2",
+      "pass": true,
+      "seconds": 1.1e-6,
+      "values": {
+        "max_err": 2.220446049250313e-16
+      }
+    },
+    {
+      "detail": "order 48 classes 24 chord radius 0.3826834324 (2I: 0.3090169944)",
+      "experiment": "e4",
+      "name": "single-qubit Clifford group is the binary octahedral image: order 48, 24 classes, chord radii",
+      "pass": true,
+      "seconds": 0.0003763,
+      "values": {
+        "chord_radius_2i": 0.30901699437494723,
+        "chord_radius_clifford": 0.3826834323650896
+      }
+    },
+    {
+      "detail": "T* = 38.2685; first failure 40 ; max error / bound 1.000000",
+      "experiment": "e5",
+      "name": "horizon bound T* = r / chord(eps): worst-case coherent S^k noise saturates it",
+      "pass": true,
+      "seconds": 0.0005102,
+      "values": {
+        "bound_T": 38.26850268840418,
+        "max_err_over_bound": 0.9999999999999974,
+        "median_first_failure": 40.0
+      }
+    },
+    {
+      "detail": "min first failure 402 (>= 38), median 1488.5 , max error / bound 1.0000",
+      "experiment": "e5",
+      "name": "horizon bound is never violated by i.i.d. noise (and typical failure is diffusive, >> T*)",
+      "pass": true,
+      "seconds": 0.0007044,
+      "values": {
+        "max_err_over_bound": 1.0000000000000024,
+        "median_first_failure": 1488.5,
+        "min_first_failure": 402.0
+      }
+    },
+    {
+      "detail": "0 wrong boundaries",
+      "experiment": "e6",
+      "name": "chunk snapping is exact within the theory guarantee (chunk 8/16/32, i.i.d. and worst case)",
+      "pass": true,
+      "seconds": 0.0050102,
+      "values": {
+        "wrong_boundaries": 0.0
+      }
+    },
+    {
+      "detail": "wrong boundaries per chunk 64:6144 128:2048 256:1536 512:768 1024:384 4096:0 ; i.i.d. chunk 1024: 435",
+      "experiment": "e6",
+      "name": "coherent-noise chunk counts beyond the guarantee equal the Python counts exactly (T = 2^16, B = 8)",
+      "pass": true,
+      "seconds": 0.01816,
+      "values": {
+        "iid_chunk1024_wrong": 435.0
+      }
+    },
+    {
+      "detail": "f = 0.999167; max |measured - theory| over m <= 512 = 0.0054",
+      "experiment": "e7",
+      "name": "randomized benchmarking: 2P0 - 1 follows the depolarising decay f^(m+1) (float32 scan)",
+      "pass": true,
+      "seconds": 0.0605258,
+      "values": {
+        "f": 0.9991668402633108,
+        "max_dev": 0.005444021385649922
+      }
+    },
+    {
+      "detail": "max deviation 2.33e-6",
+      "experiment": "e7",
+      "name": "float32 and float64 scans give the same survival curve",
+      "pass": true,
+      "seconds": 0.0095537,
+      "values": {
+        "max_dev": 2.3331520726532773e-6
+      }
+    },
+    {
+      "detail": "sizes L=2..9 [10, 22, 45, 83, 150, 246, 378, 564]; L=30: 884684",
+      "experiment": "e8",
+      "name": "Clifford+T epsilon-net sizes by word length (H, T, Tdg) equal the Python enumeration",
+      "pass": true,
+      "seconds": 0.1484946,
+      "values": {
+        "size_L30": 884684.0
+      }
+    },
+    {
+      "detail": "mean error 1.452 deg (Python 1.467); f32/f64 max difference 0.0058 deg",
+      "experiment": "e8",
+      "name": "nearest-element search over the L=30 net: mean error 1.2-1.75 deg, float32 equals float64",
+      "pass": true,
+      "seconds": 0.0471607,
+      "values": {
+        "f32_f64_dev_deg": 0.005792390318722196,
+        "mean_error_deg": 1.4521706924520048
+      }
+    }
+  ],
+  "env": {
+    "arch": "x86_64",
+    "crate": "0.4.0",
+    "debug_assertions": false,
+    "logical_cpus": 24,
+    "os": "windows",
+    "rayon_threads": 24,
+    "target_features": {
+      "avx": false,
+      "avx2": false,
+      "avx512f": false,
+      "fma": false,
+      "sse2": true
+    }
+  },
+  "failed": 0,
+  "passed": 30,
+  "total_seconds": 0.3586397
+}

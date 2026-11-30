@@ -1,0 +1,77 @@
+{
+  "dim": 4,
+  "dtype": "f32",
+  "env": {
+    "arch": "x86_64",
+    "crate": "0.4.0",
+    "debug_assertions": false,
+    "logical_cpus": 24,
+    "os": "windows",
+    "rayon_threads": 24,
+    "target_features": {
+      "avx": false,
+      "avx2": false,
+      "avx512f": false,
+      "fma": false,
+      "sse2": true
+    }
+  },
+  "mean_test": 0.3268229166666667,
+  "mean_val": 0.3444010416666667,
+  "mode": "last",
+  "runs": [
+    {
+      "attempts": 2,
+      "dim": 4,
+      "lr": 0.01,
+      "model": "R+H",
+      "params": 2587,
+      "seconds": 0.5375802,
+      "seed": 0,
+      "steps_per_attempt": 4000,
+      "steps_run": 4000,
+      "task": "S5_8",
+      "test_256_1000": 0.001953125,
+      "threads": 24,
+      "train_seconds": 0.509483600000001,
+      "train_tokens": 5785135,
+      "val_40_256": 0.017578125
+    },
+    {
+      "attempts": 2,
+      "dim": 4,
+      "lr": 0.01,
+      "model": "R+H",
+      "params": 2587,
+      "seconds": 0.376272,
+      "seed": 1,
+      "steps_per_attempt": 4000,
+      "steps_run": 3250,
+      "task": "S5_8",
+      "test_256_1000": 0.966796875,
+      "threads": 24,
+      "train_seconds": 0.3557075999999996,
+      "train_tokens": 4172487,
+      "val_40_256": 1.0
+    },
+    {
+      "attempts": 2,
+      "dim": 4,
+      "lr": 0.01,
+      "model": "R+H",
+      "params": 2587,
+      "seconds": 0.487543,
+      "seed": 2,
+      "steps_per_attempt": 4000,
+      "steps_run": 4000,
+      "task": "S5_8",
+      "test_256_1000": 0.01171875,
+      "threads": 24,
+      "train_seconds": 0.4613397000000003,
+      "train_tokens": 5784808,
+      "val_40_256": 0.015625
+    }
+  ],
+  "task": "S5_8",
+  "total_seconds": 1.4046191000000001
+}
