@@ -1,0 +1,59 @@
+{
+ "what": "original H2Q-Transformer main.py, unchanged model, fp16 autocast + GradScaler, B=24 T=128",
+ "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+ "torch": "2.5.1+cu121",
+ "params": 1127968,
+ "params_by_module": {
+  "pos_emb": 98304,
+  "structure_bank": 288,
+  "token_emb": 196608,
+  "layers": 635904,
+  "head": 196864
+ },
+ "steps": 400,
+ "ms_per_step": 409.6742344768963,
+ "tokens_per_s": 7498.64097243647,
+ "peak_vram_gb": 0.45676708221435547,
+ "train_loss_first": 21.3154296875,
+ "train_loss_mean_last50": 4.6919095325469975,
+ "val": [
+  [
+   1,
+   21.674243927001953
+  ],
+  [
+   100,
+   5.304069519042969
+  ],
+  [
+   200,
+   4.860468864440918
+  ],
+  [
+   300,
+   4.719764232635498
+  ],
+  [
+   400,
+   4.622633934020996
+  ]
+ ],
+ "config": {
+  "dim": 768,
+  "factor_size": 32,
+  "fixed_rank": 8,
+  "depth": 12,
+  "seq_len": 128,
+  "batch_size": 24,
+  "grad_accum_steps": 1,
+  "lr": 0.0006,
+  "weight_decay": 0.02,
+  "dropout_rate": 0.1,
+  "eval_interval": 200,
+  "axiom_lambda": 0.1,
+  "total_iters": 200000,
+  "checkpoint_path": "h2q_unicode.pt",
+  "best_model_path": "h2q_unicode_best.pt",
+  "data_dir": "data_wikitext"
+ }
+}

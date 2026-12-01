@@ -1,0 +1,67 @@
+{
+ "tag": "heads_gate_component",
+ "model": "h2q",
+ "args": {
+  "model": "h2q",
+  "orig": "D:\\manhua\\H2Q-Transformer",
+  "data": "D:\\manhua\\H2Q-Transformer\\data_wikitext",
+  "dim": 768,
+  "factor": 32,
+  "rank": 8,
+  "depth": 12,
+  "heads": 8,
+  "seq": 128,
+  "batch": 24,
+  "lr": 0.0006,
+  "wd": 0.02,
+  "dropout": 0.1,
+  "axiom": 0.1,
+  "linear": "dense",
+  "structure": "hamilton",
+  "layout": "heads",
+  "gate": "component",
+  "no_shared_bank": false,
+  "no_sdpa": false,
+  "checkpoint": false,
+  "mixer": "attn",
+  "scan_quats": 8,
+  "scan_backend": "torch",
+  "no_pos": false,
+  "rounds": 1,
+  "amp": "fp16",
+  "tf32": "on",
+  "fused_opt": true,
+  "steps": 2000,
+  "eval_batches": 40,
+  "seed": 0,
+  "tag": "heads_gate_component",
+  "out": "D:\\manhua\\DAS-AGI\\reports\\h2q_cell_20261202\\results\\ablation\\heads_gate_component_s0.json"
+ },
+ "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+ "torch": "2.5.1+cu121",
+ "params": 1127968,
+ "ms_per_step": 39.82129510294533,
+ "tokens_per_s": 77144.65318263303,
+ "peak_vram_gb": 0.6554417610168457,
+ "val_bpb": 3.1211567810812144,
+ "val_curve_bpb": [
+  [
+   500,
+   3.746583592143258
+  ],
+  [
+   1000,
+   3.5557771993678036
+  ],
+  [
+   1500,
+   3.368693775229504
+  ],
+  [
+   2000,
+   3.1211567810812144
+  ]
+ ],
+ "train_loss_last50": 3.3797525548934937,
+ "finite": true
+}

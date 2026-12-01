@@ -1,0 +1,410 @@
+[
+ {
+  "tag": "attn_heads_T128",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 1127968,
+  "ms_per_step": 29.574617211862158,
+  "tokens_per_s": 103872.85752485898,
+  "peak_vram_gb": 0.6554417610168457,
+  "val_bpb": 3.9832755581081876,
+  "val_curve_bpb": [
+   [
+    50,
+    5.296951966042286
+   ],
+   [
+    100,
+    4.343485481121052
+   ],
+   [
+    150,
+    4.163558091701636
+   ],
+   [
+    200,
+    3.9832755581081876
+   ]
+  ],
+  "train_loss_last50": 5.151572895050049,
+  "finite": true,
+  "mixer": "attn_heads",
+  "seq": 128,
+  "batch": 24
+ },
+ {
+  "tag": "attn_heads_T1024",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 1816096,
+  "ms_per_step": 40.33213999096511,
+  "tokens_per_s": 203113.4475342768,
+  "peak_vram_gb": 1.4796953201293945,
+  "val_bpb": 4.027166734486932,
+  "val_curve_bpb": [
+   [
+    50,
+    6.601903178150161
+   ],
+   [
+    100,
+    4.83716099249214
+   ],
+   [
+    150,
+    4.135710660873929
+   ],
+   [
+    200,
+    4.027166734486932
+   ]
+  ],
+  "train_loss_last50": 5.116938228607178,
+  "finite": true,
+  "mixer": "attn_heads",
+  "seq": 1024,
+  "batch": 8
+ },
+ {
+  "tag": "qscan_cuda_T128",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 1303360,
+  "ms_per_step": 37.19171832522584,
+  "tokens_per_s": 82599.03382620451,
+  "peak_vram_gb": 0.5103840827941895,
+  "val_bpb": 3.768398714293686,
+  "val_curve_bpb": [
+   [
+    50,
+    4.820718075208449
+   ],
+   [
+    100,
+    4.045780416789814
+   ],
+   [
+    150,
+    3.820623138037337
+   ],
+   [
+    200,
+    3.768398714293686
+   ]
+  ],
+  "train_loss_last50": 3.8407760286331176,
+  "finite": true,
+  "mixer": "qscan_cuda",
+  "seq": 128,
+  "batch": 24
+ },
+ {
+  "tag": "qscan_cuda_T1024",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 1991488,
+  "ms_per_step": 36.09727832954377,
+  "tokens_per_s": 226942.3175124887,
+  "peak_vram_gb": 1.1413006782531738,
+  "val_bpb": 4.203382566318078,
+  "val_curve_bpb": [
+   [
+    50,
+    5.512714004560778
+   ],
+   [
+    100,
+    4.234521401117997
+   ],
+   [
+    150,
+    4.012434184666072
+   ],
+   [
+    200,
+    4.203382566318078
+   ]
+  ],
+  "train_loss_last50": 3.8550977754592894,
+  "finite": true,
+  "mixer": "qscan_cuda",
+  "seq": 1024,
+  "batch": 8
+ },
+ {
+  "tag": "both_cuda_T128",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 1612096,
+  "ms_per_step": 51.2476611106346,
+  "tokens_per_s": 59944.19907999503,
+  "peak_vram_gb": 0.7364397048950195,
+  "val_bpb": 4.046814548469452,
+  "val_curve_bpb": [
+   [
+    50,
+    6.163252484026723
+   ],
+   [
+    100,
+    4.765273620292693
+   ],
+   [
+    150,
+    4.344591673531401
+   ],
+   [
+    200,
+    4.046814548469452
+   ]
+  ],
+  "train_loss_last50": 5.259307804107666,
+  "finite": true,
+  "mixer": "both_cuda",
+  "seq": 128,
+  "batch": 24
+ },
+ {
+  "tag": "both_cuda_T1024",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 2300224,
+  "ms_per_step": 49.96350278508746,
+  "tokens_per_s": 163959.68143460623,
+  "peak_vram_gb": 1.690720558166504,
+  "val_bpb": 4.50384726426506,
+  "val_curve_bpb": [
+   [
+    50,
+    6.7056623752075035
+   ],
+   [
+    100,
+    5.42579311290146
+   ],
+   [
+    150,
+    5.073347002696496
+   ],
+   [
+    200,
+    4.50384726426506
+   ]
+  ],
+  "train_loss_last50": 5.513905353546143,
+  "finite": true,
+  "mixer": "both_cuda",
+  "seq": 1024,
+  "batch": 8
+ },
+ {
+  "tag": "qscan_torch_T128",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 1303360,
+  "ms_per_step": 90.3166366702256,
+  "tokens_per_s": 34013.66695282107,
+  "peak_vram_gb": 0.6643362045288086,
+  "val_bpb": 3.731891269064434,
+  "val_curve_bpb": [
+   [
+    50,
+    4.786114477924248
+   ],
+   [
+    100,
+    4.020569308017184
+   ],
+   [
+    150,
+    3.7759571798164555
+   ],
+   [
+    200,
+    3.731891269064434
+   ]
+  ],
+  "train_loss_last50": 3.8194688987731933,
+  "finite": true,
+  "mixer": "qscan_torch",
+  "seq": 128,
+  "batch": 24
+ },
+ {
+  "tag": "qscan_torch_T1024",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 1991488,
+  "ms_per_step": 111.89313444645248,
+  "tokens_per_s": 73212.71354606979,
+  "peak_vram_gb": 1.6727275848388672,
+  "val_bpb": 3.9260614017150535,
+  "val_curve_bpb": [
+   [
+    50,
+    5.388134759772635
+   ],
+   [
+    100,
+    4.263424117491397
+   ],
+   [
+    150,
+    4.042948206495406
+   ],
+   [
+    200,
+    3.9260614017150535
+   ]
+  ],
+  "train_loss_last50": 3.880348677635193,
+  "finite": true,
+  "mixer": "qscan_torch",
+  "seq": 1024,
+  "batch": 8
+ },
+ {
+  "tag": "both_torch_T128",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 1612096,
+  "ms_per_step": 104.85291777359735,
+  "tokens_per_s": 29298.18325736234,
+  "peak_vram_gb": 0.8713631629943848,
+  "val_bpb": 4.06122170711488,
+  "val_curve_bpb": [
+   [
+    50,
+    5.818636399950241
+   ],
+   [
+    100,
+    4.809246144465296
+   ],
+   [
+    150,
+    4.298980498661377
+   ],
+   [
+    200,
+    4.06122170711488
+   ]
+  ],
+  "train_loss_last50": 5.23585202217102,
+  "finite": true,
+  "mixer": "both_torch",
+  "seq": 128,
+  "batch": 24
+ },
+ {
+  "tag": "both_torch_T1024",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 2300224,
+  "ms_per_step": 131.6076094349329,
+  "tokens_per_s": 62245.64092587779,
+  "peak_vram_gb": 2.221876621246338,
+  "val_bpb": 4.23584773132145,
+  "val_curve_bpb": [
+   [
+    50,
+    6.471053961859512
+   ],
+   [
+    100,
+    5.063758797928244
+   ],
+   [
+    150,
+    4.59743798709014
+   ],
+   [
+    200,
+    4.23584773132145
+   ]
+  ],
+  "train_loss_last50": 5.358342885971069,
+  "finite": true,
+  "mixer": "both_torch",
+  "seq": 1024,
+  "batch": 8
+ },
+ {
+  "tag": "hscan_torch_T128",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 2054560,
+  "ms_per_step": 82.87016611106486,
+  "tokens_per_s": 37070.035504488085,
+  "peak_vram_gb": 0.9339361190795898,
+  "val_bpb": 3.931990159638247,
+  "val_curve_bpb": [
+   [
+    50,
+    6.258315550325839
+   ],
+   [
+    100,
+    4.3204987959546814
+   ],
+   [
+    150,
+    3.9370717310232908
+   ],
+   [
+    200,
+    3.931990159638247
+   ]
+  ],
+  "train_loss_last50": 3.932661395072937,
+  "finite": true,
+  "mixer": "hscan_torch",
+  "seq": 128,
+  "batch": 24
+ },
+ {
+  "tag": "hscan_torch_T1024",
+  "model": "h2q",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "torch": "2.5.1+cu121",
+  "params": 2054560,
+  "ms_per_step": 185.77866721898317,
+  "tokens_per_s": 44095.48266563798,
+  "peak_vram_gb": 2.4607410430908203,
+  "val_bpb": 5.342787578271685,
+  "val_curve_bpb": [
+   [
+    50,
+    19.50433367241923
+   ],
+   [
+    100,
+    12.651029350925532
+   ],
+   [
+    150,
+    8.371477388366824
+   ],
+   [
+    200,
+    5.342787578271685
+   ]
+  ],
+  "train_loss_last50": 5.733906602859497,
+  "finite": true,
+  "mixer": "hscan_torch",
+  "seq": 1024,
+  "batch": 8
+ }
+]

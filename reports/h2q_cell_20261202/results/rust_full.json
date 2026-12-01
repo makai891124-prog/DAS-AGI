@@ -1,0 +1,157 @@
+[
+ {
+  "batch": 24,
+  "config": "Cfg { vocab: 256, dim: 768, factor: 32, rank: 8, depth: 12, seq: 128, heads: 8, structure: Hamilton, layout: Orig, gate: Adjacent, shared_bank: true, axiom: 0.1, mixer: Attn, scan_quats: 8, pos: true, house_k: 4, house_gate: true }",
+  "env": {
+   "arch": "x86_64",
+   "crate": "0.4.0",
+   "debug_assertions": false,
+   "logical_cpus": 24,
+   "os": "windows",
+   "rayon_threads": 24,
+   "target_features": {
+    "avx": false,
+    "avx2": false,
+    "avx512f": false,
+    "fma": false,
+    "sse2": true
+   }
+  },
+  "instances": 1,
+  "ms_per_step_slowest_instance": 829.2340499999999,
+  "params_per_instance": 1127968,
+  "peak_rss_mb": 296.38656,
+  "seq": 128,
+  "steps": 2,
+  "threads_per_instance": 24,
+  "threads_total": 24,
+  "tokens_per_s_aggregate": 3704.6235619485237,
+  "tokens_per_s_per_instance": 3704.6235619485237,
+  "wall_s": 1.6584681,
+  "mixer": "attn"
+ },
+ {
+  "batch": 24,
+  "config": "Cfg { vocab: 256, dim: 768, factor: 32, rank: 8, depth: 12, seq: 128, heads: 8, structure: Hamilton, layout: Orig, gate: Adjacent, shared_bank: true, axiom: 0.1, mixer: Attn, scan_quats: 8, pos: true, house_k: 4, house_gate: true }",
+  "env": {
+   "arch": "x86_64",
+   "crate": "0.4.0",
+   "debug_assertions": false,
+   "logical_cpus": 24,
+   "os": "windows",
+   "rayon_threads": 24,
+   "target_features": {
+    "avx": false,
+    "avx2": false,
+    "avx512f": false,
+    "fma": false,
+    "sse2": true
+   }
+  },
+  "instances": 2,
+  "ms_per_step_slowest_instance": 1283.3181,
+  "params_per_instance": 1127968,
+  "peak_rss_mb": 545.562624,
+  "seq": 128,
+  "steps": 2,
+  "threads_per_instance": 12,
+  "threads_total": 24,
+  "tokens_per_s_aggregate": 4787.589296839185,
+  "tokens_per_s_per_instance": 2393.7946484195927,
+  "wall_s": 2.5666362,
+  "mixer": "attn"
+ },
+ {
+  "batch": 24,
+  "config": "Cfg { vocab: 256, dim: 768, factor: 32, rank: 8, depth: 12, seq: 128, heads: 8, structure: Hamilton, layout: Orig, gate: Adjacent, shared_bank: true, axiom: 0.1, mixer: Attn, scan_quats: 8, pos: true, house_k: 4, house_gate: true }",
+  "env": {
+   "arch": "x86_64",
+   "crate": "0.4.0",
+   "debug_assertions": false,
+   "logical_cpus": 24,
+   "os": "windows",
+   "rayon_threads": 24,
+   "target_features": {
+    "avx": false,
+    "avx2": false,
+    "avx512f": false,
+    "fma": false,
+    "sse2": true
+   }
+  },
+  "instances": 4,
+  "ms_per_step_slowest_instance": 2110.2198,
+  "params_per_instance": 1127968,
+  "peak_rss_mb": 1054.789632,
+  "seq": 128,
+  "steps": 2,
+  "threads_per_instance": 6,
+  "threads_total": 24,
+  "tokens_per_s_aggregate": 5823.090087582346,
+  "tokens_per_s_per_instance": 1455.7725218955866,
+  "wall_s": 4.2204396,
+  "mixer": "attn"
+ },
+ {
+  "batch": 24,
+  "config": "Cfg { vocab: 256, dim: 768, factor: 32, rank: 8, depth: 12, seq: 128, heads: 8, structure: Hamilton, layout: Orig, gate: Adjacent, shared_bank: true, axiom: 0.1, mixer: Attn, scan_quats: 8, pos: true, house_k: 4, house_gate: true }",
+  "env": {
+   "arch": "x86_64",
+   "crate": "0.4.0",
+   "debug_assertions": false,
+   "logical_cpus": 24,
+   "os": "windows",
+   "rayon_threads": 24,
+   "target_features": {
+    "avx": false,
+    "avx2": false,
+    "avx512f": false,
+    "fma": false,
+    "sse2": true
+   }
+  },
+  "instances": 8,
+  "ms_per_step_slowest_instance": 3937.11355,
+  "params_per_instance": 1127968,
+  "peak_rss_mb": 2064.347136,
+  "seq": 128,
+  "steps": 2,
+  "threads_per_instance": 3,
+  "threads_total": 24,
+  "tokens_per_s_aggregate": 6242.136450446038,
+  "tokens_per_s_per_instance": 780.2670563057547,
+  "wall_s": 7.8742271,
+  "mixer": "attn"
+ },
+ {
+  "batch": 24,
+  "config": "Cfg { vocab: 256, dim: 768, factor: 32, rank: 8, depth: 12, seq: 128, heads: 8, structure: Hamilton, layout: Orig, gate: Adjacent, shared_bank: true, axiom: 0.1, mixer: Attn, scan_quats: 8, pos: true, house_k: 4, house_gate: true }",
+  "env": {
+   "arch": "x86_64",
+   "crate": "0.4.0",
+   "debug_assertions": false,
+   "logical_cpus": 24,
+   "os": "windows",
+   "rayon_threads": 24,
+   "target_features": {
+    "avx": false,
+    "avx2": false,
+    "avx512f": false,
+    "fma": false,
+    "sse2": true
+   }
+  },
+  "instances": 24,
+  "ms_per_step_slowest_instance": 10218.3623,
+  "params_per_instance": 1127968,
+  "peak_rss_mb": 6016.073728,
+  "seq": 128,
+  "steps": 2,
+  "threads_per_instance": 1,
+  "threads_total": 24,
+  "tokens_per_s_aggregate": 7215.246223947255,
+  "tokens_per_s_per_instance": 300.6352593311356,
+  "wall_s": 20.4367246,
+  "mixer": "attn"
+ }
+]

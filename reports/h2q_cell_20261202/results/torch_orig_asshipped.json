@@ -1,0 +1,62 @@
+{
+ "tag": "orig_asshipped",
+ "model": "orig",
+ "args": {
+  "model": "orig",
+  "orig": "D:\\manhua\\H2Q-Transformer",
+  "data": "D:\\manhua\\H2Q-Transformer\\data_wikitext",
+  "dim": 768,
+  "factor": 32,
+  "rank": 8,
+  "depth": 12,
+  "heads": 8,
+  "seq": 128,
+  "batch": 24,
+  "lr": 0.0006,
+  "wd": 0.02,
+  "dropout": 0.1,
+  "axiom": 0.1,
+  "linear": "dense",
+  "structure": "hamilton",
+  "layout": "orig",
+  "gate": "adjacent",
+  "no_shared_bank": false,
+  "no_sdpa": false,
+  "checkpoint": false,
+  "amp": "fp16",
+  "tf32": "on",
+  "fused_opt": false,
+  "steps": 400,
+  "eval_batches": 40,
+  "seed": 0,
+  "tag": "orig_asshipped",
+  "out": "reports\\h2q_cell_20261202\\results\\torch_orig_asshipped.json"
+ },
+ "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+ "torch": "2.5.1+cu121",
+ "params": 1127968,
+ "ms_per_step": 467.02057657346717,
+ "tokens_per_s": 6577.868629556502,
+ "peak_vram_gb": 0.45676660537719727,
+ "val_bpb": 3.6342182800471496,
+ "val_curve_bpb": [
+  [
+   100,
+   4.483644763237845
+  ],
+  [
+   200,
+   3.8828580527501693
+  ],
+  [
+   300,
+   3.759189017542585
+  ],
+  [
+   400,
+   3.6342182800471496
+  ]
+ ],
+ "train_loss_last50": 4.696860141754151,
+ "finite": true
+}

@@ -8,6 +8,7 @@
 pub mod bench;
 pub mod capi;
 pub mod group;
+pub mod h2q;
 pub mod hc;
 pub mod model;
 pub mod qubit;

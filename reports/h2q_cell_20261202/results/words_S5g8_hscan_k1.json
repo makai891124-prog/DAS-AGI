@@ -1,0 +1,66 @@
+{
+  "config": "Cfg { vocab: 256, dim: 128, factor: 4, rank: 4, depth: 2, seq: 128, heads: 4, structure: Hamilton, layout: Orig, gate: Adjacent, shared_bank: true, axiom: 0.1, mixer: HScan, scan_quats: 8, pos: false, house_k: 4, house_gate: true }",
+  "env": {
+    "arch": "x86_64",
+    "crate": "0.4.0",
+    "debug_assertions": false,
+    "logical_cpus": 24,
+    "os": "windows",
+    "rayon_threads": 24,
+    "target_features": {
+      "avx": false,
+      "avx2": false,
+      "avx512f": false,
+      "fma": false,
+      "sse2": true
+    }
+  },
+  "eval_lens": [
+    32,
+    128,
+    512
+  ],
+  "instances": 1,
+  "instances_detail": [
+    {
+      "acc": [
+        {
+          "all": 0.337158203125,
+          "last": 0.0546875,
+          "len": 32
+        },
+        {
+          "all": 0.1077880859375,
+          "last": 0.0078125,
+          "len": 128
+        },
+        {
+          "all": 0.035614013671875,
+          "last": 0.0078125,
+          "len": 512
+        }
+      ],
+      "fingerprint": "ad613d0bb382405f",
+      "params": 69688,
+      "seconds": 28.5051956,
+      "seed": 0,
+      "steps": 6000,
+      "train_ce": 0.3897851314395666
+    }
+  ],
+  "max_test_acc": 0.0078125,
+  "mean_test_acc": 0.0078125,
+  "min_test_acc": 0.0078125,
+  "opts": "WordOpts { steps: 6000, batch: 32, len: 32, lr: 0.003, wd: 0.0, clip: 1.0, stop_acc: 0.999, stop_len: 0, check_every: 100, curriculum: 4, advance_acc: 0.97 }",
+  "peak_rss_mb": 333.758464,
+  "select_len": 128,
+  "selected_instance_seed": 0,
+  "selected_test_acc": 0.0078125,
+  "solved_ge_0.99": 0,
+  "sum_instance_s": 28.5051956,
+  "task": "S5",
+  "test_len": 512,
+  "threads_per_instance": 1,
+  "total_seconds": 29.1397798,
+  "wall_s": 29.1395423
+}

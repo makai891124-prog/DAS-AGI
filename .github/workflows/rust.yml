@@ -2,7 +2,7 @@ name: rust
 
 on:
   push:
-    branches: [main, "feature/rust-port"]
+    branches: [main, "feature/rust-port", "feature/h2q-cell"]
     paths: ["rust/**", ".github/workflows/rust.yml"]
   pull_request:
     paths: ["rust/**", ".github/workflows/rust.yml"]
@@ -30,3 +30,5 @@ jobs:
       - run: cargo test --release
       - name: Self-verification of the exact experiments (e1-e8)
         run: cargo run --release --bin hw -- verify
+      - name: Self-verification of the H2Q cell network (h1-h10, goldens from the original main.py)
+        run: cargo run --release --bin hw -- h2q-verify

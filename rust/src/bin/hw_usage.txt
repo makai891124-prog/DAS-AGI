@@ -11,3 +11,28 @@ hw - HyperWorld Rust port
       --gens pins the generator element indices (e.g. those of hyperworld.tasks.parse_task) instead of this crate's own draw
   hw info
       build and CPU information
+
+H2Q cell network (rust/src/h2q, the H2Q-Transformer core ported to Rust; see reports/h2q_cell_20261202/REPORT.md)
+  hw h2q-verify [--json] [--only h1..h10]
+      exact checks: goldens from the ORIGINAL main.py in f64, finite-difference gradients, reversible-block exactness,
+      scan-mixer norm drift, parallel-instance isolation, exact S5 tracking by the Householder scan
+  hw h2q-bench [--batch 24] [--steps 5] [--warm 2] [--dtype f32|f64] [--mem store|rev] [--sweep-threads 1,2,4,...] [--out FILE]
+      one training step (forward + backward) of the model: ms/step, tokens/s, peak RSS
+  hw h2q-train --data TRAIN --valid VALID [--steps N] [--batch 24] [--lr 6e-4] [--wd 0.02] [--seed 0] [--mem store|rev] [--out FILE]
+      byte-level language-model training (raw files) and validation bits per byte
+  hw h2q-par-bench [--instances K] [--threads-per N] [--batch 24] [--steps 6] [--warm 2] [--mem store|rev] [--out FILE]
+      K independent training instances at once (one private thread pool each): aggregate and per-instance tokens/s
+  hw h2q-words --task A5|S5 [--gens 2] [--gens-seed 0] [--instances K] [--threads-per N] [--seed S] [--steps 3000] [--batch 32] [--len 32] [--lr 3e-3]
+               [--stop-acc 0.999] [--stop-len L] [--curriculum START] [--advance-acc 0.97] [--eval-lens 32,128,512] [--eval-batch 128] [--out FILE]
+      K parallel word-problem trainers (seeds S..S+K-1), dense per-prefix supervision; the instance is selected on the
+      second-longest evaluation length and reported on the longest.  Evaluation memory scales with eval-batch x longest length.
+      --stop-acc stops an instance once its last-position accuracy reaches that value (0 = train all steps); the test uses words
+      of the training length unless --stop-len gives a longer one.  Stopping at the training length can be premature for A5:
+      the instance reaches that accuracy before it extrapolates to much longer words (see the report); use --stop-acc 0
+      or a longer --stop-len.
+      --curriculum START trains on words of length START and doubles it (up to --len) whenever the last-position accuracy
+      at the current length reaches --advance-acc
+  model flags (all h2q-* commands): --vocab --dim --factor --rank --depth --seq --heads --axiom
+      --structure hamilton|free|dense  --layout orig|heads  --gate adjacent|component|none  --per-layer-bank
+      --mixer attn|qscan|both|hscan  --scan-quats Q  --pos | --no-pos
+      --house-k K  --no-house-gate     (hscan: reflections per token; drop the per-reflection on/off gate)

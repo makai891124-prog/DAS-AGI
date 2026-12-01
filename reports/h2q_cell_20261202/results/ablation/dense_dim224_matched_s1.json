@@ -1,0 +1,67 @@
+{
+ "tag": "dense_dim224_matched",
+ "model": "h2q",
+ "args": {
+  "model": "h2q",
+  "orig": "D:\\manhua\\H2Q-Transformer",
+  "data": "D:\\manhua\\H2Q-Transformer\\data_wikitext",
+  "dim": 224,
+  "factor": 4,
+  "rank": 8,
+  "depth": 12,
+  "heads": 4,
+  "seq": 128,
+  "batch": 24,
+  "lr": 0.0006,
+  "wd": 0.02,
+  "dropout": 0.1,
+  "axiom": 0.1,
+  "linear": "dense",
+  "structure": "dense",
+  "layout": "heads",
+  "gate": "adjacent",
+  "no_shared_bank": false,
+  "no_sdpa": false,
+  "checkpoint": false,
+  "mixer": "attn",
+  "scan_quats": 8,
+  "scan_backend": "torch",
+  "no_pos": false,
+  "rounds": 1,
+  "amp": "fp16",
+  "tf32": "on",
+  "fused_opt": true,
+  "steps": 2000,
+  "eval_batches": 40,
+  "seed": 1,
+  "tag": "dense_dim224_matched",
+  "out": "D:\\manhua\\DAS-AGI\\reports\\h2q_cell_20261202\\results\\ablation\\dense_dim224_matched_s1.json"
+ },
+ "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+ "torch": "2.5.1+cu121",
+ "params": 1060224,
+ "ms_per_step": 116.33577525340529,
+ "tokens_per_s": 26406.322503189567,
+ "peak_vram_gb": 0.39061880111694336,
+ "val_bpb": 2.6020597874593943,
+ "val_curve_bpb": [
+  [
+   500,
+   3.4442953105543825
+  ],
+  [
+   1000,
+   3.0507101419445757
+  ],
+  [
+   1500,
+   2.760520887139127
+  ],
+  [
+   2000,
+   2.6020597874593943
+  ]
+ ],
+ "train_loss_last50": 1.8027094507217407,
+ "finite": true
+}
