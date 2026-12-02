@@ -1,0 +1,1047 @@
+{
+  "suite_count": 8,
+  "benchmarks": [
+    {
+      "benchmark_id": "exp1_group_certificates",
+      "title": "Exp 1b: Exact A5 / S5 Tracking Certificates & Commutative Ceiling",
+      "description": "Finite BFS reachability certificates proving A5 tracks in 2I/{+-1} and S5 in sign+2I, plus commutative Parikh ceiling.",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "passed_seeds": 3,
+      "total_seeds": 3,
+      "pass_rate": 1.0,
+      "metrics_summary": {
+        "reachable_states": {
+          "mean": 360.0,
+          "sd": 0.0,
+          "min": 360.0,
+          "max": 360.0,
+          "n": 3
+        },
+        "a5_reachable_pairs": {
+          "mean": 120.0,
+          "sd": 0.0,
+          "min": 120.0,
+          "max": 120.0,
+          "n": 3
+        },
+        "s5_reachable_triples": {
+          "mean": 240.0,
+          "sd": 0.0,
+          "min": 240.0,
+          "max": 240.0,
+          "n": 3
+        },
+        "bad_states": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        },
+        "a5_exact_acc": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "s5_exact_acc": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "commutative_ceiling_acc": {
+          "mean": 0.018133,
+          "sd": 0.000754,
+          "min": 0.0176,
+          "max": 0.0192,
+          "n": 3
+        }
+      },
+      "counterexamples": [],
+      "baselines": [
+        "Commutative Parikh Bayes ceiling"
+      ],
+      "runs": [
+        {
+          "seed": 0,
+          "run_id": "exp1_group_certificates_20261201T203742Z_c71c9e64",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "reachable_states": 360,
+            "a5_reachable_pairs": 120,
+            "s5_reachable_triples": 240,
+            "bad_states": 0,
+            "a5_exact_acc": 1.0,
+            "s5_exact_acc": 1.0,
+            "commutative_ceiling_acc": 0.0176
+          },
+          "elapsed_seconds": 0.3736,
+          "error": null
+        },
+        {
+          "seed": 1,
+          "run_id": "exp1_group_certificates_20261201T203743Z_d74b79d2",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "reachable_states": 360,
+            "a5_reachable_pairs": 120,
+            "s5_reachable_triples": 240,
+            "bad_states": 0,
+            "a5_exact_acc": 1.0,
+            "s5_exact_acc": 1.0,
+            "commutative_ceiling_acc": 0.0192
+          },
+          "elapsed_seconds": 0.3037,
+          "error": null
+        },
+        {
+          "seed": 2,
+          "run_id": "exp1_group_certificates_20261201T203743Z_fd49d0b4",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "reachable_states": 360,
+            "a5_reachable_pairs": 120,
+            "s5_reachable_triples": 240,
+            "bad_states": 0,
+            "a5_exact_acc": 1.0,
+            "s5_exact_acc": 1.0,
+            "commutative_ceiling_acc": 0.0176
+          },
+          "elapsed_seconds": 0.3494,
+          "error": null
+        }
+      ]
+    },
+    {
+      "benchmark_id": "exp1_q8_order_audit",
+      "title": "Exp 1: Q8 Order Preservation (Clifford vs XOR)",
+      "description": "Exhaustive evaluation over {i,j}^L comparing non-Abelian Clifford state against best commutative XOR readout.",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "passed_seeds": 3,
+      "total_seeds": 3,
+      "pass_rate": 1.0,
+      "metrics_summary": {
+        "max_length": {
+          "mean": 12.0,
+          "sd": 0.0,
+          "min": 12.0,
+          "max": 12.0,
+          "n": 3
+        },
+        "accuracy": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "clifford_acc": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "xor_best_acc": {
+          "mean": 0.507812,
+          "sd": 0.0,
+          "min": 0.507812,
+          "max": 0.507812,
+          "n": 3
+        },
+        "order_advantage": {
+          "mean": 0.492188,
+          "sd": 0.0,
+          "min": 0.492188,
+          "max": 0.492188,
+          "n": 3
+        },
+        "words": {
+          "mean": 4096.0,
+          "sd": 0.0,
+          "min": 4096.0,
+          "max": 4096.0,
+          "n": 3
+        },
+        "bad_states": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        }
+      },
+      "counterexamples": [],
+      "baselines": [
+        "Commutative XOR best readout"
+      ],
+      "runs": [
+        {
+          "seed": 0,
+          "run_id": "exp1_q8_order_audit_20261201T203743Z_b3c52232",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "max_length": 12,
+            "accuracy": 1.0,
+            "clifford_acc": 1.0,
+            "xor_best_acc": 0.507812,
+            "order_advantage": 0.492188,
+            "words": 4096,
+            "bad_states": 0
+          },
+          "elapsed_seconds": 0.0991,
+          "error": null
+        },
+        {
+          "seed": 1,
+          "run_id": "exp1_q8_order_audit_20261201T203743Z_7e26d731",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "max_length": 12,
+            "accuracy": 1.0,
+            "clifford_acc": 1.0,
+            "xor_best_acc": 0.507812,
+            "order_advantage": 0.492188,
+            "words": 4096,
+            "bad_states": 0
+          },
+          "elapsed_seconds": 0.0994,
+          "error": null
+        },
+        {
+          "seed": 2,
+          "run_id": "exp1_q8_order_audit_20261201T203743Z_e40c3873",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "max_length": 12,
+            "accuracy": 1.0,
+            "clifford_acc": 1.0,
+            "xor_best_acc": 0.507812,
+            "order_advantage": 0.492188,
+            "words": 4096,
+            "bad_states": 0
+          },
+          "elapsed_seconds": 0.0962,
+          "error": null
+        }
+      ]
+    },
+    {
+      "benchmark_id": "exp2_spectral_dense_counterexample",
+      "title": "Exp 2b: Dense Spectrum Boundary Counterexample (n=10, m=64)",
+      "description": "Deliberate falsification test verifying OMP fails to beat chance on a random dense Boolean function.",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "passed_seeds": 0,
+      "total_seeds": 3,
+      "pass_rate": 0.0,
+      "metrics_summary": {
+        "accuracy": {
+          "mean": 0.511458,
+          "sd": 0.005577,
+          "min": 0.505208,
+          "max": 0.51875,
+          "n": 3
+        },
+        "das_omp_acc": {
+          "mean": 0.511458,
+          "sd": 0.005577,
+          "min": 0.505208,
+          "max": 0.51875,
+          "n": 3
+        },
+        "knn_acc": {
+          "mean": 0.482986,
+          "sd": 0.004365,
+          "min": 0.477083,
+          "max": 0.4875,
+          "n": 3
+        },
+        "linear_acc": {
+          "mean": 0.478125,
+          "sd": 0.001473,
+          "min": 0.477083,
+          "max": 0.480208,
+          "n": 3
+        },
+        "hash_ridge_acc": {
+          "mean": 0.491667,
+          "sd": 0.012354,
+          "min": 0.476042,
+          "max": 0.50625,
+          "n": 3
+        },
+        "random_acc": {
+          "mean": 0.488194,
+          "sd": 0.020595,
+          "min": 0.459375,
+          "max": 0.50625,
+          "n": 3
+        },
+        "margin_over_knn": {
+          "mean": 0.028472,
+          "sd": 0.00214,
+          "min": 0.026042,
+          "max": 0.03125,
+          "n": 3
+        },
+        "theorems_passed": {
+          "mean": 5.0,
+          "sd": 0.0,
+          "min": 5.0,
+          "max": 5.0,
+          "n": 3
+        }
+      },
+      "counterexamples": [
+        {
+          "seed": 0,
+          "run_id": "exp2_spectral_dense_coun_20261201T203743Z_d1398cb5",
+          "type": "criteria_not_met",
+          "hypothesis": "If the target Boolean function is low-order sparse under Walsh-Fourier characters, OMP/MDL recovers it from far fewer samples than 1-NN or linear baselines; falsified on dense spectra.",
+          "failed_checks": {
+            "min_das_omp_acc": {
+              "expected": 0.8,
+              "actual": 0.505208,
+              "passed": false
+            }
+          },
+          "metrics": {
+            "accuracy": 0.505208,
+            "das_omp_acc": 0.505208,
+            "knn_acc": 0.477083,
+            "linear_acc": 0.480208,
+            "hash_ridge_acc": 0.476042,
+            "random_acc": 0.459375,
+            "margin_over_knn": 0.028125,
+            "theorems_passed": 5
+          }
+        },
+        {
+          "seed": 1,
+          "run_id": "exp2_spectral_dense_coun_20261201T203744Z_70921a32",
+          "type": "criteria_not_met",
+          "hypothesis": "If the target Boolean function is low-order sparse under Walsh-Fourier characters, OMP/MDL recovers it from far fewer samples than 1-NN or linear baselines; falsified on dense spectra.",
+          "failed_checks": {
+            "min_das_omp_acc": {
+              "expected": 0.8,
+              "actual": 0.51875,
+              "passed": false
+            }
+          },
+          "metrics": {
+            "accuracy": 0.51875,
+            "das_omp_acc": 0.51875,
+            "knn_acc": 0.4875,
+            "linear_acc": 0.477083,
+            "hash_ridge_acc": 0.50625,
+            "random_acc": 0.50625,
+            "margin_over_knn": 0.03125,
+            "theorems_passed": 5
+          }
+        },
+        {
+          "seed": 2,
+          "run_id": "exp2_spectral_dense_coun_20261201T203744Z_96ebe9af",
+          "type": "criteria_not_met",
+          "hypothesis": "If the target Boolean function is low-order sparse under Walsh-Fourier characters, OMP/MDL recovers it from far fewer samples than 1-NN or linear baselines; falsified on dense spectra.",
+          "failed_checks": {
+            "min_das_omp_acc": {
+              "expected": 0.8,
+              "actual": 0.510417,
+              "passed": false
+            }
+          },
+          "metrics": {
+            "accuracy": 0.510417,
+            "das_omp_acc": 0.510417,
+            "knn_acc": 0.484375,
+            "linear_acc": 0.477083,
+            "hash_ridge_acc": 0.492708,
+            "random_acc": 0.498958,
+            "margin_over_knn": 0.026042,
+            "theorems_passed": 5
+          }
+        }
+      ],
+      "baselines": [
+        "Random Majority",
+        "1-NN Hamming"
+      ],
+      "runs": [
+        {
+          "seed": 0,
+          "run_id": "exp2_spectral_dense_coun_20261201T203743Z_d1398cb5",
+          "module": "spectral_engine",
+          "backend": "python_numpy",
+          "verification_status": "falsified",
+          "evidence_level": "L1",
+          "metrics": {
+            "accuracy": 0.505208,
+            "das_omp_acc": 0.505208,
+            "knn_acc": 0.477083,
+            "linear_acc": 0.480208,
+            "hash_ridge_acc": 0.476042,
+            "random_acc": 0.459375,
+            "margin_over_knn": 0.028125,
+            "theorems_passed": 5
+          },
+          "elapsed_seconds": 0.3161,
+          "error": null
+        },
+        {
+          "seed": 1,
+          "run_id": "exp2_spectral_dense_coun_20261201T203744Z_70921a32",
+          "module": "spectral_engine",
+          "backend": "python_numpy",
+          "verification_status": "falsified",
+          "evidence_level": "L1",
+          "metrics": {
+            "accuracy": 0.51875,
+            "das_omp_acc": 0.51875,
+            "knn_acc": 0.4875,
+            "linear_acc": 0.477083,
+            "hash_ridge_acc": 0.50625,
+            "random_acc": 0.50625,
+            "margin_over_knn": 0.03125,
+            "theorems_passed": 5
+          },
+          "elapsed_seconds": 0.3424,
+          "error": null
+        },
+        {
+          "seed": 2,
+          "run_id": "exp2_spectral_dense_coun_20261201T203744Z_96ebe9af",
+          "module": "spectral_engine",
+          "backend": "python_numpy",
+          "verification_status": "falsified",
+          "evidence_level": "L1",
+          "metrics": {
+            "accuracy": 0.510417,
+            "das_omp_acc": 0.510417,
+            "knn_acc": 0.484375,
+            "linear_acc": 0.477083,
+            "hash_ridge_acc": 0.492708,
+            "random_acc": 0.498958,
+            "margin_over_knn": 0.026042,
+            "theorems_passed": 5
+          },
+          "elapsed_seconds": 0.3251,
+          "error": null
+        }
+      ]
+    },
+    {
+      "benchmark_id": "exp2_spectral_parity3",
+      "title": "Exp 2a: Sparse Spectral Recovery (3-bit Parity, n=12, m=96)",
+      "description": "Held-out generalization of Walsh-Fourier OMP vs 1-NN, linear, and hash-ridge baselines on sparse 3-bit parity.",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "passed_seeds": 3,
+      "total_seeds": 3,
+      "pass_rate": 1.0,
+      "metrics_summary": {
+        "accuracy": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "das_omp_acc": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "knn_acc": {
+          "mean": 0.625417,
+          "sd": 0.00436,
+          "min": 0.6215,
+          "max": 0.6315,
+          "n": 3
+        },
+        "linear_acc": {
+          "mean": 0.5,
+          "sd": 0.003742,
+          "min": 0.496,
+          "max": 0.505,
+          "n": 3
+        },
+        "hash_ridge_acc": {
+          "mean": 0.496917,
+          "sd": 0.003907,
+          "min": 0.493,
+          "max": 0.50225,
+          "n": 3
+        },
+        "random_acc": {
+          "mean": 0.499667,
+          "sd": 0.000118,
+          "min": 0.4995,
+          "max": 0.49975,
+          "n": 3
+        },
+        "margin_over_knn": {
+          "mean": 0.374583,
+          "sd": 0.00436,
+          "min": 0.3685,
+          "max": 0.3785,
+          "n": 3
+        },
+        "theorems_passed": {
+          "mean": 5.0,
+          "sd": 0.0,
+          "min": 5.0,
+          "max": 5.0,
+          "n": 3
+        }
+      },
+      "counterexamples": [],
+      "baselines": [
+        "1-NN Hamming",
+        "1st-order Linear",
+        "Hash+Ridge",
+        "Random"
+      ],
+      "runs": [
+        {
+          "seed": 0,
+          "run_id": "exp2_spectral_parity3_20261201T203744Z_2d0005f6",
+          "module": "spectral_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L1",
+          "metrics": {
+            "accuracy": 1.0,
+            "das_omp_acc": 1.0,
+            "knn_acc": 0.6215,
+            "linear_acc": 0.505,
+            "hash_ridge_acc": 0.4955,
+            "random_acc": 0.49975,
+            "margin_over_knn": 0.3785,
+            "theorems_passed": 5
+          },
+          "elapsed_seconds": 0.9145,
+          "error": null
+        },
+        {
+          "seed": 1,
+          "run_id": "exp2_spectral_parity3_20261201T203745Z_b944462f",
+          "module": "spectral_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L1",
+          "metrics": {
+            "accuracy": 1.0,
+            "das_omp_acc": 1.0,
+            "knn_acc": 0.62325,
+            "linear_acc": 0.496,
+            "hash_ridge_acc": 0.493,
+            "random_acc": 0.49975,
+            "margin_over_knn": 0.37675,
+            "theorems_passed": 5
+          },
+          "elapsed_seconds": 0.7632,
+          "error": null
+        },
+        {
+          "seed": 2,
+          "run_id": "exp2_spectral_parity3_20261201T203746Z_5fa54857",
+          "module": "spectral_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L1",
+          "metrics": {
+            "accuracy": 1.0,
+            "das_omp_acc": 1.0,
+            "knn_acc": 0.6315,
+            "linear_acc": 0.499,
+            "hash_ridge_acc": 0.50225,
+            "random_acc": 0.4995,
+            "margin_over_knn": 0.3685,
+            "theorems_passed": 5
+          },
+          "elapsed_seconds": 0.8318,
+          "error": null
+        }
+      ]
+    },
+    {
+      "benchmark_id": "exp3_householder_s5_exact",
+      "title": "Exp 3b: O(4) Householder Reflection Scan Exact S5 Tracking (L=256..512)",
+      "description": "Verifies that Coxeter A4 orthogonal 4x4 reflection products track all 120 S5 group states across length 256-512 with zero error.",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "passed_seeds": 3,
+      "total_seeds": 3,
+      "pass_rate": 1.0,
+      "metrics_summary": {
+        "accuracy": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "s5_exact_acc": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "max_frob_err": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        },
+        "bad_states": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        }
+      },
+      "counterexamples": [],
+      "baselines": [
+        "Single SU(2) quaternion (provably impossible without sign layer)"
+      ],
+      "runs": [
+        {
+          "seed": 0,
+          "run_id": "exp3_householder_s5_exac_20261201T203747Z_7c247891",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "accuracy": 1.0,
+            "s5_exact_acc": 1.0,
+            "max_frob_err": 5.075759061005656e-14,
+            "bad_states": 0
+          },
+          "elapsed_seconds": 0.1857,
+          "error": null
+        },
+        {
+          "seed": 1,
+          "run_id": "exp3_householder_s5_exac_20261201T203747Z_8d49a0ff",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "accuracy": 1.0,
+            "s5_exact_acc": 1.0,
+            "max_frob_err": 5.0092397965457486e-14,
+            "bad_states": 0
+          },
+          "elapsed_seconds": 0.2566,
+          "error": null
+        },
+        {
+          "seed": 2,
+          "run_id": "exp3_householder_s5_exac_20261201T203748Z_0603269a",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "accuracy": 1.0,
+            "s5_exact_acc": 1.0,
+            "max_frob_err": 4.9939319205842685e-14,
+            "bad_states": 0
+          },
+          "elapsed_seconds": 0.2233,
+          "error": null
+        }
+      ]
+    },
+    {
+      "benchmark_id": "exp3_se3_composition",
+      "title": "Exp 3a: SE(3) Dual-Quaternion Associative Scan vs Commutative Sum",
+      "description": "Verifies exact O(log T) dual-quaternion rigid-body composition across 64-step SE(3) trajectories against naive commutative baselines.",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "passed_seeds": 3,
+      "total_seeds": 3,
+      "pass_rate": 1.0,
+      "metrics_summary": {
+        "dq_max_angle_err_deg": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        },
+        "dq_max_pos_err": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        },
+        "comm_mean_angle_err_deg": {
+          "mean": 125.3963,
+          "sd": 2.375974,
+          "min": 122.2301,
+          "max": 127.9537,
+          "n": 3
+        },
+        "comm_mean_pos_err": {
+          "mean": 5.0803,
+          "sd": 0.534615,
+          "min": 4.3437,
+          "max": 5.5962,
+          "n": 3
+        },
+        "bad_states": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        }
+      },
+      "counterexamples": [],
+      "baselines": [
+        "Commutative Lie-algebra & translation sum"
+      ],
+      "runs": [
+        {
+          "seed": 0,
+          "run_id": "exp3_se3_composition_20261201T203748Z_08a498ec",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "dq_max_angle_err_deg": 1.407620044070146e-13,
+            "dq_max_pos_err": 2.0513905407807593e-14,
+            "comm_mean_angle_err_deg": 126.0051,
+            "comm_mean_pos_err": 5.5962,
+            "bad_states": 0
+          },
+          "elapsed_seconds": 0.0482,
+          "error": null
+        },
+        {
+          "seed": 1,
+          "run_id": "exp3_se3_composition_20261201T203748Z_fc9ada98",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "dq_max_angle_err_deg": 1.7313585384989687e-13,
+            "dq_max_pos_err": 2.3519964068557472e-14,
+            "comm_mean_angle_err_deg": 127.9537,
+            "comm_mean_pos_err": 5.301,
+            "bad_states": 0
+          },
+          "elapsed_seconds": 0.0477,
+          "error": null
+        },
+        {
+          "seed": 2,
+          "run_id": "exp3_se3_composition_20261201T203748Z_953f400c",
+          "module": "hyperworld_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L3",
+          "metrics": {
+            "dq_max_angle_err_deg": 1.3966401943124504e-13,
+            "dq_max_pos_err": 1.984537243116365e-14,
+            "comm_mean_angle_err_deg": 122.2301,
+            "comm_mean_pos_err": 4.3437,
+            "bad_states": 0
+          },
+          "elapsed_seconds": 0.0227,
+          "error": null
+        }
+      ]
+    },
+    {
+      "benchmark_id": "exp4_btec_committed_models",
+      "title": "Exp 4: BTEC Bit-Stream Circuit Integrity, Accuracy & Decompiled Rules",
+      "description": "Verify committed .btec v2 circuits (dna_f2, jet_a) via pure-NumPy reference evaluator and report honest benchmark tradeoffs.",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "passed_seeds": 3,
+      "total_seeds": 3,
+      "pass_rate": 1.0,
+      "metrics_summary": {
+        "models_loaded": {
+          "mean": 2.0,
+          "sd": 0.0,
+          "min": 2.0,
+          "max": 2.0,
+          "n": 3
+        },
+        "reference_eval_ok": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "total_model_bytes": {
+          "mean": 98432.0,
+          "sd": 0.0,
+          "min": 98432.0,
+          "max": 98432.0,
+          "n": 3
+        },
+        "max_model_kb": {
+          "mean": 62.56,
+          "sd": 0.0,
+          "min": 62.56,
+          "max": 62.56,
+          "n": 3
+        },
+        "recorded_dna_acc_delta_pts": {
+          "mean": -2.35,
+          "sd": 0.0,
+          "min": -2.35,
+          "max": -2.35,
+          "n": 3
+        },
+        "recorded_jet_acc_delta_pts": {
+          "mean": -0.92,
+          "sd": 0.0,
+          "min": -0.92,
+          "max": -0.92,
+          "n": 3
+        }
+      },
+      "counterexamples": [],
+      "baselines": [
+        "FP32 CNN (DNA)",
+        "FP32 MLP / hls4ml MLP (Jets)"
+      ],
+      "runs": [
+        {
+          "seed": 0,
+          "run_id": "exp4_btec_committed_mode_20261201T203748Z_d18bdaaa",
+          "module": "btec_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L1",
+          "metrics": {
+            "models_loaded": 2,
+            "reference_eval_ok": 1,
+            "total_model_bytes": 98432,
+            "max_model_kb": 62.56,
+            "recorded_dna_acc_delta_pts": -2.35,
+            "recorded_jet_acc_delta_pts": -0.92
+          },
+          "elapsed_seconds": 0.1349,
+          "error": null
+        },
+        {
+          "seed": 1,
+          "run_id": "exp4_btec_committed_mode_20261201T203748Z_fdce29c9",
+          "module": "btec_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L1",
+          "metrics": {
+            "models_loaded": 2,
+            "reference_eval_ok": 1,
+            "total_model_bytes": 98432,
+            "max_model_kb": 62.56,
+            "recorded_dna_acc_delta_pts": -2.35,
+            "recorded_jet_acc_delta_pts": -0.92
+          },
+          "elapsed_seconds": 0.1205,
+          "error": null
+        },
+        {
+          "seed": 2,
+          "run_id": "exp4_btec_committed_mode_20261201T203748Z_b4fd4132",
+          "module": "btec_engine",
+          "backend": "python_numpy",
+          "verification_status": "passed",
+          "evidence_level": "L1",
+          "metrics": {
+            "models_loaded": 2,
+            "reference_eval_ok": 1,
+            "total_model_bytes": 98432,
+            "max_model_kb": 62.56,
+            "recorded_dna_acc_delta_pts": -2.35,
+            "recorded_jet_acc_delta_pts": -0.92
+          },
+          "elapsed_seconds": 0.1416,
+          "error": null
+        }
+      ]
+    },
+    {
+      "benchmark_id": "formal_lean4_hyperworld",
+      "title": "Formal Channel: Lean 4 Build & Standard-Axiom Audit",
+      "description": "Compile hyperworld_lean with lake build, verify 0 sorry/admit, and check HyperWorld/Axioms.lean.",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "passed_seeds": 3,
+      "total_seeds": 3,
+      "pass_rate": 1.0,
+      "metrics_summary": {
+        "build_ok": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "axioms_ok": {
+          "mean": 1.0,
+          "sd": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "n": 3
+        },
+        "sorry_count": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        },
+        "native_decide_count": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        },
+        "custom_axiom_count": {
+          "mean": 0.0,
+          "sd": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "n": 3
+        },
+        "theorem_count": {
+          "mean": 53.0,
+          "sd": 0.0,
+          "min": 53.0,
+          "max": 53.0,
+          "n": 3
+        }
+      },
+      "counterexamples": [],
+      "baselines": [
+        "Lean 4.36.0 core kernel (no Mathlib)"
+      ],
+      "runs": [
+        {
+          "seed": 0,
+          "run_id": "formal_lean4_hyperworld_20261201T203748Z_20470602",
+          "module": "lean_verifier",
+          "backend": "lean4",
+          "verification_status": "formal_verified",
+          "evidence_level": "L4",
+          "metrics": {
+            "build_ok": 1,
+            "axioms_ok": 1,
+            "sorry_count": 0,
+            "native_decide_count": 0,
+            "custom_axiom_count": 0,
+            "theorem_count": 53
+          },
+          "elapsed_seconds": 1.0625,
+          "error": null
+        },
+        {
+          "seed": 1,
+          "run_id": "formal_lean4_hyperworld_20261201T203749Z_b2459f4e",
+          "module": "lean_verifier",
+          "backend": "lean4",
+          "verification_status": "formal_verified",
+          "evidence_level": "L4",
+          "metrics": {
+            "build_ok": 1,
+            "axioms_ok": 1,
+            "sorry_count": 0,
+            "native_decide_count": 0,
+            "custom_axiom_count": 0,
+            "theorem_count": 53
+          },
+          "elapsed_seconds": 0.9646,
+          "error": null
+        },
+        {
+          "seed": 2,
+          "run_id": "formal_lean4_hyperworld_20261201T203750Z_5a32f675",
+          "module": "lean_verifier",
+          "backend": "lean4",
+          "verification_status": "formal_verified",
+          "evidence_level": "L4",
+          "metrics": {
+            "build_ok": 1,
+            "axioms_ok": 1,
+            "sorry_count": 0,
+            "native_decide_count": 0,
+            "custom_axiom_count": 0,
+            "theorem_count": 53
+          },
+          "elapsed_seconds": 1.0288,
+          "error": null
+        }
+      ]
+    }
+  ],
+  "markdown_summary": "| Benchmark | Module(s) | Seeds Passed | Key Metrics (mean ± sd) | Counterexamples |\n|---|---|---|---|---|\n| `exp1_group_certificates` | hyperworld_engine | 3/3 | reachable_states=360; bad_states=0 | 0 |\n| `exp1_q8_order_audit` | hyperworld_engine | 3/3 | accuracy=1; clifford_acc=1; xor_best_acc=0.5078; bad_states=0 | 0 |\n| `exp2_spectral_dense_counterexample` | spectral_engine | 0/3 | accuracy=0.5115±0.0056; das_omp_acc=0.5115±0.0056 | 3 |\n| `exp2_spectral_parity3` | spectral_engine | 3/3 | accuracy=1; das_omp_acc=1 | 0 |\n| `exp3_householder_s5_exact` | hyperworld_engine | 3/3 | accuracy=1; bad_states=0 | 0 |\n| `exp3_se3_composition` | hyperworld_engine | 3/3 | bad_states=0 | 0 |\n| `exp4_btec_committed_models` | btec_engine | 3/3 | models_loaded=2; reference_eval_ok=1; total_model_bytes=9.843e+04 | 0 |\n| `formal_lean4_hyperworld` | lean_verifier | 3/3 | theorem_count=53 | 0 |"
+}

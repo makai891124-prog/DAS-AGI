@@ -1,0 +1,93 @@
+{
+  "loop_name": "order_representation_closed_loop",
+  "h1_falsified": true,
+  "h2_passed": true,
+  "lean_formal_verified": true,
+  "knowledge_proposal": {
+    "entry_id": "kb_e6fff1b5d6",
+    "created_utc": "2026-12-01T20:38:02.011525+00:00",
+    "claim": "Commutative XOR states cannot preserve left-product order on Q8 (best XOR readout at L=12: 0.5078), whereas non-Abelian Clifford/Quaternion representations track Q8 with 1.0000 exact accuracy.",
+    "scope": "Exact finite enumeration on Q8 words up to L=12; Lean 4 Tracking.q8_no_comm_tracking",
+    "evidence_level": "L4",
+    "evidence_run_ids": [
+      "loop_step1_propose_20261201T203800Z_b350abf2",
+      "loop_step2_test_h1_xor_20261201T203800Z_7c010767",
+      "loop_step3_test_h2_nonab_20261201T203800Z_0d381e8e",
+      "loop_step4_lean_verify_20261201T203800Z_618c5677"
+    ],
+    "status": "PENDING_APPROVAL",
+    "reviewer": null,
+    "reviewed_utc": null,
+    "review_note": null,
+    "limitations": [
+      "Applies to non-Abelian word-tracking tasks; does NOT imply quaternion or Hamilton layers outperform dense Transformers on natural language.",
+      "Floating-point stability over R is outside the scope of the Lean 4 algebraic proof."
+    ]
+  },
+  "trace": [
+    {
+      "stage": "propose_hypotheses",
+      "run_id": "loop_step1_propose_20261201T203800Z_b350abf2",
+      "status": "passed",
+      "output": {
+        "question": "Can a commutative XOR state preserve non-Abelian Q8 multiplication order, or is a non-Abelian representation required?",
+        "hypotheses": [
+          {
+            "hypothesis_id": "H1",
+            "representation": "xor_commutative",
+            "statement": "Representation 'xor_commutative' is sufficient to solve: Can a commutative XOR state preserve non-Abelian Q8 multiplication order, or is a non-Abelian representation required?",
+            "falsification_condition": "Rejected if held-out or exhaustive accuracy fails TaskSpec.success_criteria.",
+            "initial_credibility": "L0"
+          },
+          {
+            "hypothesis_id": "H2",
+            "representation": "clifford_quaternion",
+            "statement": "Representation 'clifford_quaternion' is sufficient to solve: Can a commutative XOR state preserve non-Abelian Q8 multiplication order, or is a non-Abelian representation required?",
+            "falsification_condition": "Rejected if held-out or exhaustive accuracy fails TaskSpec.success_criteria.",
+            "initial_credibility": "L0"
+          }
+        ],
+        "math_judge_disclaimer": "Proposal only (L0). Mathematical validity must be decided by Execution + Evaluator / Lean 4."
+      }
+    },
+    {
+      "stage": "test_h1_commutative_xor",
+      "run_id": "loop_step2_test_h1_xor_20261201T203800Z_7c010767",
+      "status": "falsified",
+      "xor_best_acc": 0.507812,
+      "counterexample": {
+        "type": "criteria_not_met",
+        "hypothesis": "User-specified module hypothesis subject to independent evaluation.",
+        "failed_checks": {
+          "min_xor_best_acc": {
+            "expected": 0.95,
+            "actual": 0.507812,
+            "passed": false
+          }
+        },
+        "metrics": {
+          "max_length": 12,
+          "accuracy": 0.507812,
+          "xor_best_acc": 0.507812,
+          "xor_best_correct": 2080,
+          "words": 4096
+        }
+      }
+    },
+    {
+      "stage": "test_h2_nonabelian_revision",
+      "triggered_by_falsification": true,
+      "run_id": "loop_step3_test_h2_nonab_20261201T203800Z_0d381e8e",
+      "status": "passed",
+      "clifford_acc": 1.0,
+      "xor_best_acc": 0.507812
+    },
+    {
+      "stage": "formal_verification_lean4",
+      "run_id": "loop_step4_lean_verify_20261201T203800Z_618c5677",
+      "status": "formal_verified",
+      "theorem_count": 53,
+      "sorry_count": 0
+    }
+  ]
+}

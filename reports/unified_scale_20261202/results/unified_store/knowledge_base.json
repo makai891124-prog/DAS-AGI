@@ -1,0 +1,44 @@
+{
+  "kb_3fba07ac94": {
+    "entry_id": "kb_3fba07ac94",
+    "created_utc": "2026-12-01T20:37:54.024345+00:00",
+    "claim": "Commutative XOR states cannot preserve left-product order on Q8 (best XOR readout at L=12: 0.5078), whereas non-Abelian Clifford/Quaternion representations track Q8 with 1.0000 exact accuracy.",
+    "scope": "Exact finite enumeration on Q8 words up to L=12; Lean 4 Tracking.q8_no_comm_tracking",
+    "evidence_level": "L4",
+    "evidence_run_ids": [
+      "loop_step1_propose_20261201T203752Z_de28563d",
+      "loop_step2_test_h1_xor_20261201T203752Z_4a7c6bd5",
+      "loop_step3_test_h2_nonab_20261201T203752Z_4cfa6daf",
+      "loop_step4_lean_verify_20261201T203752Z_dcc68184"
+    ],
+    "status": "PENDING_APPROVAL",
+    "reviewer": null,
+    "reviewed_utc": null,
+    "review_note": null,
+    "limitations": [
+      "Applies to non-Abelian word-tracking tasks; does NOT imply quaternion or Hamilton layers outperform dense Transformers on natural language.",
+      "Floating-point stability over R is outside the scope of the Lean 4 algebraic proof."
+    ]
+  },
+  "kb_e6fff1b5d6": {
+    "entry_id": "kb_e6fff1b5d6",
+    "created_utc": "2026-12-01T20:38:02.011525+00:00",
+    "claim": "Commutative XOR states cannot preserve left-product order on Q8 (best XOR readout at L=12: 0.5078), whereas non-Abelian Clifford/Quaternion representations track Q8 with 1.0000 exact accuracy.",
+    "scope": "Exact finite enumeration on Q8 words up to L=12; Lean 4 Tracking.q8_no_comm_tracking",
+    "evidence_level": "L4",
+    "evidence_run_ids": [
+      "loop_step1_propose_20261201T203800Z_b350abf2",
+      "loop_step2_test_h1_xor_20261201T203800Z_7c010767",
+      "loop_step3_test_h2_nonab_20261201T203800Z_0d381e8e",
+      "loop_step4_lean_verify_20261201T203800Z_618c5677"
+    ],
+    "status": "PENDING_APPROVAL",
+    "reviewer": null,
+    "reviewed_utc": null,
+    "review_note": null,
+    "limitations": [
+      "Applies to non-Abelian word-tracking tasks; does NOT imply quaternion or Hamilton layers outperform dense Transformers on natural language.",
+      "Floating-point stability over R is outside the scope of the Lean 4 algebraic proof."
+    ]
+  }
+}

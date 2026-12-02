@@ -8,7 +8,11 @@ DAS 自进化系统的核心基础设施:
   - 对比基准: 与原代码并排比较
 """
 
-import sys, os, time, ast, resource, signal, traceback
+import sys, os, time, ast, signal, traceback
+try:
+    import resource  # Unix-only; not available on Windows
+except ImportError:
+    resource = None
 import subprocess, tempfile, hashlib
 import numpy as np
 from pathlib import Path

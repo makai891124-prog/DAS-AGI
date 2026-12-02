@@ -1,0 +1,161 @@
+{
+  "modules": [
+    {
+      "name": "spectral_engine",
+      "version": "0.2.0",
+      "capabilities": {
+        "task_types": [
+          "spectral_boolean",
+          "order_tracking"
+        ],
+        "representations": [
+          "walsh_fourier",
+          "xor_commutative"
+        ],
+        "backends": [
+          "python_numpy"
+        ],
+        "limitations": [
+          "Advantage holds only for low-order sparse Boolean functions; fails to beat chance on dense random spectra.",
+          "Commutative XOR readout is order-blind on non-Abelian group word products."
+        ]
+      }
+    },
+    {
+      "name": "hyperworld_engine",
+      "version": "0.5.0",
+      "capabilities": {
+        "task_types": [
+          "order_tracking",
+          "group_word"
+        ],
+        "representations": [
+          "clifford_q8",
+          "unit_quaternion_su2",
+          "two_layer_sign_2i",
+          "householder_o4"
+        ],
+        "backends": [
+          "python_numpy",
+          "torch_cpu",
+          "torch_cuda",
+          "rust_hw"
+        ],
+        "limitations": [
+          "Single unit-quaternion channel tracks A5 (2I/{+-1}) but cannot represent S5 without a sign layer or O(4) Householder reflections.",
+          "Exact BFS certificates hold over finite reachable sets in float64 (margin >= 0.3 vs 1e-15 roundoff); they are not machine-checked Lean proofs over R.",
+          "Does not improve natural language modeling BPB over dense Attention."
+        ]
+      }
+    },
+    {
+      "name": "btec_engine",
+      "version": "0.2.0",
+      "capabilities": {
+        "task_types": [
+          "bitstream_circuit"
+        ],
+        "representations": [
+          "btec_v2_64bit_lut_frames"
+        ],
+        "backends": [
+          "python_numpy"
+        ],
+        "limitations": [
+          "C++20/NEON/Metal runtime targets Apple Silicon M4; Windows/x86 uses the exact pure-NumPy reference evaluator.",
+          "BTEC did NOT pass all four original acceptance gates (DNA promoter circuit is -2.35 pts below same-scale FP32 CNN; jet speedup vs hls4ml MLP is 3.8x vs 25x target)."
+        ]
+      }
+    },
+    {
+      "name": "lean_verifier",
+      "version": "0.1.0",
+      "capabilities": {
+        "task_types": [
+          "formal_verification"
+        ],
+        "representations": [
+          "lean4_core_kernel"
+        ],
+        "backends": [
+          "lean4"
+        ],
+        "limitations": [
+          "Formalizes exact algebraic identities over CommRing / Rat and finite Q8/V4 tracking invariants only.",
+          "Does NOT formalize floating-point rounding over R, 2I/A5/S5 tables, neural training dynamics, or continuum depth bounds."
+        ]
+      }
+    },
+    {
+      "name": "dasmind_assistant",
+      "version": "0.1.0",
+      "capabilities": {
+        "task_types": [
+          "research_proposal"
+        ],
+        "representations": [
+          "structured_hypothesis_plan",
+          "dasmind_provider_interface"
+        ],
+        "backends": [
+          "python_numpy"
+        ],
+        "never_math_judge": true,
+        "limitations": [
+          "Produces L0 conjectures and experiment plans only; requires Execution + EvaluationEngine + Lean verification for L1-L4.",
+          "Local ternary DASMind C++ kernel requires Apple Silicon / ARM64 I8MM; this adapter provides a platform-independent offline planner."
+        ]
+      }
+    }
+  ],
+  "backends": {
+    "python_numpy": {
+      "name": "python_numpy",
+      "available": true,
+      "details": {
+        "numpy": "2.2.6"
+      }
+    },
+    "torch_cpu": {
+      "name": "torch_cpu",
+      "available": true,
+      "details": {
+        "torch": "2.5.1+cu121"
+      }
+    },
+    "torch_cuda": {
+      "name": "torch_cuda",
+      "available": true,
+      "details": {
+        "torch": "2.5.1+cu121",
+        "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+        "vram_gb": 15.99
+      }
+    },
+    "hyperworld_cuda": {
+      "name": "hyperworld_cuda",
+      "available": true,
+      "details": {
+        "fused_extension": true
+      }
+    },
+    "rust_hw": {
+      "name": "rust_hw",
+      "available": true,
+      "details": {
+        "cli_path": "rust/target/release/hw.exe",
+        "cdylib_available": true
+      }
+    },
+    "lean4": {
+      "name": "lean4",
+      "available": true,
+      "details": {
+        "lake_found": true,
+        "lean_found": true,
+        "version": "Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+        "project": "hyperworld_lean"
+      }
+    }
+  }
+}

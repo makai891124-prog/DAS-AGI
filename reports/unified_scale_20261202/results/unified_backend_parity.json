@@ -1,0 +1,28 @@
+{
+  "reference": "numpy_f64_sequential",
+  "shape": [
+    4,
+    32,
+    4,
+    4
+  ],
+  "backends": {
+    "torch_cpu_f64": {
+      "max_abs_err": 1.2212453270876722e-15,
+      "passed": true
+    },
+    "torch_cuda_f32": {
+      "max_abs_err": 5.513014857960741e-07,
+      "passed": true
+    },
+    "hyperworld_cuda_f64": {
+      "max_abs_err": 8.881784197001252e-16,
+      "passed": true
+    },
+    "rust_f64": {
+      "max_abs_err": 0.0,
+      "passed": true
+    }
+  },
+  "all_passed": true
+}
