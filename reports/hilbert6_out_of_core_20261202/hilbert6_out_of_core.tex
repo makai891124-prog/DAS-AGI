@@ -1,0 +1,991 @@
+% !TeX program = xelatex
+% Build: python3 make_tables.py && tectonic -X compile hilbert6_out_of_core.tex
+\documentclass[UTF8,11pt,a4paper,fontset=none]{ctexart}
+\usepackage[a4paper,top=22mm,bottom=22mm,left=22mm,right=22mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,longtable,array,xcolor,hyperref,enumitem}
+\IfFontExistsTF{Songti SC}{\setCJKmainfont{Songti SC}}{\setCJKmainfont{FandolSong-Regular}}
+\IfFontExistsTF{PingFang SC}{\setCJKsansfont{PingFang SC}}{\setCJKsansfont{FandolHei-Regular}}
+\IfFontExistsTF{Menlo}{\setmonofont{Menlo}[Scale=MatchLowercase]}{}
+\definecolor{ink}{HTML}{174C61}
+\definecolor{warning}{HTML}{9A4329}
+\definecolor{shade}{HTML}{EDF3F5}
+\hypersetup{colorlinks=true,linkcolor=ink,citecolor=ink,urlcolor=ink,
+  pdftitle={从希尔伯特第六问题到受限硬件智能系统：外存训练与按需加载的可验证构建路线},
+  pdfauthor={DAS-AGI contributors}}
+\newtheorem{proposition}{命题}
+\newtheorem{definition}{定义}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\paper}{\textsf{[P]}}
+\newcommand{\deduced}{\textsf{[D]}}
+\newcommand{\measured}{\textsf{[M]}}
+\newcommand{\hypothesis}{\textsf{[H]}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.18}
+\setlist[itemize]{leftmargin=1.7em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.9em,itemsep=2pt,topsep=3pt}
+\pagestyle{plain}
+\input{generated/tables.tex}
+
+\begin{document}
+\begin{center}
+{\small\sffamily DAS-AGI 方法迁移研究 / 第一阶段 / 2026 年 12 月 2 日}\\[5mm]
+{\LARGE\sffamily\bfseries 从希尔伯特第六问题到\\[2mm]受限硬件智能系统}\\[4mm]
+{\Large 外存训练与按需加载的可验证构建路线}\\[3mm]
+{\normalsize 基于 arXiv:2503.01800v1 的分析、条件论证与 M4 轻量复现}
+\end{center}
+
+\noindent\colorbox{shade}{\parbox{\dimexpr\linewidth-2\fboxsep}{
+\textbf{核心判断}
+\begin{itemize}
+\item \textbf{值得迁移的是证明组织方式，不是物理方程。}
+把微观实现、中间统计与宏观任务分开，明确接口、关联误差和长期有效条件。
+\item \textbf{外存容量不等于实时算力。}
+稠密模型反复读取大部分权重时，磁盘带宽给出不能被预取消除的延迟下界。
+优先保留小型常驻核心，对有实证局部性的模块进行按需加载。
+\item \textbf{本轮实现了有限的验证原型。}
+合成模型权重 \ModelMiB{} MiB，加载器载荷预算 \CacheMiB{} MiB；
+24 组轨迹、3 个训练种子以及 8 项测试通过。
+分段重算的前向、梯度与 SGD 更新均与常驻参考一致。
+\item \textbf{没有实现或证明 AGI。}
+未完成真实 LLM 的超物理内存运行、冷 SSD 性能测量、量化大模型微调，
+也没有证明智能能力随模块数或运行时长增长。
+\end{itemize}}}
+
+\section*{摘要}
+本文回应一个长期研究目标：在有限硬件上，构建能够训练、按需加载和持续运行的本地智能系统。
+本轮按用户确认，以 Apple M4、16 GiB 统一内存为首个目标，
+重点研究磁盘到内存的模型层／模块加载，而非在线热替换权重。
+我们直接阅读用户提供的 Deng、Hani、Ma 论文 v1 \cite{dhm}，
+分析其由硬球动力学、Boltzmann 方程到流体方程的条件性推导，
+重点考察分层展开、关联控制、图切割、长键和余量记账。
+这些方法不能直接推出学习算法或 AGI，却提示了可检验的系统设计原则。
+
+报告给出四类初等条件论证：粗粒化闭合的必要信息、
+局部误差的长期传播、稠密外存解码的 I/O 下界、
+以及冻结基座和确定性分段重算的梯度等价性。
+同时独立核算 v1 可压缩情形的宏观矩定义，指出显示公式中速度与温度的归一化问题。
+配套 NumPy 原型验证缓存上界和数值等价，给出缓存失效及固定热点策略失效的反例。
+最终提出与现有 DASMind 内核衔接的分阶段路线、测量协议和停止条件。
+本文是 AI 辅助的研究分析与工程复现，不是对原论文完整证明的独立认证，也未经过独立同行评审。
+
+\paragraph{证据标记}
+\paper{}：原文陈述或公开资料，本报告未独立重证其全部内容；
+\deduced{}：本报告在列明假设下的推导，主要是标准数学工具的具体应用；
+\measured{}：本轮实际运行、原始结果可复现；
+\hypothesis{}：工程建议、研究假设或尚未达到的目标。
+没有标记为 \measured{} 的工程数字，不应解读为本机性能实测。
+
+\clearpage
+{\setlength{\parskip}{0pt}\tableofcontents}
+\newpage
+
+\section{先把研究问题变成可判定的目标}
+\label{sec:scope}
+“本地 AGI”是方向，不是本轮可验收的功能名。必须区分以下五件事：
+\begin{enumerate}
+\item \textbf{能装下}：模型文件、工作集、激活、KV 和优化器状态是否满足存储与内存预算。
+\item \textbf{能执行}：按需加载后的前向及训练更新是否保持参考计算的含义。
+\item \textbf{能及时响应}：首 token 延迟、逐 token 延迟尾部和吞吐是否满足给定负载的目标。
+\item \textbf{能学到东西}：独立留出任务是否改善，旧任务是否遗忘，提升是否来自数据泄漏。
+\item \textbf{具有通用性}：能否跨任务迁移、组合技能、处理分布变化并可靠地承认不确定性。
+\end{enumerate}
+前四项分别成立，也不自动蕴含第五项。
+本轮交付第 1--2 项的\emph{小规模机制验证}以及后续路线，而不是用小算例替代通用智能评测。
+
+\paragraph{“实时”需有负载定义}
+后续建议先采用\emph{软实时交互目标}：
+批量 $B=1$、上下文上限 4096 token、输入不超过 2048 token 时，
+首 token 的 P95 不超过 2 秒，解码阶段 token 间隔 P95 不超过 100 ms，
+同时报告 P99、最大值和失败率。这些是 \hypothesis{} 验收候选值，\textbf{不是本轮达成值}。
+普通 macOS、通用文件系统及共享机器没有给出最坏 I/O 时延保证，
+因此不能把一次低延迟测试称作硬实时系统。
+
+\paragraph{本轮资源约束}
+\measured{} 系统报告 M4、10 个 CPU 核、$17\,179\,869\,184$ 字节物理内存，即 16 GiB。
+初始磁盘可用空间约 14 GiB；它会随共享环境的其他活动变化。
+不下载新模型，不清理用户文件，不清空全机页缓存，不启动现有的长期自主进程。
+实验只生成至多 3 份各 6 MiB 的合成权重，临时目录在结束后自动移除。
+
+\section{原论文真正完成了哪条推导链}
+\label{sec:paper}
+\subsection{对象、极限与条件}
+\paper{} 原论文研究的是二维、三维环面上的弹性碰撞硬球，基本结构为
+\[
+\text{Newton 硬球系综}
+\ \xrightarrow[\epsilon\to0]{\text{Boltzmann--Grad}}
+\ \text{Boltzmann 动力学}
+\ \xrightarrow[\alpha\to\infty]{\text{流体极限}}
+\ \text{Euler / Navier--Stokes--Fourier}.
+\]
+这里的中间层不是方便展示的比喻，而是有独立状态变量、方程和误差范数的数学对象。
+宏观规律来自特定极限、初值准备和正则性，不是仅由“系统足够复杂”推出。
+
+论文严格表述使用巨正则系综，粒子数 $N$ 是随机量，
+$\E N\,\epsilon^{d-1}\approx\alpha$，其中 $d\in\{2,3\}$。
+其 $f_s$ 是经过缩放的关联函数，不能不加说明地当作任意归一化概率密度。
+初始分布是带硬球不重叠约束的近乘积结构；结论不是针对任意给定的确定性微观初态。
+
+定理 1（原文第 6--7 页，式 (1.16)--(1.18)）假设 Boltzmann 强解存在于
+$[0,t_{\mathrm{fin}}]$，具有指定的速度高斯权及初值空间导数界 $A$，并要求
+\begin{equation}
+K:=\max(1,\alpha)\max(1,A)\max(1,t_{\mathrm{fin}})
+ \ll \sqrt{\log|\log\epsilon|}.
+\label{eq:paper-scale}
+\end{equation}
+在此条件下，对 $s\le|\log\epsilon|$，
+\begin{equation}
+\sup_{0\le t\le t_{\mathrm{fin}}}
+\left\|f_s(t)-\prod_{j=1}^s n(t,z_j)\mathbf1_{D_s}\right\|_{L^1}
+\le \epsilon^\theta .
+\label{eq:chaos}
+\end{equation}
+这给出传播混沌／关联误差的定量控制，而不是证明所有相互作用都独立。
+
+\subsection{“长时间”的含义不能省略}
+定理 1 可覆盖所假设强解存在的任意固定有限时间区间，
+但精度和允许时间通过式 \eqref{eq:paper-scale} 耦合。
+不能改写成“固定有限粒子系统在无限时间内始终由同一宏观方程准确描述”。
+定理 2 的不可压缩极限使用近平衡、准备良好的初值和已给定的光滑流体解；
+定理 3 的可压缩极限也以给定光滑解为前提。
+因此论文\textbf{不解决一般三维 Navier--Stokes 的全局光滑性问题}，
+也不覆盖 Euler 激波之后任意弱解的全部选择问题。
+
+\paper{} 作者说完成的是希尔伯特第六问题中“由原子力学经动理学推导流体方程”的特定纲领，
+不是所有物理理论的公理化。主体证明大量依赖此前工作 \cite{dhmlong}；
+本报告没有重建该前作的全部估计，以下分析不是对整条证明链的独立认证。
+
+\subsection{渐近定理为什么不是有限硬件算法}
+\deduced{} 将式 \eqref{eq:paper-scale} 反解，只看量级而忽略隐含常数，有
+\[
+\log|\log\epsilon|\gg K^2,
+\qquad
+\epsilon \ll \exp[-\exp(cK^2)] .
+\]
+这说明该\emph{充分条件}可能需要极端小的尺度与极端多的粒子。
+不可压缩极限中 $\alpha=\delta^{-1}$、$t_{\mathrm{fin}}=\delta^{-1}T_{\mathrm{fin}}$，
+固定正的 $T_{\mathrm{fin}}$ 时相应要求量级为
+$\log|\log\epsilon|\gg \delta^{-4}T_{\mathrm{fin}}^2$。
+这不是证明更好有限规模算法不存在，却明确否定了“照搬定理参数就得到可运行小机器 AGI”的推理。
+此外，论文的 $\epsilon$ 不是量化误差，$d$ 不是嵌入维数，$\alpha$ 也不是学习率或模块数量。
+
+\section{比结论更值得迁移的证明机制}
+\label{sec:mechanism}
+\subsection{在可闭合的中间层处理复杂性}
+从所有粒子的联合分布直接到流体场会丢失大量关联信息。
+论文先建立动理学描述，再利用既有的流体极限结果；两步还必须匹配时间尺度。
+可迁移原则是：\emph{不要从算子实现直接跳到“智能涌现”，先定义能测量并验证的中间层。}
+对于加载系统，这一层可以包含活跃模块集合、重用距离、分片版本、路由残差、
+缓存状态和 I/O 服务时间；仅记录总模块数或平均准确率通常不够。
+
+\subsection{切割并不是宣布独立}
+原文定义 2.4--2.5（第 17 页）把一条跨边界的键分成相互配对的自由端和固定端。
+固定端携带边界参数，积分次序和对这些参数的一致估计仍然重要。
+因此“切成小模块”不等于“每个模块各自训练好就能自由组合”。
+工程上应保留的边界至少包括：张量形状、数据类型、量化尺度、内核布局、
+版本号、输入状态约定、输出误差和生命周期。
+
+原文的分子图没有有向环；所谓再碰撞的环结构可以是\emph{无向}环。
+不能把其图论结论直接等同于程序中的递归调用图。
+程序反馈展开到事件时间后也可形成有向无环图，
+但这并不会消除重复数据、缓存抖动或跨版本依赖。
+
+\subsection{再碰撞与长键：条件比图形相似更重要}
+环面允许粒子绕回；固定粒子数的总碰撞次数不再有欧氏空间中的同类上界。
+原文不是把这些历史忽略，而是控制它们在积分中的贡献。
+双重相遇限制相对速度近似沿某些非零整数方向，
+在指定速度、时间截断下获得约 $\epsilon^{d-1}$ 的小体积因子。
+
+长键给出更强的估计。严格定义见原文第 37 页：
+\[
+\epsilon_*=\exp(-\sqrt{|\log\epsilon|}),\qquad |t_1-t_2|\ge\epsilon_* .
+\]
+它不是一个固定不变的宏观等待时间。
+命题 3.3(3) 对满足条件的 $\{33A\}$ 分子给出
+\[
+\sigma\ \lesssim\
+\epsilon^{d-1}\mu^{-d}|\log\epsilon|^{C^*},
+\qquad |t_1-t_2|\ge\mu .
+\]
+取 $\mu=\epsilon_*$ 时，
+$(\epsilon_*)^{-d}=\epsilon^{-o(1)}$，因此得到接近 $\epsilon^{d-1}$ 的增益。
+该估计用到了二维／三维的几何结构；高维版本不自动成立。
+仅在智能系统里插入冷却时间，并不能创造相同的测度估计或统计独立性。
+
+\subsection{余量记账，而不是“熵越大越智能”}
+原文定义 3.6 中的 excess 是积分估计里的小乘法因子 $\sigma$，
+不是 Shannon 熵、训练 loss、模型容量，也不是一项未经定义的智能指标。
+在相应支撑条件及切割规则下，可以示意地理解为
+\[
+|\mathcal J(M)|
+\ \lesssim\ \epsilon^{-(d-1)}
+\left(\prod_j \sigma_j\right)\times\text{受控损失}.
+\]
+若长键贡献 $\epsilon^{d-1-o(1)}$，
+再有一个好分量贡献 $\epsilon^{1/(8d)}$，
+则抵消坏分量的 $\epsilon^{-(d-1)}$ 后仍有
+$\epsilon^{1/(8d)-o(1)}$ 的正余量。
+命题 3.8 和第 4 节的组合算法确保出现足够的结构，而不只是观察几个有利示例。
+
+可迁移的是这种\textbf{先记账、再寻找足够补偿、最后检查总量是否闭合}的方式。
+硬件系统可分别做字节预算、误差预算和时间预算，
+但不能在没有相应条件估计时，把几个经验准确率或失败概率相乘。
+跨模块共享输入、训练数据和随机性会破坏独立性假设。
+
+\section{一项必须单独指出的 v1 公式核对}
+\label{sec:moments}
+原文定理 3 的式 (1.48)--(1.50)（第 11 页）按显示形式将可压缩 Maxwellian 的
+$v$ 矩写成 $u$，并将 $(|v|^2-d)/d$ 矩写成 $T$。
+但是由原文式 (1.41) 的定义
+\[
+\mathcal M(v)=\frac{\rho}{(2\pi T)^{d/2}}
+\exp\left(-\frac{|v-u|^2}{2T}\right)
+\]
+直接计算可得
+\begin{equation}
+\int\mathcal M\,dv=\rho,\quad
+\int v\mathcal M\,dv=\rho u,\quad
+\int\frac{|v|^2}{2}\mathcal M\,dv=\frac{\rho}{2}(|u|^2+dT).
+\label{eq:maxwell-moments}
+\end{equation}
+一般情况下，原文上述第二个矩是动量密度而非速度，
+而第三个显示表达式等于
+$\rho T+\rho|u|^2/d-\rho$，不是 $T$。
+
+\deduced{} 正确恢复宏观量应先定义局部原始矩
+$m_0=\int f\,dv$、$m_1=\int vf\,dv$、$m_2=\int |v|^2f\,dv$，
+在 $m_0>0$ 且所需矩存在时取
+\begin{equation}
+\rho=m_0,\qquad
+u=\frac{m_1}{m_0},\qquad
+T=\frac{1}{d}\left(\frac{m_2}{m_0}-\left|\frac{m_1}{m_0}\right|^2\right).
+\label{eq:correct-moments}
+\end{equation}
+若对空间测试函数积分，原始粒子平均自然收敛到
+$\int\psi\rho u\,dx$ 等守恒量；不能把不同空间点的比值移到积分之外，
+也不能把全域比值当成空间速度场。
+这是可压缩非线性情形的问题，不应与定理 2 的近平衡线性涨落混淆。
+
+\measured{} 为排除纯符号误读，脚本用三维张量积 Gauss--Hermite 求积核算
+$\rho=2,u=(1,0,0),T=3$；每维 8 个节点足以精确积分这里的二次多项式，
+实际误差只来自浮点数：
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+量 & 计算结果 & 应比较的真实量\\
+\midrule
+$\int\mathcal M\,dv$ & \MomentMass & $\rho=2$\\
+$\int v_1\mathcal M\,dv$ & \MomentMomentum & $\rho u_1=2$，不是 $u_1=1$\\
+$\int (|v|^2-3)\mathcal M/3\,dv$ & \MomentWrongT & 不是 $T=3$\\
+按式 \eqref{eq:correct-moments} 恢复 $T$ & \MomentCorrectT & $T=3$\\
+\bottomrule
+\end{tabular}
+\end{center}
+这说明 v1 的这些显示公式需要校订；不能不加核对地迁移其统计量定义。
+它\textbf{不是}对主体动理学极限证明的整体否定，也不能代替完整数学审稿。
+这里不推断其他版本是否已修正。
+
+另一个可迁移警示是：$L^1$ 密度误差小不必然使无界矩误差小。
+例如把质量 $\eta$ 放到速度 $\eta^{-1}$ 附近，质量差趋零而动量差可保持常数量级。
+原论文对相关矩采用速度截断并结合其他估计，不能省去这些条件。
+工程上，“平均表示误差小”也不能单独保证尾部延迟、罕见动作或高风险输出可靠。
+
+\section{可以迁移什么，不能迁移什么}
+\label{sec:mapping}
+{\small
+\begin{longtable}{L{0.20\linewidth}L{0.32\linewidth}L{0.39\linewidth}}
+\toprule
+原论文机制 & 系统候选对应物 & 必须补上的条件／检验\\
+\midrule\endfirsthead
+\toprule 原论文机制 & 系统候选对应物 & 必须补上的条件／检验\\\midrule\endhead
+微观--动理学--宏观 & 算子与文件--缓存和路由状态--任务质量与服务指标 &
+给出实际映射和可观测量，不能把层名相似当作推导。\\
+关联误差控制 & 模块共享数据、共享状态和反馈链的依赖记录 &
+保留来源与版本；分别评估独立输入、重复输入和分布变化。\\
+固定端／自由端切割 & 有边界契约的加载、计算、释放 &
+验证形状、布局、量化尺度和生命周期；不是任意剪断计算图。\\
+重复碰撞历史 & 重复访问、缓存抖动、数据回流 &
+时间展开后测量重用距离；有益重复不应被一律删除。\\
+长键带来的估计增益 & 时间分层、阶段性重算或独立评估窗口 &
+只迁移分层方法；时间间隔本身不保证混合或去相关。\\
+excess 预算闭合 & 字节、运行时、数值误差的分别记账 &
+同一单位才能相加，乘法界需条件一致性；保留最坏路径。\\
+极限中的条件正则性 & 服务稳定性、模型版本冻结、输入长度上限 &
+说明失效区间与停止条件；不能只展示短时最佳结果。\\
+\bottomrule
+\end{longtable}}
+
+\paragraph{三个明确不成立的推论}
+第一，硬球的传播混沌不意味着神经元或专家天然近似独立；
+第二，Boltzmann 的 $H$ 定理不意味着训练 loss、知识正确性或智能水平单调改善；
+第三，论文中的几何小概率不能转化为任意高维 Transformer 的同阶泛化误差。
+没有对应的状态空间、动力学、测度、缩放与误差估计，以上都只能是类比。
+最有价值的研究成果是把其中一条类比改造成有反例边界的可证命题。
+
+\section{本地系统的一个可验证数学框架}
+\label{sec:formal}
+\subsection{微观状态不能只包含权重}
+\hypothesis{} 用
+\[
+X_t=(\Theta_t,A_t,H_t,V_t,C_t,Q_t,\Xi_t)
+\]
+表示系统：基座参数 $\Theta$、适配器 $A$、激活／KV／任务记忆 $H$、
+版本与来源 $V$、缓存 $C$、请求及加载队列 $Q$、随机状态 $\Xi$。
+操作、输入与调度使其演化。中间表示为 $z_t=P(X_t)$，
+宏观指标包括任务风险、正确率、延迟分布、内存峰值和写盘量。
+“能力”不是把这些不同单位随意相加得到的一个数。
+
+\subsection{命题一：什么时候能闭合}
+\begin{proposition}[有限状态粗粒化的一个充分条件]\label{prop:closure}
+设微观系统在固定输入策略下是具有转移核 $K$ 的有限 Markov 链。
+如果任意 $P(x)=P(x')$ 以及任意宏观状态 $z'$ 都满足
+\[
+\sum_{y:P(y)=z'}K(x,y)=\sum_{y:P(y)=z'}K(x',y),
+\]
+则可用该共同值定义宏观转移核 $\bar K(z,z')$；
+于是 $P(X_t)$ 在任意初始分布下具有闭合的 Markov 描述。
+\end{proposition}
+\begin{proof}
+给定当前宏观状态，对相应纤维上的任意微观条件分布取全概率。
+由于每个微观状态到下一宏观状态的概率相同，求和结果与纤维内部的条件分布无关，
+恰好等于 $\bar K$。逐时刻应用即可。
+\end{proof}
+这是标准强可聚合条件的具体表述，不是新的 AGI 定理。
+受控系统需对各动作分别满足条件，或者把输入策略／环境状态加入状态。
+
+\paragraph{一个两行反例}
+令 $P(C)=|C|$ 只记录缓存占用数。缓存 $\{a,b\}$ 与 $\{c,d\}$ 的宏观状态都为 2，
+但下一个请求为 $a$ 时，一个命中，一个缺失。
+所以“占用量”不足以预测下一步 I/O。
+第 \ref{sec:experiments} 节进一步展示：连相同的模块访问直方图也不足够，
+因为访问顺序与重用距离不同。
+因此应先测量闭合残差，再决定是否增加中间状态，而不是先宣称已经找到“智能流体方程”。
+
+\subsection{命题二：局部误差怎样变成长期误差}
+\begin{proposition}[条件性组合误差界]\label{prop:error}
+在同一范数下，设参考演化为 $z_{t+1}=F(z_t)$，
+近似系统满足 $\norm{\tilde z_{t+1}-F(\tilde z_t)}\le\eta_t$，
+且 $F$ 在两轨迹所经区域是 $L$-Lipschitz。
+则 $e_t=\norm{z_t-\tilde z_t}$ 满足
+\[
+e_H\le L^H e_0+\sum_{t=0}^{H-1}L^{H-1-t}\eta_t.
+\]
+若 $e_0=0$、$\eta_t\le\eta$，则 $L<1$ 时 $e_H\le\eta/(1-L)$，
+$L=1$ 时 $e_H\le H\eta$，$L>1$ 时上界可指数增长。
+\end{proposition}
+\begin{proof}
+加减 $F(\tilde z_t)$ 并用三角不等式得
+$e_{t+1}\le L e_t+\eta_t$，归纳展开。
+\end{proof}
+
+这解释了为何一次小误差测试不足以验证长期运行。
+取 $\eta=10^{-4}$、$H=1000$，
+三个\emph{构造性上界例子}分别为
+$L=0.99$：\StableBound{}，
+$L=1$：\NeutralBound{}，
+$L=1.01$：\UnstableBound{}。
+这些是 \deduced{} 计算，不是神经网络实测，也不说明真实网络一定达到上界。
+尚未建立收缩性时，不能用前一种界承诺永久稳定。
+
+\paragraph{分层计算与离散决策}
+对 $h_{\ell+1}=F_\ell(h_\ell)$，同理有
+\[
+e_L\le \left(\prod_{\ell=0}^{L-1}L_\ell\right)e_0+
+\sum_{\ell=0}^{L-1}\eta_\ell
+\prod_{j=\ell+1}^{L-1}L_j .
+\]
+精确分片加载在相同数据、相同内核和相同运算次序下可以不引入新的算法误差；
+量化、剪枝、路由和更改归约顺序则应分别验证。
+如果两组 logits 的 $L^\infty$ 差不超过 $\varepsilon$，
+且参考最大值与次大值之差大于 $2\varepsilon$，argmax 保持不变：
+最优项最多少 $\varepsilon$，竞争项最多多 $\varepsilon$。
+没有间隔条件，小数值误差也可能改变 token，
+继而改变后续输入；不能把逐层范数界直接当成整段生成质量保证。
+
+\paragraph{风险预算不是能力证明}
+若各已定义失效事件满足概率界 $p_j$，联合失效可用 union bound 控制为
+$\Pr(\bigcup_j E_j)\le\sum_jp_j$，不需要独立性。
+但有限测试的观测失败率不是未经校准的真实概率上界。
+需要独立评估、置信区间和预先固定的接受标准；重复选择最佳版本还需处理选择偏差。
+
+\section{硬件预算与外存加载的不可绕过部分}
+\label{sec:budget}
+\subsection{统一内存不是两份内存}
+\paper{} MLX 文档明确说明 Apple silicon 的 CPU 与 GPU 访问同一内存池 \cite{mlx}。
+因此把权重从 GPU “offload 到 CPU”，在这台机器上不等于多获得一份独立 DRAM；
+不同框架分配和复制仍可能额外耗内存。
+真正的容量层级应区分统一内存、文件页缓存、压缩内存／交换空间和 SSD。
+
+建议先使用如下分账，而不是只报告权重文件大小：
+\begin{equation}
+M_{\mathrm{app}}
+=M_{\mathrm{weights}}+M_{\mathrm{staging}}+M_{\mathrm{KV}}
++M_{\mathrm{activations}}+M_{\mathrm{adapter/optim}}
++M_{\mathrm{scratch}}+M_{\mathrm{metadata/allocator}} .
+\label{eq:memory}
+\end{equation}
+逻辑张量账目之外还应测进程 physical footprint、系统内存压力和 swap 增量。
+共享映射不应重复计数，但也不能假设其驻留物理页免费。
+第一阶段可暂以应用总预算 8 GiB 为保守起点 \hypothesis{}，
+留出约 6 GiB 给系统／其他应用及 2 GiB 余量；这不是对任何负载的可用内存保证。
+
+\paragraph{只按参数算出的下限}
+表 \ref{tab:budgets} 是 \deduced{} 理论字节估计：
+4-bit 列没有加入量化尺度、对齐和元数据；
+Adam 列采用 fp16 参数 2 字节、梯度 2 字节、fp32 主副本 4 字节和两个矩各 4 字节，
+合计 16 字节／参数。不同优化器实现会改变该值，且激活尚未计入。
+\begin{table}[htbp]\centering
+\caption{参数状态预算示例，单位 GiB；不是可运行性测试。}\label{tab:budgets}
+\begin{tabular}{lrrr}
+\toprule 参数量 & 4-bit 原始权重 & fp16 权重 & 16 字节／参数训练状态\\
+\midrule \BudgetRows \bottomrule
+\end{tabular}
+\end{table}
+例如 8B 的原始 4-bit 权重约 3.73 GiB，
+可能适合有限上下文的常驻推理，但不是“已证明能在 16 GiB 上任意微调”；
+70B 的原始 4-bit 权重约 32.60 GiB，甚至超过本次机器的可用磁盘空间。
+
+对常见分组查询注意力，KV 字节数约为
+\[
+M_{\mathrm{KV}}=2LB\,s\,n_{\mathrm{kv}}d_hb_{\mathrm{kv}} .
+\]
+取层数 32、批量 1、序列长 4096、KV 头数 8、头维数 128、每元素 2 字节，
+即为 512 MiB。这里的 2 代表 K 和 V，不是额外复制一份 CPU/GPU 内存。
+KV、预填充临时张量和重排副本会使“文件能装下”的判断失效。
+
+\subsection{命题三：稠密单流解码的 I/O 下界}
+\begin{proposition}[外存读取必要条件]\label{prop:io}
+考虑每个 token 都必须访问同一个、大小为 $W$ 字节的权重集合，
+且参数在所用存储表示下不能跳过、重建或进一步压缩。
+若 token 开始时，整个快速层级至多保留其中 $C$ 字节，
+慢存储的有效传输带宽上界为 $b_{\mathrm{io}}$，
+则每 token 至少需传输
+\[
+D_{\mathrm{miss}}\ge (W-C)_+,\qquad
+t_{\mathrm{token}}\ge
+\max\left(t_{\mathrm{compute}},\frac{(W-C)_+}{b_{\mathrm{io}}}\right).
+\]
+此处 $C$ 包括所有可绕过慢存储的缓存，不能漏掉 OS 页缓存。
+\end{proposition}
+\begin{proof}
+在开始时不在快速层级、但本 token 必须访问的字节至少有 $(W-C)_+$。
+它们必须经慢存储通道传输。即使计算与传输完全重叠，总时间仍不小于任一资源的必要时间。
+\end{proof}
+
+该命题是必要条件，不是可实现的充分条件。
+非连续小读、系统争用、校验、布局转换和同步会进一步增加时间。
+$W$ 指\emph{实际需要访问的集合}，不是把只读取几行的嵌入表也一律按整文件计入。
+多 token 批处理、投机验证、实际结构稀疏或不同计算方法可能改变前提，
+但不能在不改变前提时声称预取消除了这些字节。
+
+\deduced{} 假设 $W=14$ GiB、$C=6$ GiB、有效慢存储带宽\emph{上限假定}为 2 GiB/s，
+则下界为 4 秒／token，即至多 0.25 token/s。
+这个带宽是情景假设，\textbf{本轮没有测量本机冷 SSD 带宽}。
+若目标为 100 ms，则在相同带宽假设下每 token 缺失字节至多只能是 0.2 GiB，
+还未预留计算时间。这条算式应在下载更大的模型之前就计算。
+
+\subsection{缓存策略的两个反例}
+对于周期序列 $0,1,\ldots,n-1$，若 LRU 缓存只有 $c<n$ 个块，
+两次访问同一块之间有 $n-1\ge c$ 个不同块，因而它在重访前已被淘汰。
+预热后仍然每次缺失；“用 LRU 就会自动找到热点”在此不成立。
+保留固定热点可以减少这类抖动，但热点发生变化后又可能长期占据无用空间。
+本轮同时测试这两类反例，不选择只对单一策略有利的轨迹。
+
+\paragraph{预取、路由和吞吐的正确位置}
+预取只能在未来依赖可预测、缓冲区可容纳且带宽足够时隐藏部分等待，
+不能使必读字节消失；预取过多还会污染缓存。
+若请求到达率为 $\lambda$，平均必读量为 $\E D$，
+则 $\lambda\E D<b_{\mathrm{io}}$ 只是 I/O 队列可能稳定的必要负载条件，
+并不足以给出 P95/P99 时延。
+路由到少量专家有望降低活跃集合，但普通稠密模型不是拆成文件就变成 MoE：
+路由错误、共享注意力和任务能力都必须单独验证。
+
+\section{从按需推理到可训练系统}
+\label{sec:training}
+\subsection{先区分三种训练问题}
+\begin{enumerate}
+\item \textbf{从头预训练}：需要大量数据、算力、优化器状态及长时间稳定执行；
+本轮没有给出在此机器上完成 AGI 预训练的可信成本估计。
+\item \textbf{全参数外存微调}：理论上可转移状态，但梯度、优化器读写和激活重算会增加
+I/O；“内存装得下”仍不代表每步时间、SSD 写入量或磁盘容量可接受。
+\item \textbf{冻结基座的低秩训练}：优先实验对象。
+对 $W\in\R^{d_{\mathrm{out}}\times d_{\mathrm{in}}}$ 用
+$W_{\mathrm{eff}}=W+BA$，
+$A\in\R^{r\times d_{\mathrm{in}}}$、$B\in\R^{d_{\mathrm{out}}\times r}$。
+可训练参数数为 $r(d_{\mathrm{in}}+d_{\mathrm{out}})$，远小于完整矩阵。
+\end{enumerate}
+LoRA 与 QLoRA 提供已有方法依据 \cite{lora,qlora}，
+但减少可训练参数不意味着冻结权重不用读取：
+前向需要 $W h$，传回前层激活梯度仍通常需要 $W^\top g$。
+量化基座的反向算子、激活与优化器状态仍需框架支持。
+不能把 CUDA 上的 QLoRA 结果直接当作现有三值 M4 内核的训练能力。
+
+\subsection{命题四：分段重算什么时候保持梯度}
+\begin{proposition}[确定性检查点重算等价]\label{prop:checkpoint}
+设有限前馈网络各层为可微确定性映射，
+一次优化步骤的全部前向与反向期间参数和数据版本不变。
+若分段重算使用与原前向相同的输入、参数、运算次序及随机状态，
+则重算出的中间量与参考前向相同；
+用这些量计算的梯度及同一优化器更新在实数计算中相同。
+浮点实现仍应对具体后端验证。
+\end{proposition}
+\begin{proof}
+从每段保留的边界激活开始，对层数归纳，重算状态逐层与参考状态一致。
+从最后一段反向应用相同链式法则，梯度逐段一致。
+最后施加同一参数更新函数即可。
+\end{proof}
+Dropout 若重算时换了随机掩码，在线更新若让前向与反向读到不同版本，
+或量化布局切换后改变计算语义，都不满足前提。
+因此本轮不把“后台训练后即时替换当前请求所用权重”混进实验。
+
+分段长度为 $c$、层数为 $L$ 时，等尺寸激活的保留量级可做到
+$O(L/c+c)$；这类计算换内存方法已有成熟研究 \cite{checkpoint}。
+外存环境下额外的前向还可能意味着额外读取，
+所以应同时优化重算、缓存和加载顺序，而不是只优化激活数。
+本轮原型采用简单等长分段，不声称得到最优检查点策略。
+
+\subsection{训练与服务共享硬件的保守安排}
+\hypothesis{} 首先采用离线训练窗口：停止接收新训练任务，
+用冻结模型版本完成当前推理请求，待系统内存／I/O 空闲再运行有限步训练。
+若以后实现并发训练，应明确限制后台带宽、微批量和临时状态，
+并确保前台能够显式拒绝超预算请求。
+不能把切换到另一个小模型、忽略损坏分片或跳过必要层当作无提示的“成功”。
+
+低秩更新也需要独立留出评估：本轮同一合成 batch 的 loss 下降，
+不表示泛化，不表示消除遗忘，更不表示通用能力提升。
+对于全参数外存优化器，另外记录
+$D_{\mathrm{write/day}}=N_{\mathrm{steps/day}}D_{\mathrm{write/step}}$；
+不要以持续交换写盘来伪装可持续的内存方案。
+
+\section{相关工作怎样帮助工程落地}
+\label{sec:related}
+{\small
+\begin{longtable}{L{0.22\linewidth}L{0.32\linewidth}L{0.37\linewidth}}
+\toprule
+工作 & 可以复用的思路 & 不应迁移的结论\\
+\midrule\endfirsthead
+\toprule 工作 & 可以复用的思路 & 不应迁移的结论\\\midrule\endhead
+LLM in a flash \cite{flash} &
+按闪存代价建模、窗口重用、行列打包；同时降低传输量并增大连续读取粒度。&
+其相对朴素加载的加速依赖模型与稀疏性等条件；不是任意稠密模型都可无损得到同样加速。\\
+FlexGen \cite{flexgen} &
+跨 GPU、CPU、磁盘调度与量化，按资源约束优化张量存放和访问。&
+主要目标是可容忍延迟的批处理吞吐；OPT-175B 的 1 token/s 使用有效 batch 144，
+不能解释为 16 GiB Mac 的单流交互性能。\\
+ZeRO-Infinity \cite{zero} &
+优化器／参数卸载、分层存储和带宽利用。&
+DGX／GPU 集群资源、并行度和互连不同，不能把可训练模型规模直接换算到本机。\\
+LoRA / QLoRA \cite{lora,qlora} &
+冻结基座、少量可训练参数、量化存储及优化器内存管理。&
+不是自动支持任何量化格式或原生内核；不能省略基座的前后向和训练激活成本。\\
+检查点重算 \cite{checkpoint} &
+保存边界，按需重建中间量，联合考虑计算和存储。&
+节省激活不保证总内存或每步时间下降，特别是冷外存反复读取时。\\
+\bottomrule
+\end{longtable}}
+这些是经过原始来源核对的方法依据，不是穷尽截至报告日期的所有工作，
+也没有将论文所报加速比重新标记为本轮实测。
+
+\section{与现有 DASMind 的具体衔接点}
+\label{sec:integration}
+源码基线为
+\href{https://github.com/makai891124-prog/DAS-AGI/tree/fe505ba6a7ccbbc9b8eea244ea3b600181333bbd}
+{DAS-AGI 提交 \code{fe505ba6a7cc}}。
+以下是源码检查，不是对历史性能报告的重新跑分：
+\begin{itemize}
+\item \href{https://github.com/makai891124-prog/DAS-AGI/blob/fe505ba6a7ccbbc9b8eea244ea3b600181333bbd/dasmind/dasmind/gguf.py#L63}
+{\code{dasmind/dasmind/gguf.py}} 将 GGUF 映射为只读文件视图；
+这给出了元数据和张量地址入口，却不自动限制整个引擎的物理驻留。
+\item 原生内核的
+\href{https://github.com/makai891124-prog/DAS-AGI/blob/fe505ba6a7ccbbc9b8eea244ea3b600181333bbd/dasmind/dasmind/kernel/dasmind_kernel.cpp#L316}
+{\code{repack}} 会为重排后的码和尺度分配存储。
+\href{https://github.com/makai891124-prog/DAS-AGI/blob/fe505ba6a7ccbbc9b8eea244ea3b600181333bbd/dasmind/dasmind/kernel/dasmind_kernel.cpp#L1649}
+{\code{dm_create}} 随后遍历所有层，对 QKV、注意力输出、FFN gate/up/down 做重排，
+并把结果保留在模型对象中。因此现状是全层重排常驻，而非本报告所要求的有界分片缓存。
+\item
+\href{https://github.com/makai891124-prog/DAS-AGI/blob/fe505ba6a7ccbbc9b8eea244ea3b600181333bbd/dasmind/dasmind/engine.py#L180}
+{\code{Engine.kv_bytes}} 已提供独立 KV 估算入口；它应与权重、临时缓冲和系统足迹合并观察。
+\end{itemize}
+
+\paragraph{推荐的最小改造顺序 \hypothesis{}}
+保留当前常驻执行作为正确性基线。
+第一步离线产生带版本与校验的\emph{内核可直接消费的重排分片}，
+避免每 token 都重新做 GGUF 到内核布局转换。
+第二步以层／FFN 块为单位引入受预算约束的存储接口，
+当前块和预取块都计入预算。
+第三步将取权重、使用权重和释放权重的边界显式化，
+与 GPU 完成事件或 CPU 任务完成绑定；内核尚未消费完时不得回收。
+第四步验证端到端输出，再考虑调度或预测下一块。
+
+建议未来将加载策略作为可关闭的实验功能：
+\code{resident} 与 \code{streaming-exact} 使用同一计算内核；
+剪枝、近似路由和不同量化格式另设实验轴。
+\textbf{本轮没有给现有引擎添加这些功能，也没有改变其运行行为。}
+报告目录内的 NumPy 原型只验证最小的加载和重算契约。
+
+\paragraph{一个应纠正的推理习惯}
+既有报告中关于“16 GB 无法微调某规模模型”的概括，
+不能替代对\emph{具体模型、量化格式、上下文、适配器、优化器和后端}的预算计算。
+同样，某种小模型在本机运行很快，也不能反向证明更大模型流式加载后仍满足实时性。
+本报告不改写历史快照，后续结论应以明确配置的复测为准。
+
+\section{本轮可复现实验与反例}
+\label{sec:experiments}
+\subsection{实验实现与测量口径}
+\measured{} \code{streaming_audit.py} 只依赖 NumPy 和标准库。
+环境为 Python \PythonVersion{}、NumPy \NumpyVersion{}；
+OpenBLAS、OMP 和 Accelerate 的线程环境变量均设为 1。
+三个固定种子为 17、23、41；每个种子有 12 个 $256\times256$ 的 float64 权重分片，
+单片 0.5 MiB，总计 \ModelMiB{} MiB。缓存只有 4 槽，即 \CacheMiB{} MiB。
+
+分片用小端 float64 存盘并带 SHA-256。
+缺失时\emph{先淘汰再分配}，直接读入预分配数组，验证长度和校验值，
+错误显式抛出，不返回旧权重或静默零数组。
+缓存仅暴露矩阵乘和标量访问接口，不把权重数组借给外部长期持有。
+原型是单线程同步加载，不包含异步预取、多请求并发、量化或 GPU。
+
+\textbf{载荷峰值}指缓存拥有的权重数组字节，包含正在读取的一块；
+不包括 Python 对象头、输出、适配器、梯度、BLAS 临时空间或 OS 页缓存。
+不能把这个峰值写成进程总 RSS 或机器总内存上界。
+参考训练计算的少量输出／梯度被保留用于比较，测试过程不是整进程最小内存实现。
+
+我们生成并校验过文件，且没有清空系统页缓存。
+记录的文件字节是\textbf{逻辑读取量}，不是块设备物理读取量。
+时延包含 Python 查缓存、缺失时读全片及哈希、最后取标量；
+\textbf{不是 LLM token 延迟，也不是 SSD 冷读基准}。
+应用缓存为空不等于操作系统缓存为空；整个数据远小于物理内存。
+
+\subsection{缓存实验：同样频率，不同历史}
+每条轨迹 288 次访问，每个种子运行 LRU 和 PINNED 两种策略，
+总计 $4\times2\times3=24$ 次运行。
+PINNED 固定保留最初 3 个编号，剩 1 槽用于流式块；
+它不读取未来轨迹、不按测试结果挑热点，冷启动时间也被计入。
+
+\begin{itemize}
+\item 稠密循环：按 0--11 的顺序循环 24 次。
+\item 同频率成簇：各编号连续访问 24 次，再换下一编号。
+\item 同频率打乱：随机置换稠密循环，直方图保持不变。
+\item 热点切换：活跃编号在三组各 4 个模块之间切换，组内随机访问。
+\end{itemize}
+
+\begin{table}[htbp]\centering\small
+\caption{三个种子的中位数；时延单位 ms，逻辑读取单位 MiB。}\label{tab:cache}
+\begin{tabular}{llrrrrr}
+\toprule 轨迹 & 策略 & 命中率 & 逻辑读取 & P50 & P95 & P99\\
+\midrule \CacheRows \bottomrule
+\end{tabular}
+\end{table}
+
+结果支持两个有限结论。其一，相同访问直方图的稠密循环和成簇访问，
+LRU 命中率分别为 0\% 和 95.83\%，逻辑读取量相差 24 倍；
+访问顺序是必要的中间信息，不能只做频率平均。
+其二，PINNED 对稠密循环优于 LRU，却在热点切换中变差；
+保留固定模块不是普适最优策略。
+
+成簇轨迹仅 12/288 次缺失，缺失比例低于 5\%，
+所以 P95 可能几乎只反映命中；P99 才暴露部分缺失代价。
+每个种子只有 288 个样本，极尾分位数样本很少，
+也没有将这些数字构造成有置信保证的硬实时结论。
+策略次序固定为 LRU 后 PINNED，时间测量还受预热和共享负载影响；
+可复现的机制证据主要是\emph{命中、字节与数值正确性}，不是微秒级速度排名。
+
+\subsection{训练实验：真正计算了梯度和更新}
+网络为
+\begin{equation}
+h_{\ell+1}=\tanh\left[h_\ell+
+0.1\left(W_\ell h_\ell+B_\ell A_\ell h_\ell\right)\right],
+\qquad
+\mathcal L=\frac{\norm{h_L-y}_F^2}{2B}.
+\label{eq:toy}
+\end{equation}
+基座 $W_\ell$ 冻结，全部层的 $A_\ell,B_\ell$ 可训练，rank 为 4，
+batch 为 4。标签来自固定合成教师；每个种子执行 3 步学习率 0.03 的 SGD，
+更新发生在完整反向结束后。比较对象为：
+\begin{itemize}
+\item 常驻全部基座、保留全部前向激活的参考实现。
+\item 有界缓存读取基座、每 4 层保留边界并在反向前重算该段的实现。
+\end{itemize}
+
+\begin{table}[htbp]\centering\small
+\caption{所有误差为对应数组的最大绝对差；loss 是同一个训练 batch 的值。}
+\label{tab:training}
+\begin{tabular}{rrrrrr}
+\toprule 种子 & 前向差 & 梯度差 & 更新差 & 初始 loss & 3 步后 loss\\
+\midrule \TrainingRows \bottomrule
+\end{tabular}
+\end{table}
+输入梯度也进行比较，最大差为 0。
+独立中心差分在小尺寸测试上检查 $A$ 与 $B$ 的代表坐标，
+避免两个实现共享同一反向公式却共同写错而仅相互一致。
+
+在当前计算次序和后端中，两种执行得到相同浮点数组。
+这不意味着所有 GPU 或重新排列后的浮点归约都逐位一致。
+完整方案保留 \ResidentSlots{} 个等尺寸边界激活，
+检查点方案的峰值计数为 \CheckpointSlots{} 个；每个为 \ActivationKiB{} KiB，
+即从 104 KiB 到 64 KiB，\textbf{不包括工作张量和梯度}。
+基座载荷从全驻留的 \ModelMiB{} MiB 换为缓存的 \CacheMiB{} MiB。
+
+代价同样被记录：每步基座矩阵乘次数从 $2L=24$ 增到 $3L=36$。
+三个训练步骤的中位时间，常驻参考为 \BaselineTrainSeconds{} 秒，
+流式重算为 \StreamTrainSeconds{} 秒；后者包含文件读取和哈希。
+流式三个步骤逻辑读取 \TrainReadMiB{} MiB。
+这是\textbf{节省指定状态、付出更多时间}的反例，不是加速成功的宣传。
+合成训练 loss 的微小下降不构成留出泛化结果。
+
+\subsection{已经验证与尚未验证}
+\begin{center}\small
+\begin{tabular}{L{0.42\linewidth}L{0.47\linewidth}}
+\toprule 本轮已验证 \measured{} & 本轮没有验证\\
+\midrule
+8 项单元测试；长度／校验失败显式报错 &
+生产格式解析器对所有不可信输入的安全性\\
+24 组轨迹的读取值一致及 2 MiB 载荷上限 &
+16 GiB 物理内存之外的真实模型驻留与冷 SSD 延迟\\
+3 种子下前向、反向、更新一致，中心差分抽查 &
+完整 Transformer、量化训练、GPU 并发、跨进程加载\\
+缓存顺序效应与固定热点失效反例 &
+任意真实路由分布下的缓存命中率保证\\
+独立 Gaussian 矩核算 &
+原论文及前作完整证明的独立形式化验证\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{通向最终实现的分阶段路线与停止条件}
+\label{sec:roadmap}
+以下是 \hypothesis{} 工程路线，不是已完成能力。每阶段先预注册配置、指标与失败条件，
+上一阶段没有通过时不以更换叙事代替验收。
+
+\subsection{阶段 0：本轮可复现契约}
+已交付合成分片、预算缓存、轨迹反例、低秩梯度与分段重算验证。
+其价值是建立可复用的验证结构；限制是没有真实 LLM 和物理超内存运行。
+不能据此调整项目名称或宣称通用能力已产生。
+
+\subsection{阶段 1：同一真实模型的精确加载后端}
+\begin{enumerate}
+\item 选已有、许可清楚的小模型，不因研究外存而盲目增大模型；
+先用较小\emph{应用缓存上限}触发缺失，保留原常驻后端。
+\item 生成可供现有内核直接消费的只读分片；元数据包括模型摘要、层号、
+形状、量化方式、尺度、布局版本与内容摘要。
+\item 在同一 CPU 内核与相同归约顺序下，预注册至少 128 条输入、
+每条 64 个 teacher-forced 位置的 logits 比较，以及固定 greedy 生成比较。
+若只改变装载，应追求逐位一致；若同时改变后端，须另行给出数值容差、margin 和能力评估。
+\item 应用总预算暂设 8 GiB，记录 physical footprint、内存压力、swap 增量、
+磁盘读取、首次／暖态延迟及失败率；禁止拿缓存计数替代整机测量。
+\end{enumerate}
+\textbf{停止条件}：读到错误版本、内存超限、出现未解释的输出差异，
+或无法提供清晰的容量账目。性能若不达标，回到常驻小模型作为显式基线，
+不是悄悄切换模型后继续称为同一个系统。
+
+\subsection{阶段 2：识别真实可用的 I/O 区间}
+在用户允许的独占测试窗口、足够磁盘空间和明确文件系统配置下，
+测顺序大读与随机小读，以及应用冷启动、OS 暖态、可解释的冷态条件。
+记录页面错误及块设备实际流量；不在当前共享环境中主动施加全机内存压力。
+把实测带宽和必读集合代入命题 \ref{prop:io}，先判断软实时目标是否有可能。
+
+对照组至少包括常驻小模型、同模型精确流式、以及预算允许时的较大流式模型。
+如果大模型单流下界已超过 100 ms/token，则把它定位为离线批处理或慢任务模型，
+而不是继续承诺实时对话。
+在缺失字节足够小时再比较预取深度 0/1/2；
+每个深度都必须计入额外缓冲并报告性能倒退的情形。
+
+\subsection{阶段 3：单任务低秩训练，先证明学习而非只证明执行}
+优先选可明确评判的窄任务，如结构化信息抽取或带自动测试的工具选择。
+训练集、开发集和最终留出集按来源与模板切分，最终留出集不得用于路由阈值或缓存热点调参。
+同时保留不训练的常驻模型、仅检索／记忆基线及相同低秩训练的常驻执行基线。
+
+建议预注册目标任务提升至少 3 个百分点、
+配对评估的 95\% 区间下界大于 0，同时关键旧任务不超过 1 个百分点的退化容限。
+这些数值是候选接受标准，不是统计学上的普适保证；
+样本不足、区间过宽或多次选择造成偏差时应记为“不确定”，不能只报最佳 seed。
+另报告每步时间、能耗或明确标注未测、SSD 写入量及训练后文件大小。
+
+\subsection{阶段 4：模块路由与长期运行}
+只有真实访问轨迹表现出局部性，才研究按需专家／技能；
+否则保持精确层流式或减少模型规模。
+路由器需在未见任务、热点切换、低命中率与对抗长序列下评估：
+任务收益和 I/O 收益必须同时存在，不能把减少计算造成的能力损失藏在均值中。
+
+长时间运行时监控错误、内存漂移、磁盘增长、队列长度和任务遗忘；
+版本、语料来源和训练时间窗口必须可回溯。
+生成内容不能未经独立校验就作为新的事实反复回灌。
+长时间没有崩溃只是服务稳定性的证据，不是 AGI 的证据；
+观察到有限测试的稳定也不能替代命题 \ref{prop:error} 所需的全局收缩假设。
+
+\section{建议预先固定的消融和决策规则}
+\label{sec:ablations}
+{\small
+\begin{longtable}{L{0.24\linewidth}L{0.30\linewidth}L{0.37\linewidth}}
+\toprule
+问题 & 对照 & 应报告的负面结果\\
+\midrule\endfirsthead
+\toprule 问题 & 对照 & 应报告的负面结果\\\midrule\endhead
+是否真因按需加载节省内存 &
+同模型、同精度、同上下文，常驻／流式 &
+进程足迹没下降，页缓存或重排副本抵消收益。\\
+速度来自算法还是加载 &
+仅换加载；量化、剪枝、内核改动分开 &
+质量下降，单流变慢，收益只在大 batch 出现。\\
+局部性假设是否成立 &
+真实轨迹、随机置换、同频率成簇、热点迁移 &
+只有人为排序后的轨迹有效。\\
+预取是否有用 &
+深度 0/1/2，固定总预算 &
+错误预取增大 I/O，挤掉有效块，P99 恶化。\\
+重算是否划算 &
+全部激活、不同分段长度、相同权重版本 &
+节省激活但反复冷读导致每步时间不可接受。\\
+训练是否产生能力增益 &
+冻结基线、仅检索基线、常驻训练参考 &
+提升只来自记忆或泄漏，旧任务退化。\\
+系统是否可持续 &
+短时／长时、同负载、记录存储增长 &
+越来越多的缓存和检查点掩盖无界增长。\\
+\bottomrule
+\end{longtable}}
+
+\paragraph{推荐的总体方向}
+不是“把任意大模型放到 SSD 上就有小机器 AGI”，而是
+\[
+\boxed{\text{小型常驻核心}}
+\ +\ \boxed{\text{有证据的按需模块}}
+\ +\ \boxed{\text{可审计外部记忆}}
+\ +\ \boxed{\text{预算内的低秩训练与独立评估}} .
+\]
+这个方向保留了未来扩大能力的空间，同时将服务能力与学习能力分开验证。
+它仍然可能失败，例如真实任务没有模块局部性、路由开销抵消收益、
+或小基座缺少学习所需表示；这些都应成为实验结论，而不是事后排除的样本。
+
+\section{结论}
+原论文给出的最重要启发不是某个可直接替换神经网络的方程，
+而是\textbf{宏观承诺必须由明确微观模型、中间层与可闭合误差支持}。
+其对重复交互、长时间、边界条件和余量的认真处理，
+恰好对应本地复杂系统容易忽略的缓存历史、状态一致性、尾部成本及长期退化问题。
+然而这些是研究方法的迁移，不是智能与流体的数学等价。
+
+本轮给出了可运行且可反驳的起点：
+字节有界的分片加载、缓存顺序反例、确定性训练重算、独立矩核算，
+以及真实 LLM 集成前必须满足的资源与评估条件。
+\textbf{下一步最有价值的工作是完成同一小模型的精确流式后端并测清 I/O，
+而不是先扩大模型或宣布完成 AGI。}
+
+\appendix
+\section{训练公式与内存计数的补充}
+对式 \eqref{eq:toy}，令
+$\delta_\ell=g_{\ell+1}\odot(1-h_{\ell+1}^2)$、$s=0.1$，则
+\[
+\begin{aligned}
+\nabla_{B_\ell}\mathcal L&=s\,\delta_\ell(A_\ell h_\ell)^\top,\\
+\nabla_{A_\ell}\mathcal L&=s\,(B_\ell^\top\delta_\ell)h_\ell^\top,\\
+g_\ell&=\delta_\ell+s\left[W_\ell^\top\delta_\ell+
+A_\ell^\top(B_\ell^\top\delta_\ell)\right].
+\end{aligned}
+\]
+初值 $g_L=(h_L-y)/B$。代码先完成全部梯度，再更新所有适配器。
+中心差分检查使用 $\varepsilon=10^{-6}$，
+测试坐标梯度的绝对容差为 $2\times10^{-8}$；
+常驻／重算比较的最大绝对容差为 $10^{-12}$。
+
+12 层、分段长 4 时，保留检查点 $h_0,h_4,h_8,h_{12}$。
+重算一个段额外生成 4 个激活，段起点与检查点共享，
+于是峰值为 $4+4=8$ 个激活，而完整前向存 $13$ 个。
+该计数不包括导数、线性层临时结果和数组分配器空间。
+缓存峰值证明则是归纳式：命中不分配；缺失若满先淘汰，
+再分配一块，故拥有的权重载荷始终不超过 $4S=2$ MiB。
+如果未来加入异步预取、并发调用或把数组引用借出，
+必须重做生命周期证明，不能沿用本轮上界。
+
+\section{复现命令与开源边界}
+所有路径以下述报告目录为基准，原创代码和文档沿用仓库 MIT 许可。
+在仓库根目录执行：
+\begin{verbatim}
+cd reports/hilbert6_out_of_core_20261202
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+VECLIB_MAXIMUM_THREADS=1 \
+python3 -m unittest discover -s . -p 'test_*.py' -v
+
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+VECLIB_MAXIMUM_THREADS=1 \
+python3 streaming_audit.py --output results.json
+python3 make_tables.py
+tectonic -X compile hilbert6_out_of_core.tex
+\end{verbatim}
+本轮验证为 8 项单元测试通过、24 组轨迹运行、3 个种子各 3 步训练完成。
+运行时需要 NumPy；本轮版本记录在 \code{results.json}。
+TeX 构建需要 Tectonic／XeLaTeX 及中文字体，
+模板优先使用 Songti SC、PingFang SC，否则使用 Fandol；
+首次 Tectonic 构建可能需要下载排版资源，已缓存后可使用
+\code{tectonic -X compile --only-cached hilbert6_out_of_core.tex}。
+实验本身不需要联网，且不下载数据集或模型。
+
+\code{results.json} 包含逐访问时延、读取计数、训练对照、
+分析性预算例子、运行环境以及实验脚本 SHA-256。
+\code{generated/tables.tex} 由 \code{make_tables.py} 自动生成，
+报告不手工改写数值以迎合结论。
+计数和误差可重复检验，时延会随负载、硬件与库版本变化。
+测试与实验失败均应显式报错；发生失败后不能只重建表格继续称为成功。
+
+公开范围仅为原创源码、报告、生成表格、有限实验结果和复现说明，
+以及报告索引更新。不包含用户原论文 PDF、个人资料、会话、运行历史、
+真实模型权重或第三方数据。引用不改变第三方材料的原许可。
+发布目标为公开仓库的新研究分支
+\code{research/hilbert6-out-of-core-20261202}，不修改 \code{main}。
+仓库公开和分支可访问性需由发布操作另行核验，不由本文中的文字自动构成证明。
+
+\begin{thebibliography}{99}
+\bibitem{dhm}
+Y. Deng, Z. Hani, X. Ma.
+\emph{Hilbert's sixth problem: derivation of fluid equations via Boltzmann's kinetic theory}.
+arXiv:2503.01800v1, 2025，48 页。本文阅读对象为用户提供的 v1。
+\url{https://arxiv.org/abs/2503.01800v1}.
+\bibitem{dhmlong}
+Y. Deng, Z. Hani, X. Ma.
+\emph{Long time derivation of the Boltzmann equation from hard sphere dynamics}.
+arXiv:2408.07818，原论文参考文献 [26]；
+本报告未独立核验其完整证明。
+\url{https://arxiv.org/abs/2408.07818}.
+\bibitem{flash}
+K. Alizadeh et al.
+\emph{LLM in a flash: Efficient Large Language Model Inference with Limited Memory}.
+ACL 2024; arXiv:2312.11514v3.
+\url{https://arxiv.org/abs/2312.11514v3}.
+\bibitem{flexgen}
+Y. Sheng et al.
+\emph{FlexGen: High-Throughput Generative Inference of Large Language Models with a Single GPU}.
+arXiv:2303.06865v2, 2023.
+\url{https://arxiv.org/abs/2303.06865v2}.
+\bibitem{zero}
+S. Rajbhandari, O. Ruwase, J. Rasley, S. Smith, Y. He.
+\emph{ZeRO-Infinity: Breaking the GPU Memory Wall for Extreme Scale Deep Learning}.
+arXiv:2104.07857, 2021.
+\url{https://arxiv.org/abs/2104.07857}.
+\bibitem{lora}
+E. J. Hu et al.
+\emph{LoRA: Low-Rank Adaptation of Large Language Models}.
+arXiv:2106.09685v2, 2021.
+\url{https://arxiv.org/abs/2106.09685v2}.
+\bibitem{qlora}
+T. Dettmers, A. Pagnoni, A. Holtzman, L. Zettlemoyer.
+\emph{QLoRA: Efficient Finetuning of Quantized LLMs}.
+arXiv:2305.14314, 2023.
+\url{https://arxiv.org/abs/2305.14314}.
+\bibitem{checkpoint}
+T. Chen, B. Xu, C. Zhang, C. Guestrin.
+\emph{Training Deep Nets with Sublinear Memory Cost}.
+arXiv:1604.06174v2, 2016.
+\url{https://arxiv.org/abs/1604.06174v2}.
+\bibitem{mlx}
+MLX Contributors. \emph{MLX: Unified Memory}, official documentation.
+访问日期：2026-12-02。
+\url{https://ml-explore.github.io/mlx/build/html/usage/unified_memory.html}.
+\bibitem{dasrepo}
+DAS-AGI contributors. \emph{DAS-AGI public research repository}.
+源码检查基线：\code{fe505ba6a7ccbbc9b8eea244ea3b600181333bbd}。
+\url{https://github.com/makai891124-prog/DAS-AGI}.
+\end{thebibliography}
+\end{document}
