@@ -65,7 +65,8 @@
     <div class="card-hd">
       <span>Real-Time Interactive Chat / Local AGI Agent (Unlimited Output until EOS)</span>
       <div class="row">
-        <label style="color:var(--text)"><input id="agentMode" type="checkbox" /> Agent Tool Mode (Lean 4 / Repo Tests)</label>
+        <label style="color:var(--text)"><input id="councilMode" type="checkbox" /> 3-Sage Council Deliberate</label>
+        <label style="color:var(--text)"><input id="agentMode" type="checkbox" /> Agent Tool Mode</label>
         <button class="sec" onclick="clearChat()">Clear</button>
       </div>
     </div>
@@ -151,6 +152,27 @@
         <div class="log-box" id="daemonLog">Zero-human Meta-Agent v1.1 initialized.</div>
       </div>
     </div>
+
+    <!-- 4. Time-Sliced Multi-Sage Council (3 Heterogeneous 7B Open-Source Models) -->
+    <div class="card">
+      <div class="card-hd">
+        <span>Multi-Sage Council (Time-Sliced Mutual Certification v1.2)</span>
+        <span class="badge ok" id="sageBadge">Active: architect</span>
+      </div>
+      <div class="section-body">
+        <div class="grid2">
+          <div class="stat"><div class="k">Sages Online / GPU Switches</div><div class="v" id="stCouncil">1 / 0</div></div>
+          <div class="stat"><div class="k">Quorum Accepted / Total</div><div class="v" id="stCouncilRounds">0 / 0</div></div>
+        </div>
+        <div class="row">
+          <button class="sec" onclick="switchSage('architect')">Architect (Qwen2.5-7B)</button>
+          <button class="sec" onclick="switchSage('coder')">Coder (Qwen2.5-Coder-7B)</button>
+          <button class="sec" onclick="switchSage('reasoner')">Reasoner (DeepSeek-R1-7B)</button>
+          <button class="ok" onclick="runCouncilRound()">3-Sage Lean Quorum Round</button>
+        </div>
+        <div class="log-box" id="councilLog">Multi-Sage Council ready (1 active GPU slice <= 5.5 GB VRAM).</div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -199,9 +221,30 @@ async function sendChat() {
   let acc = "";
   const t0 = performance.now();
   const maxTok = parseInt(document.getElementById("cfgMax").value || "0");
+  const isCouncil = document.getElementById("councilMode").checked;
   const isAgent = document.getElementById("agentMode").checked;
   curAbort = new AbortController();
   try {
+    if (isCouncil) {
+      outDiv.textContent = "Time-slicing across 3 Sages (Coder -> DeepSeek-R1 Reasoner -> Architect Judge)...";
+      const resp = await fetch("/v1/council/deliberate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: curAbort.signal,
+        body: JSON.stringify({ query: text, max_tokens: maxTok || 320 }),
+      });
+      const data = await resp.json();
+      acc = (data.perspectives || []).map(p => `[${p.sage_id.toUpperCase()} — ${p.model} (${p.role}) | swap ${p.switch_ms}ms]\n${p.response}`).join("\n\n---\n\n");
+      outDiv.textContent = acc || JSON.stringify(data, null, 2);
+      const ms = (performance.now() - t0).toFixed(0);
+      historyMsgs.push({ role: "assistant", content: data.final_consensus || acc });
+      const m = document.createElement("div");
+      m.className = "meta";
+      m.textContent = `3-Sage Council deliberated in ${ms} ms`;
+      outDiv.appendChild(m);
+      refreshTelemetry();
+      return;
+    }
     if (isAgent) {
       outDiv.textContent = "Running local AGI Agent (executing Lean 4 / DAS-AGI tools + 7B synthesis)...";
       const resp = await fetch("/v1/agent/ask", {
@@ -346,6 +389,20 @@ async function viewDgmArchive() {
   }, null, 2);
 }
 
+async function switchSage(sageId) {
+  document.getElementById("councilLog").textContent = `Time-slicing CUDA GPU to Sage "${sageId}" (~6s)...`;
+  const r = await fetch("/v1/council/switch", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({sage_id: sageId}) });
+  document.getElementById("councilLog").textContent = JSON.stringify(await r.json(), null, 2);
+  refreshTelemetry();
+}
+
+async function runCouncilRound() {
+  document.getElementById("councilLog").textContent = "Running 3-Sage Mutual Cross-Certification Lean 4 Round (Coder -> R1 Reasoner -> Architect + Lean 4 Gate)...";
+  const r = await fetch("/v1/council/round", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({}) });
+  document.getElementById("councilLog").textContent = JSON.stringify(await r.json(), null, 2);
+  refreshTelemetry();
+}
+
 async function refreshTelemetry() {
   try {
     const r = await fetch("/v1/telemetry");
@@ -365,6 +422,13 @@ async function refreshTelemetry() {
     db.textContent = t.meta.milestones.terminal_goal_reached ? "TERMINAL AGI REACHED" : (t.meta.running_autonomous ? "ZERO-HUMAN 24h" : "PAUSED");
     db.className = "badge " + (t.meta.running_autonomous ? "ok" : "");
     document.getElementById("daemonLog").textContent = t.meta.last_summary;
+    if (t.council) {
+      const online = (t.council.available_sages || []).filter(s => s.available_on_disk).length;
+      document.getElementById("sageBadge").textContent = `Active: ${t.council.active_sage_id}`;
+      document.getElementById("stCouncil").textContent = `${online}/3 sages / ${t.council.total_switches} swaps`;
+      document.getElementById("stCouncilRounds").textContent = `${t.council.accepted_rounds} / ${t.council.total_rounds}`;
+      document.getElementById("councilLog").textContent = t.council.last_round_summary;
+    }
   } catch {}
 }
 

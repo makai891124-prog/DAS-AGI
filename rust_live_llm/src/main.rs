@@ -12,6 +12,7 @@
 mod agent_loop;
 mod daemon;
 mod meta_agent;
+mod multi_sage;
 mod online_ttt;
 mod quat_memory;
 mod qwen_dynamic;
@@ -40,6 +41,7 @@ use tower_http::cors::CorsLayer;
 use crate::agent_loop::{AgentStatus, AutonomousAGIAgent};
 use crate::daemon::{AutonomousDaemon, DaemonStatus, SharedEngine};
 use crate::meta_agent::{MetaAgentStatus, SelfEvolvingMetaAgent};
+use crate::multi_sage::{CouncilStatus, MultiSageCouncil};
 use crate::online_ttt::{FastWeightAdapter, FeedbackSample, RewriteOutcome};
 use crate::qwen_dynamic::{DynamicAttentionConfig, DynamicQwen2Model};
 
@@ -103,6 +105,10 @@ struct Cli {
     #[arg(long)]
     meta_experiment_out: Option<PathBuf>,
 
+    /// Run Time-Sliced 3-Sage Mutual Cross-Certification Council (`v1.2.0`) experiment, then exit
+    #[arg(long)]
+    council_experiment_out: Option<PathBuf>,
+
     /// Allow Meta-Agent to automatically git commit & push verified milestone reports to origin
     #[arg(long, default_value_t = false)]
     auto_git_publish: bool,
@@ -113,6 +119,7 @@ struct AppState {
     daemon: Arc<AutonomousDaemon>,
     agent: Arc<AutonomousAGIAgent>,
     meta_agent: Arc<SelfEvolvingMetaAgent>,
+    council: Arc<MultiSageCouncil>,
     stop_gen: Arc<AtomicBool>,
     device_label: String,
 }
@@ -236,6 +243,27 @@ struct AgentControlReq {
     interval_secs: Option<u64>,
 }
 
+#[derive(Deserialize)]
+struct CouncilSwitchReq {
+    sage_id: String,
+}
+
+#[derive(Deserialize)]
+struct CouncilRoundReq {
+    #[serde(default = "default_council_topic")]
+    topic: String,
+}
+fn default_council_topic() -> String {
+    "Quaternion norm, ZOmega algebraic invariance, or LiftStage field-chain valuation".into()
+}
+
+#[derive(Deserialize)]
+struct CouncilDeliberateReq {
+    query: String,
+    #[serde(default)]
+    max_tokens: Option<usize>,
+}
+
 #[derive(Serialize)]
 struct TelemetryResp {
     model_name: String,
@@ -262,6 +290,7 @@ struct TelemetryResp {
     daemon: DaemonStatus,
     agent: AgentStatus,
     meta: MetaAgentStatus,
+    council: CouncilStatus,
 }
 
 // ==============================================================================
@@ -299,6 +328,7 @@ async fn get_telemetry(State(st): State<Arc<AppState>>) -> Json<TelemetryResp> {
     let daemon = st.daemon.status().await;
     let agent = st.agent.status().await;
     let meta = st.meta_agent.status().await;
+    let council = st.council.status().await;
     let eng = st.engine.lock().await;
     Json(TelemetryResp {
         model_name: eng.model.model_name.clone(),
@@ -325,6 +355,7 @@ async fn get_telemetry(State(st): State<Arc<AppState>>) -> Json<TelemetryResp> {
         daemon,
         agent,
         meta,
+        council,
     })
 }
 
@@ -520,6 +551,49 @@ async fn get_meta_archive(State(st): State<Arc<AppState>>) -> Json<serde_json::V
 
 async fn get_meta_goals(State(st): State<Arc<AppState>>) -> Json<serde_json::Value> {
     Json(serde_json::json!({"goals": st.meta_agent.get_goals().await}))
+}
+
+async fn get_council_status(State(st): State<Arc<AppState>>) -> Json<CouncilStatus> {
+    Json(st.council.status().await)
+}
+
+async fn post_council_switch(
+    State(st): State<Arc<AppState>>,
+    Json(req): Json<CouncilSwitchReq>,
+) -> Json<serde_json::Value> {
+    match st.council.activate_sage(&st.engine, &req.sage_id).await {
+        Ok(ms) => Json(serde_json::json!({
+            "ok": true,
+            "active_sage_id": req.sage_id,
+            "switch_ms": ms,
+            "status": st.council.status().await
+        })),
+        Err(e) => Json(serde_json::json!({"ok": false, "error": format!("{e}")})),
+    }
+}
+
+async fn post_council_round(
+    State(st): State<Arc<AppState>>,
+    Json(req): Json<CouncilRoundReq>,
+) -> Json<serde_json::Value> {
+    match st.council.run_council_lean_round(&st.engine, &req.topic).await {
+        Ok(rep) => Json(serde_json::to_value(rep).unwrap()),
+        Err(e) => Json(serde_json::json!({"ok": false, "error": format!("{e}")})),
+    }
+}
+
+async fn post_council_deliberate(
+    State(st): State<Arc<AppState>>,
+    Json(req): Json<CouncilDeliberateReq>,
+) -> Json<serde_json::Value> {
+    match st
+        .council
+        .deliberate_user_question(&st.engine, &req.query, req.max_tokens.unwrap_or(320))
+        .await
+    {
+        Ok(v) => Json(v),
+        Err(e) => Json(serde_json::json!({"ok": false, "error": format!("{e}")})),
+    }
 }
 
 async fn post_meta_control(
@@ -1012,6 +1086,112 @@ async fn run_meta_experiment(
     Ok(())
 }
 
+async fn run_council_experiment(
+    engine_arc: Arc<Mutex<SharedEngine>>,
+    council: Arc<MultiSageCouncil>,
+    device_label: &str,
+    out_path: PathBuf,
+) -> Result<()> {
+    println!("=== Running Time-Sliced Multi-Sage Council v1.2 Experiment (3 Heterogeneous 7B Open-Source Sages) ===");
+    let init_status = council.status().await;
+    for s in &init_status.available_sages {
+        println!(
+            "  Sage `{}` ({}) [role: {}] -> on_disk={}",
+            s.id, s.display_name, s.role, s.available_on_disk
+        );
+    }
+
+    // 1. Full 3-Sage Time-Sliced Lean 4 Mutual Cross-Certification Round:
+    //    Coder (Qwen2.5-Coder-7B) proposes -> Reasoner (DeepSeek-R1-Distill-Qwen-7B) audits -> Architect (Qwen2.5-7B) arbitrates + Lean 4 Strict Gate!
+    let round1 = council
+        .run_council_lean_round(
+            &engine_arc,
+            "Prove a fresh algebraic identity on `Quat Int` (`Quat.normSq`, `Quat.conj`, or `defect`) or `ZOmega` (`ZOmega.conj`, `ZOmega.absSqZSqrt2`) in core Lean 4.36.",
+        )
+        .await?;
+    println!(
+        "[Council Lean Round #1] proposer={} thm={:?} votes={}/{} quorum={} lean_ok={} accepted={} duration={:.1}ms",
+        round1.proposer_sage,
+        round1.proposed_theorem_name,
+        round1.approve_count,
+        round1.votes.len(),
+        round1.quorum_passed,
+        round1.lean_audit.as_ref().map(|a| a.strict_gate_passed).unwrap_or(false),
+        round1.council_accepted,
+        round1.total_duration_ms
+    );
+
+    // 2. Interactive 3-Sage Multi-Perspective Deliberation (proving time-sliced personality diversity on a tough AGI safety question!)
+    let delib = council
+        .deliberate_user_question(
+            &engine_arc,
+            "Explain in 3 concise bullet points why combining a formal proof kernel (Lean 4) with a 3-model time-sliced Multi-Sage council improves AGI safety over a single monolithic LLM.",
+            380,
+        )
+        .await?;
+    println!(
+        "[Council Deliberation] consulted {} distinct Sages in {:.1} ms",
+        delib["sages_consulted"].as_u64().unwrap_or(0),
+        delib["total_duration_ms"].as_f64().unwrap_or(0.0)
+    );
+
+    // 3. Per-Sage Independent Fast-Weight Isolation Proof:
+    //    Rewrite a private personality marker into `coder`, switch to `architect`, verify `architect` is untouched!
+    let sw_to_coder = council.activate_sage(&engine_arc, "coder").await?;
+    let coder_norm_after = {
+        let mut eng = engine_arc.lock().await;
+        let p_fmt = "<|im_start|>user\nWhat is your Sage Coder callsign?<|im_end|>\n<|im_start|>assistant\n";
+        let t_txt = "My Sage Coder callsign is HYPER-CODER-SAGE-02.";
+        let p_ids = eng.tokenizer.encode(p_fmt, false).map_err(|e| anyhow::anyhow!("{e}"))?.get_ids().to_vec();
+        let t_ids = eng.tokenizer.encode(t_txt, false).map_err(|e| anyhow::anyhow!("{e}"))?.get_ids().to_vec();
+        let steps = eng.model.extract_ttt_training_steps(&p_ids, &t_ids, 32)?;
+        let _ = eng.adapter.live_rewrite(&steps, 1, 0.25, 20, "coder_private_callsign")?;
+        eng.adapter.fast_norm()
+    };
+    let sw_back_arch = council.activate_sage(&engine_arc, "architect").await?;
+    let arch_ctrl = {
+        let mut eng = engine_arc.lock().await;
+        let (ans, _, _) = generate_greedy(&mut eng, "What is 17 + 25? Answer with just the number.", 12)?;
+        ans
+    };
+
+    let final_status = council.status().await;
+    let sages_online = final_status.available_sages.iter().filter(|s| s.available_on_disk).count();
+    let verdict = if sages_online == 3
+        && round1.council_accepted
+        && round1.zero_forgetting_ok
+        && final_status.total_switches >= 4
+        && arch_ctrl.contains("42")
+    {
+        "PASS_MULTI_SAGE_COUNCIL_V12"
+    } else if sages_online >= 2 && final_status.total_switches >= 2 {
+        "PARTIAL_MULTI_SAGE_VERIFIED"
+    } else {
+        "NEEDS_REVIEW"
+    };
+
+    let report = serde_json::json!({
+        "device": device_label,
+        "overall_verdict": verdict,
+        "sages_online": sages_online,
+        "final_status": final_status,
+        "lean_mutual_certification_round": round1,
+        "interactive_deliberation": delib,
+        "per_sage_weight_isolation": {
+            "switch_to_coder_ms": sw_to_coder,
+            "coder_independent_fast_norm": coder_norm_after,
+            "switch_back_architect_ms": sw_back_arch,
+            "architect_zero_forgetting_17_plus_25": arch_ctrl,
+        }
+    });
+    if let Some(parent) = out_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&out_path, serde_json::to_string_pretty(&report)?)?;
+    println!("OVERALL MULTI-SAGE COUNCIL VERDICT: {verdict} (saved to {})", out_path.display());
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -1047,9 +1227,9 @@ async fn main() -> Result<()> {
     };
 
     let t0 = std::time::Instant::now();
-    let model = DynamicQwen2Model::load_gguf(&gguf_path, device, attn_cfg)?;
+    let model = DynamicQwen2Model::load_gguf(&gguf_path, device.clone(), attn_cfg)?;
     let tokenizer = Tokenizer::from_file(&tok_path).map_err(|e| anyhow::anyhow!("tokenizer load error: {e}"))?;
-    let adapter = FastWeightAdapter::load_or_new(model.hidden_dim, cli.rank, &cli.state_dir);
+    let adapter = FastWeightAdapter::load_or_new(model.hidden_dim, cli.rank, &cli.state_dir.join("sages").join("architect"));
     println!(
         "Loaded {} ({} layers, d={}, V={}) in {:.2}s",
         model.model_name,
@@ -1070,12 +1250,21 @@ async fn main() -> Result<()> {
     let daemon = Arc::new(AutonomousDaemon::new(cli.state_dir.clone(), cli.daemon_interval, false));
     let agent = Arc::new(AutonomousAGIAgent::new(repo_root.clone(), cli.state_dir.clone(), cli.daemon_interval, false));
     let meta_agent = Arc::new(SelfEvolvingMetaAgent::new(
-        repo_root,
+        repo_root.clone(),
         cli.state_dir.clone(),
         agent.clone(),
         cli.daemon_interval,
         true,
         cli.auto_git_publish,
+    ));
+    let council = Arc::new(MultiSageCouncil::discover(
+        gguf_path,
+        tok_path,
+        repo_root,
+        cli.state_dir.clone(),
+        device,
+        cli.rank,
+        agent.clone(),
     ));
 
     if let Some(bench_path) = cli.benchmark_out {
@@ -1087,6 +1276,9 @@ async fn main() -> Result<()> {
     if let Some(meta_path) = cli.meta_experiment_out {
         return run_meta_experiment(engine, meta_agent, &device_label, meta_path).await;
     }
+    if let Some(council_path) = cli.council_experiment_out {
+        return run_council_experiment(engine, council, &device_label, council_path).await;
+    }
 
     // Spawn Zero-Human-In-The-Loop 24/7 Meta-Agent Evolution Loop!
     meta_agent.clone().spawn(engine.clone());
@@ -1096,6 +1288,7 @@ async fn main() -> Result<()> {
         daemon,
         agent,
         meta_agent,
+        council,
         stop_gen: Arc::new(AtomicBool::new(false)),
         device_label,
     });
@@ -1121,13 +1314,17 @@ async fn main() -> Result<()> {
         .route("/v1/meta/archive", get(get_meta_archive))
         .route("/v1/meta/goals", get(get_meta_goals))
         .route("/v1/meta/control", post(post_meta_control))
+        .route("/v1/council/status", get(get_council_status))
+        .route("/v1/council/switch", post(post_council_switch))
+        .route("/v1/council/round", post(post_council_round))
+        .route("/v1/council/deliberate", post(post_council_deliberate))
         .layer(CorsLayer::permissive())
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&cli.bind)
         .await
         .with_context(|| format!("Failed to bind {}", cli.bind))?;
-    println!("HyperWorld Autonomous Meta-Agent v1.1 listening on http://{}/", cli.bind);
+    println!("HyperWorld Multi-Sage Council & Meta-Agent v1.2 listening on http://{}/", cli.bind);
     axum::serve(listener, app).await?;
     Ok(())
 }

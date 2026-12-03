@@ -7,6 +7,7 @@ import HyperWorld.FanFactoryAndPauliProofs
 import HyperWorld.DynamicAttnOnlineProofs
 import HyperWorld.AgentLoopProofs
 import HyperWorld.MetaAgentArchiveProofs
+import HyperWorld.MultiSageQuorumProofs
 
 open HyperWorld
 
@@ -142,6 +143,15 @@ open HyperWorld
 #print axioms MetaAgentArchiveProofs.archive_gated_insert_preserves_valid
 #print axioms MetaAgentArchiveProofs.repair_loop_preserves_valid
 #print axioms MetaAgentArchiveProofs.terminal_goal_iff_all_milestones
+
+-- MultiSageQuorumProofs.lean (Time-sliced bounded VRAM, 2-of-3 quorum safety & 3-sage diversity)
+#print axioms MultiSageQuorumProofs.time_sliced_vram_le_sum
+#print axioms MultiSageQuorumProofs.time_sliced_vram_strictly_less
+#print axioms MultiSageQuorumProofs.quorum_blocks_single_sage
+#print axioms MultiSageQuorumProofs.council_accepts_implies_verified
+#print axioms MultiSageQuorumProofs.council_reject_preserves_repo
+#print axioms MultiSageQuorumProofs.sage_rotation_period_three
+#print axioms MultiSageQuorumProofs.sage_rotation_covers_all
 #print axioms FanFactoryAndPauliProofs.pauli_truncation_conservation
 #print axioms FanFactoryAndPauliProofs.pauli_noise_contraction_nat
 #print axioms FanFactoryAndPauliProofs.so2n_givens_norm_preserved

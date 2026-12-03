@@ -8,3 +8,4 @@ import HyperWorld.DynamicAttnOnlineProofs
 import HyperWorld.AgentLoopProofs
 import HyperWorld.AgentAutoVerified
 import HyperWorld.MetaAgentArchiveProofs
+import HyperWorld.MultiSageQuorumProofs
