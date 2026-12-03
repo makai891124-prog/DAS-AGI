@@ -115,7 +115,14 @@ impl MultiSageCouncil {
         rank: usize,
         verifier: Arc<AutonomousAGIAgent>,
     ) -> Self {
-        let sages_dir = PathBuf::from(r"D:\manhua\models\sages");
+        let sages_dir = std::env::var("HYPERWORLD_SAGES_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| {
+                repo_root
+                    .parent()
+                    .map(|p| p.join("models").join("sages"))
+                    .unwrap_or_else(|| PathBuf::from("models/sages"))
+            });
         let coder_gguf = sages_dir.join("qwen2.5-coder-7b-instruct-q4_k_m.gguf");
         let coder_tok = if sages_dir.join("coder_tokenizer.json").exists() {
             sages_dir.join("coder_tokenizer.json")
@@ -707,6 +714,26 @@ mod tests {
         .expect("should parse valid theorem");
         assert_eq!(name, "council_r1_a0_demo_id");
         assert!(snip.contains("#print axioms council_r1_a0_demo_id"));
+    }
+
+    /// Runtime property test mirroring Lean `MultiSageQuorumProofs`:
+    /// - `quorum_blocks_single_sage`
+    /// - `sage_rotation_period_three`
+    /// - `council_accepts_implies_verified`
+    #[test]
+    fn test_lean_contract_quorum_and_rotation_invariants() {
+        let quorum = |a: bool, b: bool, c: bool| (a as u8 + b as u8 + c as u8) >= 2;
+        assert!(!quorum(true, false, false));
+        assert!(!quorum(false, true, false));
+        assert!(!quorum(false, false, true));
+        assert!(!quorum(false, false, false));
+        assert!(quorum(true, true, false));
+        let council_accepts = |a: bool, b: bool, c: bool, lean_ok: bool| quorum(a, b, c) && lean_ok;
+        assert!(!council_accepts(true, true, true, false), "Lean kernel MUST veto even 3/3 votes");
+        let next = |s: usize| (s + 1) % 3;
+        for s in 0..3 {
+            assert_eq!(next(next(next(s))), s);
+        }
     }
 }
 

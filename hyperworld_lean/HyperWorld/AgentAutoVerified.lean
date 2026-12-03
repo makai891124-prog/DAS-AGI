@@ -64,7 +64,7 @@ theorem meta_g4_a0_auto_quat_conj_involution : ∀ q : Quat Int, Quat.conj (Quat
 theorem council_r1_a0_ex3 (q1 q2 : Quat Int) : Quat.normSq (q1 + q2) = Quat.normSq q1 + Quat.normSq q2 + 2 * (q1.w * q2.w + q1.x * q2.x + q1.y * q2.y + q1.z * q2.z) := by
   cases q1; cases q2
   unfold Quat.normSq
-  simp only [HAdd.hAdd, Add.add, Mul.mul]
+  simp only [HAdd.hAdd, Add.add]
   grind
 
 #print axioms council_r1_a0_ex3

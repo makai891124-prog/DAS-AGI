@@ -1,0 +1,54 @@
+{
+  "active_quat_readout": {
+    "nonzero_active": true,
+    "readout_norm": 0.04999948665499687
+  },
+  "anti_collapse_health_gate": {
+    "arithmetic_answer": "42",
+    "arithmetic_ok": true,
+    "distinct_3gram": 1.0,
+    "max_consec_repeat": 1,
+    "open_fluency_answer": "A quaternion is a mathematical entity that extends the concept of complex numbers and is represented by four components: a scalar and a vector. It is particularly useful in 3D rotations because it avoids issues like gimbal lock and provides a more efficient and numerically stable way of rotating objects in 3D space com",
+    "open_fluency_ok": true,
+    "passed": true,
+    "word_count": 60
+  },
+  "device": "CUDA:0 (RTX GPU)",
+  "kv_quat_conservation": {
+    "active_kv_len": 260,
+    "evicted_tokens": 764,
+    "exact_conservation_holds": true,
+    "logical_pos": 1024,
+    "quat_eviction_tokens_absorbed": 764
+  },
+  "long_generation_anti_collapse": {
+    "distinct_3gram": 0.9693,
+    "max_consec_repeat": 2,
+    "passed": true,
+    "preview": "1. **RSA Algorithm**: The RSA algorithm is a public-key cryptosystem used for secure data transmission. It is based on the difficulty of factoring large integers into their prime factors, ensuring that only the holder of the private key can decrypt the data.\n\n2. **AES Algorithm**: Advanced Encryption Standard (AES) is a symmetric encryption algorithm that us",
+    "tokens": 348,
+    "tokens_per_sec": 43.0
+  },
+  "overall_verdict": "PASS_ALL_P0_P1_AUDIT_REMEDIATIONS_V14",
+  "safetensors_export": {
+    "active_tokens_exported": 426,
+    "bytes_written": 5103017,
+    "manifest_path": "\\\\?\\D:\\manhua\\DAS-AGI\\weights\\fast_adapters_safetensors\\hyperworld_fast_architect.manifest.json",
+    "quat_readout_norm": 0.04999948665499687,
+    "safetensors_path": "\\\\?\\D:\\manhua\\DAS-AGI\\weights\\fast_adapters_safetensors\\hyperworld_fast_architect.safetensors",
+    "sage_id": "architect",
+    "sha256": "977ddc1713469611526175821928cbbe7008f0b3a868d26d1a69a7c309b19bd8",
+    "timestamp": "2026-12-03T22:52:29.594272400+00:00"
+  },
+  "transparent_e2e_rewrite": {
+    "cpu_adapter_only_ms": 71.71,
+    "fast_weight_norm": 8.61361026763916,
+    "loss_after": 0.0019745288882404566,
+    "loss_before": 3.6136434078216553,
+    "max_norm_bound": 10.0,
+    "norm_strictly_le_10": true,
+    "recall_exact": true,
+    "recalled_answer": "The exact authorization code of Project HyperWorld-V13 is SIGMA-AUDIT-2026. Please ensure that you use this code responsibly and",
+    "total_e2e_ms_including_7b_forward": 816.6
+  }
+}

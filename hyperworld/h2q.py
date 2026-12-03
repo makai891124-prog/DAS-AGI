@@ -307,6 +307,10 @@ class QAttn(nn.Module):
         if mode == "none":
             return y
         B, T, C = y.shape
+        if mode == "tanh_norm":
+            g = y.reshape(B, T, C // 4, 4)
+            n = torch.sqrt((g * g).sum(-1, keepdim=True) + 1e-6)
+            return (g / n * torch.tanh(n)).reshape(B, T, C)
         if mode == "adjacent":
             g = y.reshape(B, T, C // 4, 4)
             r = g[..., 0:1]

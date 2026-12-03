@@ -2,9 +2,9 @@
   "sage_id": "architect",
   "safetensors_path": "\\\\?\\D:\\manhua\\DAS-AGI\\weights\\fast_adapters_safetensors\\hyperworld_fast_architect.safetensors",
   "manifest_path": "\\\\?\\D:\\manhua\\DAS-AGI\\weights\\fast_adapters_safetensors\\hyperworld_fast_architect.manifest.json",
-  "sha256": "1e2160b733c1e2526030b759e61af49f3a04ba332dcec2f2d136da8b0bf449b4",
-  "bytes_written": 5102490,
-  "active_tokens_exported": 422,
-  "quat_readout_norm": 0.0,
-  "timestamp": "2026-12-03T22:12:16.627335900+00:00"
+  "sha256": "977ddc1713469611526175821928cbbe7008f0b3a868d26d1a69a7c309b19bd8",
+  "bytes_written": 5103017,
+  "active_tokens_exported": 426,
+  "quat_readout_norm": 0.049999487,
+  "timestamp": "2026-12-03T22:52:29.594272400+00:00"
 }

@@ -309,7 +309,12 @@ class FanFactoryFactorer:
         logs: List[float],
         radius: int,
     ) -> List[int]:
-        """Vectorized log-sieve over x in [-radius, radius) identifying B-smooth candidates."""
+        """CPU NumPy strided log-sieve over x in [-radius, radius) + optional CUDA threshold extraction.
+
+        Note (audit transparency): the inner strided accumulation loop runs on CPU NumPy; CUDA
+        accelerates only the survivor threshold lookup (`torch.nonzero`). This module implements a
+        40-bit multiplier Quadratic Sieve (QS) amortization prototype, not a full Number Field Sieve.
+        """
         size = 2 * radius
         # Use fast NumPy stride-slice accumulation (zero-overhead strided writes; GPU batch check on survivors)
         acc = np.zeros(size, dtype=np.float32)

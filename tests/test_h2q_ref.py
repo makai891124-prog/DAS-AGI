@@ -49,13 +49,18 @@ class AgainstOriginal(unittest.TestCase):
         src = inspect.getsource(self.o.QuaternionAttention.forward)
         return "fixed" if ".transpose(1, 2)" in src else "orig"
 
+    def _orig_gate(self):
+        import inspect
+        src = inspect.getsource(self.o.QuaternionAttention.forward)
+        return "tanh_norm" if "torch.tanh(norm" in src else "adjacent"
+
     def build(self, seed=0):
         o = self.o
         cfg = dict(o.CONFIG)
         cfg.update(dim=128, factor_size=8, fixed_rank=4, depth=2, seq_len=32, dropout_rate=0.0)
         torch.manual_seed(seed)
         orig = o.H2Q_Transformer_Stream(40, cfg).to(o.device_compute)
-        mine_cfg = h2q.config_from_original(cfg, vocab=40, linear="einsum", sdpa=False, layout=self._orig_layout(), gate="adjacent")
+        mine_cfg = h2q.config_from_original(cfg, vocab=40, linear="einsum", sdpa=False, layout=self._orig_layout(), gate=self._orig_gate())
         mine = h2q.H2QLM(mine_cfg).to(o.device_compute)
         h2q.load_original_state(mine, orig)
         return orig, mine, cfg
@@ -83,7 +88,7 @@ class AgainstOriginal(unittest.TestCase):
     def test_dense_reformulation_matches_original(self):
         orig, mine, cfg = self.build(1)
         dev = self.o.device_compute
-        mine_dense = h2q.H2QLM(h2q.config_from_original(cfg, vocab=40, linear="dense", sdpa=True, layout=self._orig_layout(), gate="adjacent")).to(dev)
+        mine_dense = h2q.H2QLM(h2q.config_from_original(cfg, vocab=40, linear="dense", sdpa=True, layout=self._orig_layout(), gate=self._orig_gate())).to(dev)
         h2q.load_original_state(mine_dense, orig)
         x = torch.randint(0, 40, (2, 32)).to(dev)
         orig.eval(), mine_dense.eval()

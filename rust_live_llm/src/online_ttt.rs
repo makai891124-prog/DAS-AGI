@@ -97,7 +97,7 @@ impl FastWeightAdapter {
         Self {
             hidden_dim,
             rank,
-            max_norm: 14.0,
+            max_norm: 10.0,
             step: 0,
             accepted_rewrites: 0,
             rejected_rewrites: 0,
@@ -118,6 +118,9 @@ impl FastWeightAdapter {
                 if let Ok(mut loaded) = serde_json::from_str::<FastWeightAdapter>(&txt) {
                     if loaded.hidden_dim == hidden_dim && loaded.rank == rank {
                         loaded.state_dir = dir.to_path_buf();
+                        // Strictly enforce v1.4 conformal ceiling <= 10.0 even when loading legacy JSON!
+                        loaded.max_norm = loaded.max_norm.min(10.0);
+                        loaded.clip_conformal_norm();
                         return loaded;
                     }
                 }
@@ -427,7 +430,7 @@ impl FastWeightAdapter {
             let step_t = (iter_idx + 1) as i32;
             let bc1 = 1.0 - beta1.powi(step_t);
             let bc2 = 1.0 - beta2.powi(step_t);
-            let lr_a = lr * 0.12;
+            let lr_a = lr * 0.25;
 
             for i in 0..self.a_matrix.len() {
                 let g = grad_a[i];
@@ -442,7 +445,7 @@ impl FastWeightAdapter {
                 let mr = m_b.entry(tid).or_insert_with(|| vec![0.0f32; self.rank]);
                 let vr = v_b.entry(tid).or_insert_with(|| vec![0.0f32; self.rank]);
                 for r in 0..self.rank {
-                    let g = gb[r] + 2e-2 * row[r];
+                    let g = gb[r] + 5e-3 * row[r];
                     mr[r] = beta1 * mr[r] + (1.0 - beta1) * g;
                     vr[r] = beta2 * vr[r] + (1.0 - beta2) * g * g;
                     let mh = mr[r] / bc1;
@@ -454,6 +457,9 @@ impl FastWeightAdapter {
             let _ = (&grad_bias, &mut m_bi, &mut v_bi);
             self.clip_conformal_norm();
         }
+        // Final unconditional L2 projection guaranteeing fast_norm() <= max_norm (<= 10.0)
+        self.clip_conformal_norm();
+        debug_assert!(self.fast_norm() <= self.max_norm + 1e-3);
 
         let loss_after = self.eval_ce_loss(steps, rating);
         let dt_ms = t0.elapsed().as_secs_f64() * 1000.0;
@@ -529,6 +535,25 @@ mod tests {
         let snap_id = out.snapshot_id.unwrap();
         assert!(adapter.rollback_to(&snap_id).unwrap());
         assert_eq!(adapter.fast_norm(), 0.0);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Runtime contract test mirroring Lean conformal bound: `fast_norm() <= 10.0` strictly enforced
+    /// under high LR AND when reloading legacy JSON with max_norm = 22.0.
+    #[test]
+    fn test_lean_contract_conformal_norm_strictly_bounded_le_10() {
+        let dir = std::env::temp_dir().join("hw_ttt_norm_contract_v14");
+        let _ = fs::remove_dir_all(&dir);
+        let mut adapter = FastWeightAdapter::new(32, 4, &dir);
+        let h = vec![0.5f32; 32];
+        let cands = vec![(1u32, 0.0), (2u32, 4.0), (3u32, 3.0)];
+        let out = adapter.live_rewrite(&[(h, cands, 1)], 1, 2.0, 30, "stress").unwrap();
+        assert!(out.fast_weight_norm <= 10.001, "norm {} exceeded 10.0!", out.fast_weight_norm);
+        adapter.max_norm = 22.0;
+        adapter.persist().unwrap();
+        let reloaded = FastWeightAdapter::load_or_new(32, 4, &dir);
+        assert!(reloaded.max_norm <= 10.0);
+        assert!(reloaded.fast_norm() <= 10.001);
         let _ = fs::remove_dir_all(&dir);
     }
 }

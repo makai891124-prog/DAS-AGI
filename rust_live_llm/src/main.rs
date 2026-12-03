@@ -146,6 +146,12 @@ fn verify_admin_token(st: &AppState, headers: &HeaderMap) -> bool {
 }
 
 fn auto_detect_gguf() -> Result<PathBuf> {
+    if let Ok(p) = std::env::var("HYPERWORLD_GGUF_PATH") {
+        let pb = PathBuf::from(p);
+        if pb.exists() {
+            return Ok(pb);
+        }
+    }
     let candidates = [
         PathBuf::from(r"D:\JZDSLx\ollama_models\blobs\sha256-7376371b5fb12633c2d9fd4805c8312538072a59c1929db40c7d95794becab76"),
     ];
@@ -154,10 +160,16 @@ fn auto_detect_gguf() -> Result<PathBuf> {
             return Ok(c);
         }
     }
-    anyhow::bail!("Could not auto-detect local Qwen2.5-7B GGUF. Pass --gguf <path>.")
+    anyhow::bail!("Could not auto-detect local Qwen2.5-7B GGUF. Set HYPERWORLD_GGUF_PATH or pass --gguf <path>.")
 }
 
 fn auto_detect_tokenizer() -> Result<PathBuf> {
+    if let Ok(p) = std::env::var("HYPERWORLD_TOKENIZER_PATH") {
+        let pb = PathBuf::from(p);
+        if pb.exists() {
+            return Ok(pb);
+        }
+    }
     let home = std::env::var("USERPROFILE")
         .or_else(|_| std::env::var("HOME"))
         .unwrap_or_else(|_| ".".into());
@@ -1413,8 +1425,10 @@ async fn run_audit_remediation_check(
             &st_rep.sha256[..16]
         );
 
+        let norm_within_bound = rw.fast_weight_norm <= eng.adapter.max_norm + 1e-3 && rw.fast_weight_norm <= 10.001;
         let all_pass = conservation_exact
             && quat_norm > 0.0
+            && norm_within_bound
             && recalled.contains("SIGMA-AUDIT-2026")
             && health.passed
             && long_clean
@@ -1422,7 +1436,7 @@ async fn run_audit_remediation_check(
 
         serde_json::json!({
             "device": device_label,
-            "overall_verdict": if all_pass { "PASS_ALL_P0_AUDIT_REMEDIATIONS_V13" } else { "PARTIAL_CHECK" },
+            "overall_verdict": if all_pass { "PASS_ALL_P0_P1_AUDIT_REMEDIATIONS_V14" } else { "PARTIAL_CHECK" },
             "kv_quat_conservation": {
                 "logical_pos": 1024,
                 "active_kv_len": active_kv,
@@ -1439,7 +1453,9 @@ async fn run_audit_remediation_check(
                 "cpu_adapter_only_ms": rw.rewrite_ms,
                 "loss_before": rw.loss_before,
                 "loss_after": rw.loss_after,
-                "fast_weight_norm_clamped_le_10": rw.fast_weight_norm,
+                "max_norm_bound": eng.adapter.max_norm,
+                "fast_weight_norm": rw.fast_weight_norm,
+                "norm_strictly_le_10": norm_within_bound,
                 "recalled_answer": recalled,
                 "recall_exact": recalled.contains("SIGMA-AUDIT-2026"),
             },
