@@ -12,19 +12,29 @@ import torch
 
 from hyperworld import qubit as qb
 from hyperworld.qsystem import (
+    BitSlicedGF2Solver,
     CellConfig,
     CellularQuantumMacroSystem,
     CircuitSpec,
     DyadicZOmega,
     EncodedUnitaryMatrix,
+    FanFactoryFactorer,
     FloatToEncodedBridge,
+    NeuroAlgebraicHybridLLM,
+    PauliPropagationEngine,
     QuantumRouter,
+    SO2nFastQuenchSimulator,
+    SharedRationalStem,
     Substrate,
     ZeroPointFieldController,
     ZOmega,
     associative_tree_reduce_encoded,
+    build_4q_circuit_vocab,
     encoded_gate_1q,
     encoded_gate_2q,
+    generate_4q_token_labels_all_t,
+    generate_semiprime_batch,
+    is_probable_prime,
 )
 
 
@@ -164,6 +174,71 @@ class TestCellularMacroSystem(unittest.TestCase):
         deltas = np.linalg.norm(out_a["cell_bloch_vectors"] - out_b["cell_bloch_vectors"], axis=-1)
         self.assertGreater(deltas[7], 0.05)
         self.assertLess(np.delete(deltas, 7).max(), 1e-5)
+
+
+class TestV08UnifiedModules(unittest.TestCase):
+    def test_pauli_propagation_exact_vs_statevector_and_router(self):
+        # 6-qubit universal non-Clifford circuit cross-checked against GPU_STATEVECTOR
+        gates = [
+            ("H", (0,)), ("H", (2,)), ("T", (0,)), ("CNOT", (0, 1)), ("CNOT", (2, 3)),
+            ("T", (1,)), ("CZ", (1, 2)), ("H", (1,)), ("T", (3,)), ("CNOT", (3, 4)),
+            ("CNOT", (4, 5)), ("T", (5,)), ("H", (4,)),
+        ]
+        router = QuantumRouter()
+        rep_sv = router.execute(CircuitSpec(n_qubits=6, gates=gates), force_substrate=Substrate.GPU_STATEVECTOR)
+        psi = rep_sv.result["statevector"]
+        probs = np.abs(psi) ** 2
+        idx = np.arange(1 << 6)
+        sv_z2 = float(np.sum(probs * (1 - 2 * ((idx >> (6 - 1 - 2)) & 1))))
+
+        spec_pp = CircuitSpec(n_qubits=6, gates=gates, pauli_observable=(2, "Z"), pauli_min_coeff=0.0, pauli_max_terms=50000)
+        rep_pp = router.execute(spec_pp, force_substrate=Substrate.PAULI_PROP)
+        self.assertEqual(rep_pp.unitarity_defect, 0.0)
+        self.assertAlmostEqual(rep_pp.result["expectation"], sv_z2, places=5)
+
+        # Router automatically selects PAULI_PROP for noisy multi-qubit circuit
+        noisy_spec = CircuitSpec(
+            n_qubits=30,
+            gates=[("H", (15,)), ("T", (15,)), ("CZ", (14, 15)), ("DEPOL_ALL", (), 0.03)],
+            pauli_observable=(15, "Z"),
+        )
+        self.assertEqual(router.select_substrate(noisy_spec), Substrate.PAULI_PROP)
+
+    def test_so2n_fast_quench_256q(self):
+        sim = SO2nFastQuenchSimulator(256)
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        R, z = sim.evolve_tfim(depth=10, theta_z=0.3, phi_xx=0.4, device=dev)
+        self.assertEqual(R.shape, (512, 512))
+        self.assertEqual(z.shape, (256,))
+        ortho_err = float((R.T @ R - torch.eye(512, device=dev)).norm().item())
+        self.assertLess(ortho_err, 1e-4)
+
+    def test_hybrid_llm_forward_and_labels(self):
+        vocab = build_4q_circuit_vocab()
+        model = NeuroAlgebraicHybridLLM(vocab_size=len(vocab), n_qubits=4, d_model=32, window=4)
+        tok = torch.randint(0, len(vocab), (4, 12))
+        y = model(tok, return_all_t=True)
+        tgt = generate_4q_token_labels_all_t(tok, vocab)
+        self.assertEqual(y.shape, (4, 12, 4))
+        self.assertEqual(tgt.shape, (4, 12, 4))
+
+    def test_fan_factory_factors_real_semiprimes_and_gf2_kernel(self):
+        # Verify GF(2) bit-sliced nullspace finder
+        deps = BitSlicedGF2Solver.find_nullspace_vectors([0b101, 0b011, 0b110])
+        self.assertEqual(len(deps), 1)
+        self.assertEqual(sorted(deps[0]), [0, 1, 2])
+
+        # Factor 4 real 36-bit semiprimes using Fan-Factory engine
+        batch = generate_semiprime_batch(4, total_bits=36, seed=1234)
+        stem = SharedRationalStem.build(bound_B=1800)
+        ff = FanFactoryFactorer(stem, fan_width=4, sieve_radius=6144)
+        results, stats = ff.factor_batch([N for N, _, _ in batch])
+        self.assertEqual(stats["factored_ok"], 4)
+        for res, (N, p_true, q_true) in zip(results, batch):
+            self.assertTrue(res.success)
+            self.assertEqual(res.p * res.q, N)
+            self.assertEqual((res.p, res.q), (p_true, q_true))
+            self.assertTrue(is_probable_prime(res.p) and is_probable_prime(res.q))
 
 
 if __name__ == "__main__":

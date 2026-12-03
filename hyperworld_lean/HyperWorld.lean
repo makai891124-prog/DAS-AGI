@@ -3,3 +3,4 @@ import HyperWorld.Affine
 import HyperWorld.Tracking
 import HyperWorld.FieldChainControl
 import HyperWorld.MacroSystemProofs
+import HyperWorld.FanFactoryAndPauliProofs

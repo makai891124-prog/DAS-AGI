@@ -3,6 +3,7 @@ import HyperWorld.Affine
 import HyperWorld.Tracking
 import HyperWorld.FieldChainControl
 import HyperWorld.MacroSystemProofs
+import HyperWorld.FanFactoryAndPauliProofs
 
 open HyperWorld
 
@@ -99,3 +100,21 @@ open HyperWorld
 #print axioms MacroSystemProofs.parityBus_flip_detect
 #print axioms MacroSystemProofs.hadamard_symplectic_involutive
 #print axioms MacroSystemProofs.cnot_symplectic_involutive
+
+-- FanFactoryAndPauliProofs.lean (Pauli Parseval & DeepMind Fan-Factory batch factoring proofs)
+#print axioms FanFactoryAndPauliProofs.pauli_comm_symm
+#print axioms FanFactoryAndPauliProofs.pauli_clifford_l2_preserved
+#print axioms FanFactoryAndPauliProofs.pauli_rot_parseval
+#print axioms FanFactoryAndPauliProofs.l2Mass_cons
+#print axioms FanFactoryAndPauliProofs.pauli_branch_list_parseval
+#print axioms FanFactoryAndPauliProofs.even_exp_is_square
+#print axioms FanFactoryAndPauliProofs.nat_sq_sub_sq
+#print axioms FanFactoryAndPauliProofs.congruence_of_squares_factor
+#print axioms FanFactoryAndPauliProofs.fan_factory_amortization_dominance
+#print axioms FanFactoryAndPauliProofs.fan_yield_monotone
+#print axioms FanFactoryAndPauliProofs.pauli_truncation_conservation
+#print axioms FanFactoryAndPauliProofs.pauli_noise_contraction_nat
+#print axioms FanFactoryAndPauliProofs.so2n_givens_norm_preserved
+#print axioms FanFactoryAndPauliProofs.las_vegas_factor_cert_sound
+#print axioms FanFactoryAndPauliProofs.congruence_sq_mul_closed
+#print axioms FanFactoryAndPauliProofs.lattice_period_linear_comb

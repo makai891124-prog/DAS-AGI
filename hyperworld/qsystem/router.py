@@ -35,9 +35,12 @@ from .encoded_ring import (
     encoded_gate_1q,
     encoded_gate_2q,
 )
+from .pauli_propagator import PauliPropagationEngine
+from .so2n_fast import apply_givens_single_so2n, polar_zero_point_reset, readout_z_from_so2n
 
 CLIFFORD_GATES = frozenset({"I", "X", "Y", "Z", "H", "S", "Sdg", "CNOT", "CZ", "SWAP"})
 CLIFFORD_T_GATES = CLIFFORD_GATES | frozenset({"T", "Tdg"})
+CONTINUOUS_PAULI_GATES = frozenset({"RX", "RY", "RZ", "RXX", "RYY", "RZZ", "DEPOL_1Q", "DEPOL_ALL"})
 
 
 class Substrate(str, Enum):
@@ -46,6 +49,7 @@ class Substrate(str, Enum):
     SO8_OCTONION = "SO8_OCTONION"
     SO2N_MATCHGATE = "SO2N_MATCHGATE"
     F2_CLIFFORD = "F2_CLIFFORD"
+    PAULI_PROP = "PAULI_PROP"
     MPS_ADAPTIVE = "MPS_ADAPTIVE"
     GPU_STATEVECTOR = "GPU_STATEVECTOR"
 
@@ -59,6 +63,7 @@ class CircuitSpec:
       - (name, (q0, q1)) for 2-qubit named gates ('CNOT','CZ','SWAP')
       - ('SU2', (q,), quat4) for arbitrary 1-qubit unit-quaternion gate
       - ('ROTOR', (i, j), theta) for Spin(2n) Matchgate / Clifford rotor in SO(2n)
+      - ('RX'|'RY'|'RZ', (q,), theta) or ('DEPOL_ALL', (), gamma) for noisy/non-Clifford Pauli Propagation
     """
 
     n_qubits: int
@@ -67,6 +72,12 @@ class CircuitSpec:
     max_mps_chi: int = 64
     mps_chi_init: int = 8
     mps_trunc_tol: float = 1e-4
+    pauli_observable: tuple[int, str] | None = None
+    observable: tuple[int, str] | None = None
+    depolarizing_gamma: float = 0.0
+    pauli_max_terms: int = 15000
+    pauli_max_weight: int | None = None
+    pauli_min_coeff: float = 1e-5
 
 
 @dataclass
@@ -310,12 +321,20 @@ class QuantumRouter:
 
     def select_substrate(self, spec: CircuitSpec) -> Substrate:
         gate_names = {g[0] for g in spec.gates}
+        if spec.depolarizing_gamma > 0.0 or "DEPOL_ALL" in gate_names or "DEPOL_1Q" in gate_names:
+            return Substrate.PAULI_PROP
+        if spec.observable is not None or (spec.pauli_observable is not None and spec.n_qubits >= 24):
+            return Substrate.PAULI_PROP
+        if gate_names == {"ROTOR"}:
+            return Substrate.SO2N_MATCHGATE
+        if gate_names.intersection(CONTINUOUS_PAULI_GATES):
+            if gate_names.issubset({"RZ", "RXX", "RYY"}) and spec.n_qubits > 2 and spec.pauli_observable is None:
+                return Substrate.SO2N_MATCHGATE
+            return Substrate.PAULI_PROP
         if spec.n_qubits == 1:
             if spec.require_exact_encoding and gate_names.issubset(CLIFFORD_T_GATES):
                 return Substrate.ENCODED_ZOMEGA
             return Substrate.SU2_CUDA
-        if gate_names == {"ROTOR"}:
-            return Substrate.SO2N_MATCHGATE
         if gate_names.issubset(CLIFFORD_GATES):
             if spec.n_qubits == 2 and spec.require_exact_encoding:
                 return Substrate.ENCODED_ZOMEGA
@@ -353,8 +372,12 @@ class QuantumRouter:
             return self._run_so2n_matchgate(spec, t0)
         if sub == Substrate.F2_CLIFFORD:
             return self._run_f2_clifford(spec, t0)
+        if sub == Substrate.PAULI_PROP:
+            return self._run_pauli_prop(spec, t0)
         if sub == Substrate.MPS_ADAPTIVE:
             return self._run_mps_adaptive(spec, t0)
+        if sub == Substrate.GPU_STATEVECTOR:
+            return self._run_gpu_statevector(spec, t0)
         return self._run_gpu_statevector(spec, t0)
 
     def _run_encoded_zomega(self, spec: CircuitSpec, t0: float) -> ExecutionReport:
@@ -470,19 +493,50 @@ class QuantumRouter:
     def _run_so2n_matchgate(self, spec: CircuitSpec, t0: float) -> ExecutionReport:
         d = 2 * spec.n_qubits
         T = len(spec.gates)
-        mats = torch.eye(d, dtype=torch.float32, device=self.device).unsqueeze(0).repeat(T, 1, 1)
-        for idx, g in enumerate(spec.gates):
-            _, (i, j), theta = g
-            c, s = math.cos(theta), math.sin(theta)
-            mats[idx, i, i] = c
-            mats[idx, j, j] = c
-            mats[idx, i, j] = -s
-            mats[idx, j, i] = s
-        O_last = prefix_scan(mats.unsqueeze(0), lambda later, earlier: later @ earlier)[0, -1]
+        gate_names = {g[0] for g in spec.gates}
+        if spec.n_qubits <= 16 and T <= 128 and gate_names == {"ROTOR"}:
+            mats = torch.eye(d, dtype=torch.float32, device=self.device).unsqueeze(0).repeat(T, 1, 1)
+            for idx, g in enumerate(spec.gates):
+                _, (i, j), theta = g
+                c, s = math.cos(theta), math.sin(theta)
+                mats[idx, i, i] = c
+                mats[idx, j, j] = c
+                mats[idx, i, j] = -s
+                mats[idx, j, i] = s
+            O_last = prefix_scan(mats.unsqueeze(0), lambda later, earlier: later @ earlier)[0, -1]
+        else:
+            # Fast O(n^2) per-step vectorized Givens evolution (scales smoothly to 1,024+ qubits)
+            R = torch.eye(d, dtype=torch.float32, device=self.device).unsqueeze(0)
+            for idx, g in enumerate(spec.gates):
+                kind = g[0]
+                if kind == "ROTOR":
+                    _, (i, j), theta = g
+                    R = apply_givens_single_so2n(R, i, j, theta)
+                elif kind == "RZ":
+                    _, (q,), theta = g
+                    R = apply_givens_single_so2n(R, 2 * q, 2 * q + 1, theta)
+                elif kind == "RXX":
+                    _, (q0, q1), theta = g
+                    if abs(q0 - q1) != 1:
+                        raise ValueError("SO2N_MATCHGATE RXX expects nearest-neighbor (q, q+1)")
+                    q_min = min(q0, q1)
+                    R = apply_givens_single_so2n(R, 2 * q_min + 1, 2 * q_min + 2, theta)
+                elif kind == "RYY":
+                    _, (q0, q1), theta = g
+                    if abs(q0 - q1) != 1:
+                        raise ValueError("SO2N_MATCHGATE RYY expects nearest-neighbor (q, q+1)")
+                    q_min = min(q0, q1)
+                    R = apply_givens_single_so2n(R, 2 * q_min, 2 * q_min + 3, -theta)
+                else:
+                    raise ValueError(f"Unsupported gate {kind} in SO2N_MATCHGATE")
+                if (idx + 1) % 256 == 0:
+                    R = polar_zero_point_reset(R, iters=1)
+            O_last = R[0]
         if self.device.type == "cuda":
             torch.cuda.synchronize()
         dt_ms = (time.perf_counter() - t0) * 1000.0
         defect = float((O_last.T @ O_last - torch.eye(d, device=self.device)).norm().item())
+        z_exp = readout_z_from_so2n(O_last.unsqueeze(0))[0].detach().cpu().numpy().tolist()
         return ExecutionReport(
             substrate=Substrate.SO2N_MATCHGATE,
             n_qubits=spec.n_qubits,
@@ -491,7 +545,60 @@ class QuantumRouter:
             exact_algebraic=False,
             unitarity_defect=defect,
             telemetry={"so_dim": d, "hilbert_dim": f"2^{spec.n_qubits}"},
-            result={"so2n_matrix": O_last.cpu().numpy()},
+            result={"so2n_matrix": O_last.cpu().numpy(), "z_expectations": z_exp},
+        )
+
+    def _run_pauli_prop(self, spec: CircuitSpec, t0: float) -> ExecutionReport:
+        obs = spec.pauli_observable or spec.observable or (spec.n_qubits // 2, "Z")
+        has_explicit_noise = any(str(g[0]).upper() in ("DEPOL_1Q", "DEPOL_ALL") for g in spec.gates)
+        ops = []
+        for g in spec.gates:
+            name = str(g[0]).lower()
+            qs = g[1] if len(g) >= 2 and isinstance(g[1], (tuple, list)) else ()
+            if name == "depol_all":
+                ops.append(("depol_all", float(g[2])))
+            elif name == "depol_1q":
+                ops.append(("depol_1q", int(qs[0]), float(g[2])))
+            elif name in ("rx", "ry", "rz"):
+                ops.append((name, int(qs[0]), float(g[2])))
+            elif name in ("rxx", "ryy", "rzz"):
+                ops.append((name, int(qs[0]), int(qs[1]), float(g[2])))
+            elif len(qs) == 1:
+                ops.append((name, int(qs[0])))
+            elif len(qs) == 2:
+                ops.append((name, int(qs[0]), int(qs[1])))
+            else:
+                ops.append(g)
+        if spec.depolarizing_gamma > 0.0 and not has_explicit_noise:
+            ops.append(("depol_all", float(spec.depolarizing_gamma)))
+
+        pp = PauliPropagationEngine(
+            spec.n_qubits,
+            min_coeff=spec.pauli_min_coeff,
+            max_weight=spec.pauli_max_weight,
+            max_terms=spec.pauli_max_terms,
+        )
+        expect_val = pp.run_backprop(ops, obs)
+        dt_ms = (time.perf_counter() - t0) * 1000.0
+        kept_l2 = float(sum(c * c for c in pp.terms.values()))
+        disc_l2 = pp.discarded_l2_mass
+        return ExecutionReport(
+            substrate=Substrate.PAULI_PROP,
+            n_qubits=spec.n_qubits,
+            n_gates=len(ops),
+            runtime_ms=round(dt_ms, 3),
+            exact_algebraic=(disc_l2 == 0.0 and spec.depolarizing_gamma == 0.0 and not has_explicit_noise),
+            unitarity_defect=disc_l2,
+            telemetry={
+                "observable": obs,
+                "peak_active_terms": pp.peak_active_terms,
+                "final_active_terms": len(pp.terms),
+                "kept_l2_mass": round(kept_l2, 6),
+                "discarded_l2_mass": round(disc_l2, 6),
+                "parseval_sum": round(kept_l2 + disc_l2, 6),
+                "hilbert_dim": f"2^{spec.n_qubits}",
+            },
+            result={"expectation": expect_val, "expect_value": expect_val},
         )
 
     def _run_f2_clifford(self, spec: CircuitSpec, t0: float) -> ExecutionReport:
