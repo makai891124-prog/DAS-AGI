@@ -36,4 +36,27 @@ theorem auto_unit_i_zero_defect : defect (⟨0, 1, 0, 0⟩ : Quat Int) = 0 := by
 
 #print axioms auto_unit_i_zero_defect
 
+
+/-- Agent-verified: `absSqZSqrt2 ZOmega.sqrt2 = ⟨2, 0⟩`, confirming exact norm `|√2|² = 2` in `ℤ[√2]`. -/
+theorem auto_zomega_inv_sqrt2_norm : ZOmega.absSqZSqrt2 ZOmega.sqrt2 = ⟨2, 0⟩ := by
+  decide
+
+#print axioms auto_zomega_inv_sqrt2_norm
+
+
+/-- Agent-verified: quaternion conjugation strictly preserves conformal defect over any commutative ring. -/
+theorem auto_conj_preserves_defect {α : Type} [Lean.Grind.CommRing α] (q : Quat α) :
+    defect (Quat.conj q) = defect q := by
+  unfold defect Quat.normSq Quat.conj
+  grind
+
+#print axioms auto_conj_preserves_defect
+
+
+/-- Autonomously synthesized & machine-verified by Meta-Agent v1.1 (gen 4). -/
+theorem meta_g4_a0_auto_quat_conj_involution : ∀ q : Quat Int, Quat.conj (Quat.conj q) = q := by
+  unfold Quat.conj; grind
+
+#print axioms meta_g4_a0_auto_quat_conj_involution
+
 end HyperWorld.AgentAutoVerified

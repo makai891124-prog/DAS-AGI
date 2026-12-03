@@ -365,12 +365,21 @@ impl AutonomousAGIAgent {
         let no_custom_axiom = !custom_axiom_found;
         let strict_gate_passed =
             build_ok && no_sorry && no_admit && no_native_decide && no_custom_axiom;
-        let excerpt: String = combined_out
+        let err_lines: Vec<&str> = combined_out
             .lines()
-            .filter(|l| !l.trim().is_empty())
-            .take(6)
-            .collect::<Vec<_>>()
-            .join(" | ");
+            .filter(|l| l.contains("error:") || l.contains("unknown") || l.contains("type mismatch") || l.contains("unsolved"))
+            .take(8)
+            .collect();
+        let excerpt: String = if !err_lines.is_empty() {
+            err_lines.join(" | ")
+        } else {
+            combined_out
+                .lines()
+                .filter(|l| !l.trim().is_empty() && !l.starts_with("trace:"))
+                .take(6)
+                .collect::<Vec<_>>()
+                .join(" | ")
+        };
 
         LeanAuditReport {
             build_ok,
@@ -783,6 +792,7 @@ impl AutonomousAGIAgent {
         })
     }
 
+    #[allow(dead_code)]
     pub fn spawn(self: Arc<Self>, engine_lock: Arc<Mutex<SharedEngine>>) {
         tokio::spawn(async move {
             loop {

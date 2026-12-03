@@ -6,6 +6,7 @@ import HyperWorld.MacroSystemProofs
 import HyperWorld.FanFactoryAndPauliProofs
 import HyperWorld.DynamicAttnOnlineProofs
 import HyperWorld.AgentLoopProofs
+import HyperWorld.MetaAgentArchiveProofs
 
 open HyperWorld
 
@@ -134,6 +135,13 @@ open HyperWorld
 #print axioms AgentLoopProofs.rotation_period_four
 #print axioms AgentLoopProofs.rotation_covers_all_phases
 #print axioms AgentLoopProofs.agent_dual_gate_safety
+
+-- MetaAgentArchiveProofs.lean (DGM archive monotonicity, self-repair soundness & terminal AGI stop)
+#print axioms MetaAgentArchiveProofs.archive_best_fitness_monotone
+#print axioms MetaAgentArchiveProofs.archive_gated_evolution_monotone
+#print axioms MetaAgentArchiveProofs.archive_gated_insert_preserves_valid
+#print axioms MetaAgentArchiveProofs.repair_loop_preserves_valid
+#print axioms MetaAgentArchiveProofs.terminal_goal_iff_all_milestones
 #print axioms FanFactoryAndPauliProofs.pauli_truncation_conservation
 #print axioms FanFactoryAndPauliProofs.pauli_noise_contraction_nat
 #print axioms FanFactoryAndPauliProofs.so2n_givens_norm_preserved

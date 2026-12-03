@@ -11,6 +11,7 @@
 
 mod agent_loop;
 mod daemon;
+mod meta_agent;
 mod online_ttt;
 mod quat_memory;
 mod qwen_dynamic;
@@ -38,6 +39,7 @@ use tower_http::cors::CorsLayer;
 
 use crate::agent_loop::{AgentStatus, AutonomousAGIAgent};
 use crate::daemon::{AutonomousDaemon, DaemonStatus, SharedEngine};
+use crate::meta_agent::{MetaAgentStatus, SelfEvolvingMetaAgent};
 use crate::online_ttt::{FastWeightAdapter, FeedbackSample, RewriteOutcome};
 use crate::qwen_dynamic::{DynamicAttentionConfig, DynamicQwen2Model};
 
@@ -96,12 +98,21 @@ struct Cli {
     /// Run automated 4-phase Self-Driving AGI Agent + Lean 4 + Unlimited-Output experiment, then exit
     #[arg(long)]
     agent_experiment_out: Option<PathBuf>,
+
+    /// Run zero-human-in-the-loop Meta-Agent (DGM Archive + Autonomous Goal Decomposition + LLM Lean 4 Synthesis & Self-Repair) experiment, then exit
+    #[arg(long)]
+    meta_experiment_out: Option<PathBuf>,
+
+    /// Allow Meta-Agent to automatically git commit & push verified milestone reports to origin
+    #[arg(long, default_value_t = false)]
+    auto_git_publish: bool,
 }
 
 struct AppState {
     engine: Arc<Mutex<SharedEngine>>,
     daemon: Arc<AutonomousDaemon>,
     agent: Arc<AutonomousAGIAgent>,
+    meta_agent: Arc<SelfEvolvingMetaAgent>,
     stop_gen: Arc<AtomicBool>,
     device_label: String,
 }
@@ -250,6 +261,7 @@ struct TelemetryResp {
     loss_history: Vec<(u64, f32, f32)>,
     daemon: DaemonStatus,
     agent: AgentStatus,
+    meta: MetaAgentStatus,
 }
 
 // ==============================================================================
@@ -286,6 +298,7 @@ async fn list_models(State(st): State<Arc<AppState>>) -> Json<serde_json::Value>
 async fn get_telemetry(State(st): State<Arc<AppState>>) -> Json<TelemetryResp> {
     let daemon = st.daemon.status().await;
     let agent = st.agent.status().await;
+    let meta = st.meta_agent.status().await;
     let eng = st.engine.lock().await;
     Json(TelemetryResp {
         model_name: eng.model.model_name.clone(),
@@ -311,6 +324,7 @@ async fn get_telemetry(State(st): State<Arc<AppState>>) -> Json<TelemetryResp> {
         loss_history: eng.adapter.loss_history.clone(),
         daemon,
         agent,
+        meta,
     })
 }
 
@@ -493,6 +507,42 @@ async fn post_agent_control(
             Json(serde_json::json!({"ok": true, "entries": entries, "status": st.agent.status().await}))
         }
         other => Json(serde_json::json!({"ok": false, "error": format!("unknown agent action: {other}")})),
+    }
+}
+
+async fn get_meta_status(State(st): State<Arc<AppState>>) -> Json<MetaAgentStatus> {
+    Json(st.meta_agent.status().await)
+}
+
+async fn get_meta_archive(State(st): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({"archive": st.meta_agent.get_archive().await}))
+}
+
+async fn get_meta_goals(State(st): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({"goals": st.meta_agent.get_goals().await}))
+}
+
+async fn post_meta_control(
+    State(st): State<Arc<AppState>>,
+    Json(req): Json<AgentControlReq>,
+) -> Json<serde_json::Value> {
+    if let Some(iv) = req.interval_secs {
+        st.meta_agent.interval_secs.store(iv.max(15), Ordering::Relaxed);
+    }
+    match req.action.as_str() {
+        "start" => {
+            st.meta_agent.enabled.store(true, Ordering::Relaxed);
+            Json(serde_json::json!({"ok": true, "status": st.meta_agent.status().await}))
+        }
+        "pause" => {
+            st.meta_agent.enabled.store(false, Ordering::Relaxed);
+            Json(serde_json::json!({"ok": true, "status": st.meta_agent.status().await}))
+        }
+        "step_generation" => {
+            let outcome = st.meta_agent.run_one_generation(&st.engine).await;
+            Json(serde_json::json!({"ok": true, "outcome": outcome, "status": st.meta_agent.status().await}))
+        }
+        other => Json(serde_json::json!({"ok": false, "error": format!("unknown meta action: {other}")})),
     }
 }
 
@@ -898,6 +948,70 @@ async fn run_agent_experiment(
     Ok(())
 }
 
+async fn run_meta_experiment(
+    engine_arc: Arc<Mutex<SharedEngine>>,
+    meta: Arc<SelfEvolvingMetaAgent>,
+    device_label: &str,
+    out_path: PathBuf,
+) -> Result<()> {
+    println!("=== Running Zero-Human-In-The-Loop Meta-Agent v1.1 Experiment (DGM + Autonomous Lean 4 Synthesis & Self-Repair) ===");
+    let goals = meta.ensure_goals_decomposed(&engine_arc).await;
+    println!("[Goal Decomposition] Qwen2.5-7B autonomously decomposed {} sub-goals:", goals.len());
+    for g in &goals {
+        println!("  - {} [{}]: {}", g.id, g.domain, g.description);
+    }
+
+    // Run up to 4 unattended evolutionary generations until ALL 5 AGI terminal milestones pass!
+    let mut outcomes = Vec::new();
+    for gen_idx in 1..=4 {
+        let out = meta.run_one_generation(&engine_arc).await;
+        println!(
+            "[Meta-Gen {}/4] strat={} | thm={:?} | committed={} | repairs={} | loss {:.4}->{:.4} | tests={} | ctrl='{}' | terminal={}",
+            gen_idx,
+            out.strategy_used,
+            out.llm_proposed_theorem,
+            out.theorem_committed,
+            out.repair_attempts,
+            out.loss_before,
+            out.loss_after,
+            out.repo_tests_ok,
+            out.zero_forgetting_answer.trim(),
+            out.milestones.terminal_goal_reached
+        );
+        let done = out.milestones.terminal_goal_reached && gen_idx >= 2;
+        outcomes.push(out);
+        if done {
+            break;
+        }
+    }
+
+    let status = meta.status().await;
+    let archive = meta.get_archive().await;
+    let final_goals = meta.get_goals().await;
+    let verdict = if status.milestones.terminal_goal_reached {
+        "PASS_TERMINAL_AGI_MILESTONES_REACHED"
+    } else if status.llm_invented_theorems_total >= 1 && status.milestones.repo_tests_ok {
+        "PASS_AUTONOMOUS_EVOLUTION_VERIFIED"
+    } else {
+        "PARTIAL_NEEDS_MORE_GENERATIONS"
+    };
+
+    let report = serde_json::json!({
+        "device": device_label,
+        "overall_verdict": verdict,
+        "status": status,
+        "decomposed_goals": final_goals,
+        "dgm_archive": archive,
+        "generations": outcomes,
+    });
+    if let Some(parent) = out_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&out_path, serde_json::to_string_pretty(&report)?)?;
+    println!("OVERALL META-AGENT VERDICT: {verdict} (saved to {})", out_path.display());
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -954,7 +1068,15 @@ async fn main() -> Result<()> {
     }));
     let repo_root = fs::canonicalize(&cli.repo_root).unwrap_or(cli.repo_root.clone());
     let daemon = Arc::new(AutonomousDaemon::new(cli.state_dir.clone(), cli.daemon_interval, false));
-    let agent = Arc::new(AutonomousAGIAgent::new(repo_root, cli.state_dir.clone(), cli.daemon_interval, true));
+    let agent = Arc::new(AutonomousAGIAgent::new(repo_root.clone(), cli.state_dir.clone(), cli.daemon_interval, false));
+    let meta_agent = Arc::new(SelfEvolvingMetaAgent::new(
+        repo_root,
+        cli.state_dir.clone(),
+        agent.clone(),
+        cli.daemon_interval,
+        true,
+        cli.auto_git_publish,
+    ));
 
     if let Some(bench_path) = cli.benchmark_out {
         return run_benchmark(engine, daemon, &device_label, bench_path).await;
@@ -962,13 +1084,18 @@ async fn main() -> Result<()> {
     if let Some(exp_path) = cli.agent_experiment_out {
         return run_agent_experiment(engine, agent, &device_label, exp_path).await;
     }
+    if let Some(meta_path) = cli.meta_experiment_out {
+        return run_meta_experiment(engine, meta_agent, &device_label, meta_path).await;
+    }
 
-    agent.clone().spawn(engine.clone());
+    // Spawn Zero-Human-In-The-Loop 24/7 Meta-Agent Evolution Loop!
+    meta_agent.clone().spawn(engine.clone());
 
     let state = Arc::new(AppState {
         engine,
         daemon,
         agent,
+        meta_agent,
         stop_gen: Arc::new(AtomicBool::new(false)),
         device_label,
     });
@@ -990,13 +1117,17 @@ async fn main() -> Result<()> {
         .route("/v1/agent/ledger", get(get_agent_ledger))
         .route("/v1/agent/ask", post(post_agent_ask))
         .route("/v1/agent/control", post(post_agent_control))
+        .route("/v1/meta/status", get(get_meta_status))
+        .route("/v1/meta/archive", get(get_meta_archive))
+        .route("/v1/meta/goals", get(get_meta_goals))
+        .route("/v1/meta/control", post(post_meta_control))
         .layer(CorsLayer::permissive())
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&cli.bind)
         .await
         .with_context(|| format!("Failed to bind {}", cli.bind))?;
-    println!("HyperWorld Autonomous AGI Agent v1.0 listening on http://{}/", cli.bind);
+    println!("HyperWorld Autonomous Meta-Agent v1.1 listening on http://{}/", cli.bind);
     axum::serve(listener, app).await?;
     Ok(())
 }

@@ -131,24 +131,24 @@
       </div>
     </div>
 
-    <!-- 3. 24-Hour Self-Driving AGI Agent & Lean 4 Verification Rotation -->
+    <!-- 3. Zero-Human-In-The-Loop Meta-Agent (DGM Archive + Autonomous Lean 4 Synthesis) -->
     <div class="card">
       <div class="card-hd">
-        <span>24h Self-Driving AGI Rotation & Lean 4 Verifier</span>
-        <span class="badge ok" id="daemonBadge">RUNNING (24h)</span>
+        <span>Zero-Human 24h Meta-Agent (DGM Archive &amp; Lean 4 Self-Repair)</span>
+        <span class="badge ok" id="daemonBadge">AUTONOMOUS 24h</span>
       </div>
       <div class="section-body">
         <div class="grid2">
-          <div class="stat"><div class="k">Phase / Total Cycles</div><div class="v" id="stDaemon">LeanSynthesis / 0</div></div>
-          <div class="stat"><div class="k">Lean Verified / Rejected</div><div class="v" id="stAccRej">0 / 0</div></div>
+          <div class="stat"><div class="k">Meta-Gens / Best Fitness</div><div class="v" id="stDaemon">0 / 100</div></div>
+          <div class="stat"><div class="k">LLM-Invented Lean / Archive</div><div class="v" id="stAccRej">0 thms / 1 nodes</div></div>
         </div>
         <div class="row">
-          <button class="ok" onclick="agentCmd('start')">Start 24h</button>
-          <button class="warn" onclick="agentCmd('pause')">Pause</button>
-          <button class="sec" onclick="agentCmd('step_phase')">Next Phase</button>
-          <button class="sec" onclick="agentCmd('run_full_cycle')">Full 4-Phase Rotation</button>
+          <button class="ok" onclick="metaCmd('start')">Start 24h Meta</button>
+          <button class="warn" onclick="metaCmd('pause')">Pause</button>
+          <button class="sec" onclick="metaCmd('step_generation')">Evolve 1 Gen Now</button>
+          <button class="sec" onclick="viewDgmArchive()">Inspect Archive</button>
         </div>
-        <div class="log-box" id="daemonLog">Self-driving 4-phase AGI agent initialized.</div>
+        <div class="log-box" id="daemonLog">Zero-human Meta-Agent v1.1 initialized.</div>
       </div>
     </div>
   </div>
@@ -330,12 +330,20 @@ async function resetWeights() {
   refreshTelemetry();
 }
 
-async function agentCmd(action) {
-  document.getElementById("daemonLog").textContent = "Executing agent action: " + action + "...";
-  const r = await fetch("/v1/agent/control", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action}) });
+async function metaCmd(action) {
+  document.getElementById("daemonLog").textContent = "Running Zero-Human Meta-Agent action: " + action + "...";
+  const r = await fetch("/v1/meta/control", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action}) });
   const d = await r.json();
   document.getElementById("daemonLog").textContent = JSON.stringify(d, null, 2);
   refreshTelemetry();
+}
+
+async function viewDgmArchive() {
+  const [r1, r2] = await Promise.all([fetch("/v1/meta/archive"), fetch("/v1/meta/goals")]);
+  document.getElementById("daemonLog").textContent = JSON.stringify({
+    goals: (await r2.json()).goals,
+    archive: (await r1.json()).archive,
+  }, null, 2);
 }
 
 async function refreshTelemetry() {
@@ -351,12 +359,12 @@ async function refreshTelemetry() {
     document.getElementById("stEvict").textContent = `${t.total_evicted_tokens}`;
     document.getElementById("stDefect").textContent = t.quat_max_defect.toExponential(2);
     document.getElementById("stAdapted").textContent = `${t.active_adapted_tokens}`;
-    document.getElementById("stDaemon").textContent = `${t.agent.current_phase} / #${t.agent.total_cycles}`;
-    document.getElementById("stAccRej").textContent = `${t.agent.verified_theorems_added} OK / ${t.agent.rejected_lean_candidates} Rej`;
+    document.getElementById("stDaemon").textContent = `Gen #${t.meta.generations_completed} / Fit ${t.meta.best_fitness}`;
+    document.getElementById("stAccRej").textContent = `${t.meta.llm_invented_theorems_total} LLM thms / ${t.meta.archive_size} arc`;
     const db = document.getElementById("daemonBadge");
-    db.textContent = t.agent.running_24h ? "SELF-DRIVING 24h" : "PAUSED";
-    db.className = "badge " + (t.agent.running_24h ? "ok" : "");
-    document.getElementById("daemonLog").textContent = t.agent.last_summary;
+    db.textContent = t.meta.milestones.terminal_goal_reached ? "TERMINAL AGI REACHED" : (t.meta.running_autonomous ? "ZERO-HUMAN 24h" : "PAUSED");
+    db.className = "badge " + (t.meta.running_autonomous ? "ok" : "");
+    document.getElementById("daemonLog").textContent = t.meta.last_summary;
   } catch {}
 }
 
