@@ -296,12 +296,12 @@ class AnalogicalReasoner:
                     theta = np.arctan2(sin_theta, cos_theta)
                     angles.append(theta)
 
-                    # 构造旋转子并累积
-                    R = self.cl.rotor(theta * 2, i, j)
+                    # 构造标准 Clifford 旋转子 R = exp(-theta/2 * e_i e_j) 并累积
+                    R = self.cl.rotor(theta, i, j)
                     total_rotor = R @ total_rotor
 
-        # 步骤 3: 将同样的旋转应用到 C 上
-        vec_D = total_rotor @ vec_C
+        # 步骤 3: 使用标准 Clifford 三明治夹积 R v R̃ (酉表示中 R̃ = R†) 保持正交轴与范数严格不变
+        vec_D = total_rotor @ vec_C @ total_rotor.conj().T
 
         # 步骤 4: 将结果映射回向量空间
         target_D = self._extract_vector(vec_D)

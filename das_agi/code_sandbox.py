@@ -8,7 +8,7 @@ DAS 自进化系统的核心基础设施:
   - 对比基准: 与原代码并排比较
 """
 
-import sys, os, time, ast, signal, traceback
+import sys, os, time, ast, json, signal, traceback
 try:
     import resource  # Unix-only; not available on Windows
 except ImportError:
@@ -78,59 +78,86 @@ class CodeSandbox:
         result = ExecutionResult(success=False, iterations=0)
 
         try:
-            # 编译检查
-            compile(code, '<sandbox>', 'exec')
+            # 1. Static AST safety audit (forbid imports, dunder escapes, file/OS/eval/exec calls)
+            tree = ast.parse(code, filename="<sandbox>", mode="exec")
+            forbidden_names = {"__import__", "eval", "exec", "compile", "open", "input", "breakpoint", "globals", "locals", "vars", "getattr", "setattr", "delattr"}
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Import, ast.ImportFrom)):
+                    result.error = "SecurityError: imports are forbidden in CodeSandbox"
+                    result.exception_type = "SecurityError"
+                    return result
+                if isinstance(node, ast.Name) and node.id in forbidden_names:
+                    result.error = f"SecurityError: forbidden builtin `{node.id}`"
+                    result.exception_type = "SecurityError"
+                    return result
+                if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
+                    result.error = f"SecurityError: forbidden dunder attribute `{node.attr}`"
+                    result.exception_type = "SecurityError"
+                    return result
 
-            # 创建隔离的命名空间
-            namespace = {}
-            exec(code, namespace)
-
-            if func_name not in namespace:
+            # 2. Run inside an isolated child Python process with hard timeout & restricted builtins
+            runner = (
+                "import json, sys\n"
+                "payload = json.loads(sys.stdin.read())\n"
+                "safe_builtins = {\n"
+                "  'abs': abs, 'all': all, 'any': any, 'bool': bool, 'dict': dict, 'enumerate': enumerate,\n"
+                "  'float': float, 'int': int, 'len': len, 'list': list, 'max': max, 'min': min,\n"
+                "  'pow': pow, 'range': range, 'round': round, 'set': set, 'sorted': sorted,\n"
+                "  'str': str, 'sum': sum, 'tuple': tuple, 'zip': zip, 'True': True, 'False': False, 'None': None\n"
+                "}\n"
+                "ns = {'__builtins__': safe_builtins}\n"
+                "exec(compile(payload['code'], '<sandbox>', 'exec'), ns, ns)\n"
+                "fn = ns.get(payload['func_name'])\n"
+                "if fn is None:\n"
+                "  print(json.dumps({'error': 'missing_func'})); sys.exit(0)\n"
+                "passed = 0; iters = 0; err = None; exc = None\n"
+                "for inp, exp in zip(payload['inputs'], payload['expected']):\n"
+                "  try:\n"
+                "    if fn(*inp) == exp: passed += 1\n"
+                "    iters += 1\n"
+                "  except Exception as e:\n"
+                "    err = f'Test case {inp} failed: {e}'; exc = type(e).__name__; break\n"
+                "print(json.dumps({'passed': passed, 'iters': iters, 'error': err, 'exc': exc}))\n"
+            )
+            payload = {
+                "code": code,
+                "func_name": func_name,
+                "inputs": [list(x) for x in (test_inputs or [])],
+                "expected": list(expected_outputs or []),
+            }
+            start_time = time.perf_counter()
+            timeout_s = getattr(CodeSandbox, "MAX_EXECUTION_TIME", getattr(CodeSandbox, "TIMEOUT_SEC", 5.0))
+            proc = subprocess.run(
+                [sys.executable, "-I", "-c", runner],
+                input=json.dumps(payload),
+                text=True,
+                capture_output=True,
+                timeout=timeout_s,
+            )
+            result.execution_time_ms = (time.perf_counter() - start_time) * 1000
+            if proc.returncode != 0:
+                result.error = (proc.stderr or proc.stdout or "sandbox process failed").strip()[:300]
+                result.exception_type = "RuntimeError"
+                return result
+            out = json.loads(proc.stdout.strip().splitlines()[-1])
+            if out.get("error") == "missing_func":
                 result.error = f"Function '{func_name}' not found in code"
                 return result
-
-            func = namespace[func_name]
-
-            # 执行测试
             if test_inputs and expected_outputs:
                 result.test_cases_total = len(test_inputs)
-                result.test_cases_passed = 0
-
-                start_time = time.perf_counter()
-                for inputs, expected in zip(test_inputs, expected_outputs):
-                    try:
-                        actual = func(*inputs)
-                        if actual == expected:
-                            result.test_cases_passed += 1
-                        result.iterations += 1
-                    except Exception as e:
-                        result.error = f"Test case {inputs} failed: {e}"
-                        result.exception_type = type(e).__name__
-                        break
-                result.execution_time_ms = (time.perf_counter() - start_time) * 1000
-
-                result.success = (result.test_cases_passed == result.test_cases_total)
+                result.test_cases_passed = int(out["passed"])
+                result.iterations = int(out["iters"])
+                result.success = (result.test_cases_passed == result.test_cases_total) and (out["error"] is None)
                 if not result.success:
-                    result.error = (f"Failed {result.test_cases_total - result.test_cases_passed}"
-                                   f"/{result.test_cases_total} test cases")
-
+                    result.error = out["error"] or f"Failed {result.test_cases_total - result.test_cases_passed}/{result.test_cases_total} test cases"
+                    result.exception_type = out.get("exc")
             else:
-                # 无测试用例时只做基本语法和执行检查
-                start_time = time.perf_counter()
-                try:
-                    # 尝试用简单参数调用
-                    import inspect
-                    sig = inspect.signature(func)
-                    n_params = len(sig.parameters)
-                    # 用零/空值调用看是否崩溃
-                    test_args = [0] * n_params
-                    func(*test_args)
-                    result.success = True
-                except Exception as e:
-                    # 函数可能需要特定参数, 这不代表代码错误
-                    result.success = True
-                    result.error = f"No test error (needs specific args): {e}"
-                result.execution_time_ms = (time.perf_counter() - start_time) * 1000
+                result.success = True
+            return result
+        except subprocess.TimeoutExpired:
+            result.error = "TimeoutError: sandbox execution exceeded timeout"
+            result.exception_type = "TimeoutError"
+            return result
 
         except SyntaxError as e:
             result.error = f"Syntax error: {e}"

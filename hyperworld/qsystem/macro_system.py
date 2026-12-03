@@ -164,10 +164,9 @@ class CellularQuantumMacroSystem:
         born_p0 = (w * w + z * z).clamp(0.0, 1.0)  # (M,)
 
         # 2. Global Float-Free F_2 Stabilizer Bus across ALL M cells (0 floating-point ops!)
-        # Thresholds each cell's Bloch-x/z sign into a Clifford syndrome network linking all M cells
+        # Thresholds each cell's Bloch-x/z sign into a parity-propagating Clifford bus (no H(0) erasure!)
         bloch_np = bloch.detach().cpu().numpy()
         f2_bus = BitSlicedCliffordTableau(M)
-        f2_bus.h(0)
         for c in range(M):
             if bloch_np[c, 0] > 0.0:
                 f2_bus.s(c)
@@ -175,7 +174,7 @@ class CellularQuantumMacroSystem:
                 f2_bus.x_gate(c)
             if c + 1 < M:
                 f2_bus.cnot(c, c + 1)
-        # Global non-local parity readout across boundary cells
+        # Global cumulative Z-parity readout across boundary cells (+1 / -1 reflects actual input flips!)
         global_parity = [f2_bus.z_expectation(c) for c in (0, M // 2, M - 1)]
 
         # 3. Local Neighborhood Adaptive-Rank MPS Coupling Bridge (captures genuine inter-cell entanglement)

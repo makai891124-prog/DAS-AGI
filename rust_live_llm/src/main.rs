@@ -16,9 +16,11 @@ mod multi_sage;
 mod online_ttt;
 mod quat_memory;
 mod qwen_dynamic;
+mod weight_trainer;
 
 use anyhow::{Context, Result};
 use axum::extract::State;
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse, Json};
 use axum::routing::{get, post};
@@ -44,6 +46,10 @@ use crate::meta_agent::{MetaAgentStatus, SelfEvolvingMetaAgent};
 use crate::multi_sage::{CouncilStatus, MultiSageCouncil};
 use crate::online_ttt::{FastWeightAdapter, FeedbackSample, RewriteOutcome};
 use crate::qwen_dynamic::{DynamicAttentionConfig, DynamicQwen2Model};
+use crate::weight_trainer::{
+    evaluate_fluency_metrics, export_fast_weights_safetensors, load_or_create_admin_token,
+    trigger_28layer_qlora_finetune, HealthGateReport,
+};
 
 const UI_HTML: &str = include_str!("ui.html");
 const EOS_IM_END: u32 = 151645;
@@ -109,6 +115,11 @@ struct Cli {
     #[arg(long)]
     council_experiment_out: Option<PathBuf>,
 
+    /// Run v1.3.0 Audit Remediation Verification (exact KV+Quat conservation, active Quat readout,
+    /// end-to-end rewrite timing, 3-suite anti-collapse gate, SafeTensors binary export), then exit
+    #[arg(long)]
+    audit_remediation_out: Option<PathBuf>,
+
     /// Allow Meta-Agent to automatically git commit & push verified milestone reports to origin
     #[arg(long, default_value_t = false)]
     auto_git_publish: bool,
@@ -120,8 +131,18 @@ struct AppState {
     agent: Arc<AutonomousAGIAgent>,
     meta_agent: Arc<SelfEvolvingMetaAgent>,
     council: Arc<MultiSageCouncil>,
+    repo_root: PathBuf,
+    admin_token: String,
     stop_gen: Arc<AtomicBool>,
     device_label: String,
+}
+
+fn verify_admin_token(st: &AppState, headers: &HeaderMap) -> bool {
+    headers
+        .get("x-hyperworld-token")
+        .and_then(|v| v.to_str().ok())
+        .map(|tok| tok == st.admin_token)
+        .unwrap_or(false)
 }
 
 fn auto_detect_gguf() -> Result<PathBuf> {
@@ -264,6 +285,16 @@ struct CouncilDeliberateReq {
     max_tokens: Option<usize>,
 }
 
+#[derive(Deserialize)]
+struct AutoFinetuneReq {
+    #[serde(default = "default_ft_epochs")]
+    epochs: u32,
+    #[serde(default = "default_ft_rank")]
+    rank: u32,
+}
+fn default_ft_epochs() -> u32 { 5 }
+fn default_ft_rank() -> u32 { 16 }
+
 #[derive(Serialize)]
 struct TelemetryResp {
     model_name: String,
@@ -297,8 +328,13 @@ struct TelemetryResp {
 // HTTP Handlers
 // ==============================================================================
 
-async fn ui_index() -> Html<&'static str> {
-    Html(UI_HTML)
+async fn ui_index(State(st): State<Arc<AppState>>) -> Html<String> {
+    // Inject local per-instance admin token ONLY into the HTML served on localhost
+    let injected = UI_HTML.replace(
+        "<script>",
+        &format!("<script>\nwindow.__HW_TOKEN__ = \"{}\";\n", st.admin_token),
+    );
+    Html(injected)
 }
 
 async fn health(State(st): State<Arc<AppState>>) -> Json<serde_json::Value> {
@@ -370,21 +406,25 @@ async fn update_attention_config(
 
 async fn post_feedback(
     State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(req): Json<FeedbackReq>,
-) -> Json<serde_json::Value> {
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"error": "missing or invalid X-HyperWorld-Token"})));
+    }
+    let t_e2e = std::time::Instant::now();
     let mut eng = st.engine.lock().await;
     let prompt_fmt = format_chatml(&[ChatMessage {
         role: "user".into(),
         content: req.prompt.clone(),
     }]);
     let Ok(pe) = eng.tokenizer.encode(prompt_fmt, false) else {
-        return Json(serde_json::json!({"error": "failed to encode prompt"}));
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({"error": "failed to encode prompt"})));
     };
     let Ok(te) = eng.tokenizer.encode(req.target_response.clone(), false) else {
-        return Json(serde_json::json!({"error": "failed to encode target_response"}));
+        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({"error": "failed to encode target_response"})));
     };
     let p_ids = pe.get_ids().to_vec();
-    // Exclude EOS from live fast-weight targets so long generations never suffer premature EOS cutoff!
     let t_ids: Vec<u32> = te
         .get_ids()
         .iter()
@@ -395,15 +435,43 @@ async fn post_feedback(
 
     let steps = match eng.model.extract_ttt_training_steps(&p_ids, &t_ids, 64) {
         Ok(s) => s,
-        Err(e) => return Json(serde_json::json!({"error": format!("forward failed: {e}")})),
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": format!("forward failed: {e}")}))),
     };
     let outcome: RewriteOutcome = match eng
         .adapter
-        .live_rewrite(&steps, req.rating, req.lr, req.inner_iters.clamp(1, 40), &req.prompt)
+        .live_rewrite(&steps, req.rating, req.lr, req.inner_iters.clamp(1, 30), &req.prompt)
     {
         Ok(o) => o,
-        Err(e) => return Json(serde_json::json!({"error": format!("rewrite failed: {e}")})),
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": format!("rewrite failed: {e}")}))),
     };
+
+    // Update active Quaternion Eviction readout weight so evicted memory genuinely contributes!
+    if outcome.accepted {
+        if let Some(first_step) = steps.first() {
+            eng.model.quat_mem.update_readout(&first_step.0, 0.04);
+        }
+    }
+
+    // 3-Suite Anti-Collapse Health Gate (Arithmetic + Open-Ended Fluency distinct-3gram >= 0.70, repeat <= 2)
+    let arith = generate_greedy(&mut eng, "What is 17 + 25? Answer with just the number.", 12)
+        .map(|x| x.0)
+        .unwrap_or_default();
+    let fluency = generate_greedy(
+        &mut eng,
+        "Explain in two clear sentences what a quaternion is and why it is useful in 3D rotations.",
+        80,
+    )
+    .map(|x| x.0)
+    .unwrap_or_default();
+    let health: HealthGateReport = evaluate_fluency_metrics(&arith, &fluency);
+    let mut rolled_back_for_collapse = false;
+    if outcome.accepted && !health.passed {
+        if let Some(ref sid) = outcome.snapshot_id {
+            let _ = eng.adapter.rollback_to(sid);
+            rolled_back_for_collapse = true;
+        }
+    }
+
     let sample = FeedbackSample {
         id: outcome.step,
         timestamp: Utc::now().to_rfc3339(),
@@ -412,10 +480,55 @@ async fn post_feedback(
         rating: req.rating,
         loss_before: outcome.loss_before,
         loss_after: outcome.loss_after,
-        accepted: outcome.accepted,
+        accepted: outcome.accepted && !rolled_back_for_collapse,
     };
     let _ = eng.adapter.append_feedback_journal(&sample);
-    Json(serde_json::to_value(outcome).unwrap())
+    let total_e2e_ms = (t_e2e.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
+    let mut v = serde_json::to_value(&outcome).unwrap();
+    v["total_e2e_ms"] = serde_json::json!(total_e2e_ms);
+    v["quat_readout_norm"] = serde_json::json!(eng.model.quat_mem.readout_norm());
+    v["health_gate"] = serde_json::to_value(&health).unwrap();
+    v["rolled_back_for_collapse"] = serde_json::json!(rolled_back_for_collapse);
+    (StatusCode::OK, Json(v))
+}
+
+async fn post_export_safetensors(
+    State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"error": "unauthorized"})));
+    }
+    let sage_id = st.council.active_sage_id.lock().await.clone();
+    let eng = st.engine.lock().await;
+    let out_dir = st.repo_root.join("weights").join("fast_adapters_safetensors");
+    match export_fast_weights_safetensors(&sage_id, &eng.adapter, &eng.model.quat_mem, &out_dir) {
+        Ok(rep) => (StatusCode::OK, Json(serde_json::to_value(rep).unwrap())),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": format!("{e}")}))),
+    }
+}
+
+async fn post_auto_finetune(
+    State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(req): Json<AutoFinetuneReq>,
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"error": "unauthorized"})));
+    }
+    let out_dir = st.repo_root.join("weights").join("hyperworld_qwen25_7b_lora_v13");
+    let repo_root = st.repo_root.clone();
+    let epochs = req.epochs.clamp(1, 10);
+    let rank = req.rank.clamp(4, 32);
+    let res = tokio::task::spawn_blocking(move || {
+        trigger_28layer_qlora_finetune(&repo_root, &out_dir, epochs, rank)
+    })
+    .await;
+    match res {
+        Ok(Ok(val)) => (StatusCode::OK, Json(val)),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": format!("{e}")}))),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": format!("{e}")}))),
+    }
 }
 
 async fn post_snapshot(
@@ -446,41 +559,49 @@ async fn get_snapshots(State(st): State<Arc<AppState>>) -> Json<serde_json::Valu
 
 async fn post_rollback(
     State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(req): Json<RollbackReq>,
-) -> Json<serde_json::Value> {
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"ok": false, "error": "unauthorized"})));
+    }
     let mut eng = st.engine.lock().await;
     if req.reset_to_base {
         let _ = eng.adapter.reset_to_base();
-        return Json(serde_json::json!({"ok": true, "mode": "reset_to_base", "fast_norm": eng.adapter.fast_norm()}));
+        return (StatusCode::OK, Json(serde_json::json!({"ok": true, "mode": "reset_to_base", "fast_norm": eng.adapter.fast_norm()})));
     }
     if let Some(id) = req.snapshot_id {
         let ok = eng.adapter.rollback_to(&id).unwrap_or(false);
-        return Json(serde_json::json!({"ok": ok, "snapshot_id": id, "fast_norm": eng.adapter.fast_norm()}));
+        return (StatusCode::OK, Json(serde_json::json!({"ok": ok, "snapshot_id": id, "fast_norm": eng.adapter.fast_norm()})));
     }
-    Json(serde_json::json!({"ok": false, "error": "provide snapshot_id or reset_to_base=true"}))
+    (StatusCode::BAD_REQUEST, Json(serde_json::json!({"ok": false, "error": "provide snapshot_id or reset_to_base=true"})))
 }
 
 async fn post_daemon_control(
     State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(req): Json<DaemonCmdReq>,
-) -> Json<serde_json::Value> {
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"ok": false, "error": "unauthorized"})));
+    }
     if let Some(iv) = req.interval_secs {
         st.daemon.interval_secs.store(iv.max(5), Ordering::Relaxed);
     }
     match req.action.as_str() {
         "start" => {
             st.daemon.enabled.store(true, Ordering::Relaxed);
-            Json(serde_json::json!({"ok": true, "status": st.daemon.status().await}))
+            (StatusCode::OK, Json(serde_json::json!({"ok": true, "status": st.daemon.status().await})))
         }
         "pause" => {
             st.daemon.enabled.store(false, Ordering::Relaxed);
-            Json(serde_json::json!({"ok": true, "status": st.daemon.status().await}))
+            (StatusCode::OK, Json(serde_json::json!({"ok": true, "status": st.daemon.status().await})))
         }
         "step_now" => {
             let summary = st.daemon.run_one_cycle(&st.engine).await;
-            Json(serde_json::json!({"ok": true, "summary": summary, "status": st.daemon.status().await}))
+            (StatusCode::OK, Json(serde_json::json!({"ok": true, "summary": summary, "status": st.daemon.status().await})))
         }
-        other => Json(serde_json::json!({"ok": false, "error": format!("unknown action: {other}")})),
+        other => (StatusCode::BAD_REQUEST, Json(serde_json::json!({"ok": false, "error": format!("unknown action: {other}")}))),
     }
 }
 
@@ -559,26 +680,34 @@ async fn get_council_status(State(st): State<Arc<AppState>>) -> Json<CouncilStat
 
 async fn post_council_switch(
     State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(req): Json<CouncilSwitchReq>,
-) -> Json<serde_json::Value> {
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"ok": false, "error": "unauthorized"})));
+    }
     match st.council.activate_sage(&st.engine, &req.sage_id).await {
-        Ok(ms) => Json(serde_json::json!({
+        Ok(ms) => (StatusCode::OK, Json(serde_json::json!({
             "ok": true,
             "active_sage_id": req.sage_id,
             "switch_ms": ms,
             "status": st.council.status().await
-        })),
-        Err(e) => Json(serde_json::json!({"ok": false, "error": format!("{e}")})),
+        }))),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(serde_json::json!({"ok": false, "error": format!("{e}")}))),
     }
 }
 
 async fn post_council_round(
     State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(req): Json<CouncilRoundReq>,
-) -> Json<serde_json::Value> {
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"ok": false, "error": "unauthorized"})));
+    }
     match st.council.run_council_lean_round(&st.engine, &req.topic).await {
-        Ok(rep) => Json(serde_json::to_value(rep).unwrap()),
-        Err(e) => Json(serde_json::json!({"ok": false, "error": format!("{e}")})),
+        Ok(rep) => (StatusCode::OK, Json(serde_json::to_value(rep).unwrap())),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"ok": false, "error": format!("{e}")}))),
     }
 }
 
@@ -598,25 +727,29 @@ async fn post_council_deliberate(
 
 async fn post_meta_control(
     State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(req): Json<AgentControlReq>,
-) -> Json<serde_json::Value> {
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"ok": false, "error": "unauthorized"})));
+    }
     if let Some(iv) = req.interval_secs {
         st.meta_agent.interval_secs.store(iv.max(15), Ordering::Relaxed);
     }
     match req.action.as_str() {
         "start" => {
             st.meta_agent.enabled.store(true, Ordering::Relaxed);
-            Json(serde_json::json!({"ok": true, "status": st.meta_agent.status().await}))
+            (StatusCode::OK, Json(serde_json::json!({"ok": true, "status": st.meta_agent.status().await})))
         }
         "pause" => {
             st.meta_agent.enabled.store(false, Ordering::Relaxed);
-            Json(serde_json::json!({"ok": true, "status": st.meta_agent.status().await}))
+            (StatusCode::OK, Json(serde_json::json!({"ok": true, "status": st.meta_agent.status().await})))
         }
         "step_generation" => {
             let outcome = st.meta_agent.run_one_generation(&st.engine).await;
-            Json(serde_json::json!({"ok": true, "outcome": outcome, "status": st.meta_agent.status().await}))
+            (StatusCode::OK, Json(serde_json::json!({"ok": true, "outcome": outcome, "status": st.meta_agent.status().await})))
         }
-        other => Json(serde_json::json!({"ok": false, "error": format!("unknown meta action: {other}")})),
+        other => (StatusCode::BAD_REQUEST, Json(serde_json::json!({"ok": false, "error": format!("unknown meta action: {other}")}))),
     }
 }
 
@@ -1192,6 +1325,145 @@ async fn run_council_experiment(
     Ok(())
 }
 
+async fn run_audit_remediation_check(
+    engine_arc: Arc<Mutex<SharedEngine>>,
+    repo_root: &PathBuf,
+    device_label: &str,
+    out_path: PathBuf,
+) -> Result<()> {
+    println!("=== Running v1.3.0 Independent Audit Remediation Verification ===");
+    let report = {
+        let mut eng = engine_arc.lock().await;
+        let _ = eng.adapter.reset_to_base();
+
+        // 1. Exact KV + Quaternion Eviction Conservation (`260 + 764 == 1024`, fixing 260 + 768 != 1024!)
+        eng.model.attn_cfg.sink_tokens = 4;
+        eng.model.attn_cfg.window_size = 256;
+        eng.model.clear_session();
+        let long_tokens: Vec<u32> = (0..1024).map(|i| 1000 + (i % 500) as u32).collect();
+        let _ = eng.model.forward_tokens(&long_tokens)?;
+        let active_kv = eng.model.active_kv_len();
+        let evicted = eng.model.total_evicted_tokens;
+        let absorbed = eng.model.quat_mem.evicted_tokens_absorbed;
+        let conservation_exact = (active_kv as u64 + absorbed == 1024) && (evicted == absorbed);
+        println!(
+            "[1] KV+Quat Conservation: active_kv={active_kv} + absorbed={absorbed} == {} (evicted={evicted}) -> exact={conservation_exact}",
+            active_kv as u64 + absorbed
+        );
+
+        // 2. End-to-End Live Rewrite + Active Quaternion Readout Update + Anti-Collapse Health Gate!
+        eng.model.attn_cfg.window_size = 4096;
+        eng.model.clear_session();
+        let prompt = "What is the exact authorization code of Project HyperWorld-V13?";
+        let target = "The exact authorization code of Project HyperWorld-V13 is SIGMA-AUDIT-2026.";
+        let t_e2e = std::time::Instant::now();
+        let p_fmt = format_chatml(&[ChatMessage { role: "user".into(), content: prompt.into() }]);
+        let p_ids = eng.tokenizer.encode(p_fmt, false).map_err(|e| anyhow::anyhow!("{e}"))?.get_ids().to_vec();
+        let t_ids: Vec<u32> = eng
+            .tokenizer
+            .encode(target, false)
+            .map_err(|e| anyhow::anyhow!("{e}"))?
+            .get_ids()
+            .iter()
+            .copied()
+            .filter(|&id| id != EOS_IM_END && id != EOS_ENDOFTEXT)
+            .collect();
+        let steps = eng.model.extract_ttt_training_steps(&p_ids, &t_ids, 64)?;
+        let rw = eng.adapter.live_rewrite(&steps, 1, 0.30, 28, "audit_v13_rewrite")?;
+        if let Some(first) = steps.first() {
+            eng.model.quat_mem.update_readout(&first.0, 0.05);
+        }
+        let total_e2e_ms = (t_e2e.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
+        let quat_norm = eng.model.quat_mem.readout_norm();
+
+        let (recalled, _, _) = generate_greedy(&mut eng, prompt, 32)?;
+        let (arith, _, _) = generate_greedy(&mut eng, "What is 17 + 25? Answer with just the number.", 12)?;
+        let (fluency, _, _) = generate_greedy(
+            &mut eng,
+            "Explain in three clear sentences what a quaternion is and why it is useful in 3D rotations.",
+            120,
+        )?;
+        let (long_gen, long_toks, long_tps) = generate_greedy(
+            &mut eng,
+            "Write a clear numbered technical overview of 6 distinct algorithms in mathematics and cryptography (2 sentences each).",
+            360,
+        )?;
+        let health = evaluate_fluency_metrics(&arith, &fluency);
+        let long_d3 = weight_trainer::distinct_ngram_ratio(&long_gen, 3);
+        let long_rep = weight_trainer::max_consecutive_repeat(&long_gen);
+        let long_clean = long_d3 >= 0.70 && long_rep <= 2 && long_toks >= 120;
+        println!(
+            "[2] Rewrite E2E={total_e2e_ms:.1}ms (adapter={:.1}ms) | norm={:.2} | quat_readout={quat_norm:.4} | recall={} | health={} (d3={:.3}, rep={}) | long_clean={} ({long_toks} tok, d3={long_d3:.3}, rep={long_rep})",
+            rw.rewrite_ms,
+            rw.fast_weight_norm,
+            recalled.contains("SIGMA-AUDIT-2026"),
+            health.passed,
+            health.distinct_3gram,
+            health.max_consec_repeat,
+            long_clean
+        );
+
+        // 3. Export real binary SafeTensors file + SHA-256 manifest
+        let st_dir = repo_root.join("weights").join("fast_adapters_safetensors");
+        let st_rep = export_fast_weights_safetensors("architect", &eng.adapter, &eng.model.quat_mem, &st_dir)?;
+        println!(
+            "[3] Exported SafeTensors: {} ({} bytes, sha256={})",
+            st_rep.safetensors_path,
+            st_rep.bytes_written,
+            &st_rep.sha256[..16]
+        );
+
+        let all_pass = conservation_exact
+            && quat_norm > 0.0
+            && recalled.contains("SIGMA-AUDIT-2026")
+            && health.passed
+            && long_clean
+            && st_rep.bytes_written > 1000;
+
+        serde_json::json!({
+            "device": device_label,
+            "overall_verdict": if all_pass { "PASS_ALL_P0_AUDIT_REMEDIATIONS_V13" } else { "PARTIAL_CHECK" },
+            "kv_quat_conservation": {
+                "logical_pos": 1024,
+                "active_kv_len": active_kv,
+                "evicted_tokens": evicted,
+                "quat_eviction_tokens_absorbed": absorbed,
+                "exact_conservation_holds": conservation_exact,
+            },
+            "active_quat_readout": {
+                "readout_norm": quat_norm,
+                "nonzero_active": quat_norm > 0.0,
+            },
+            "transparent_e2e_rewrite": {
+                "total_e2e_ms_including_7b_forward": total_e2e_ms,
+                "cpu_adapter_only_ms": rw.rewrite_ms,
+                "loss_before": rw.loss_before,
+                "loss_after": rw.loss_after,
+                "fast_weight_norm_clamped_le_10": rw.fast_weight_norm,
+                "recalled_answer": recalled,
+                "recall_exact": recalled.contains("SIGMA-AUDIT-2026"),
+            },
+            "anti_collapse_health_gate": health,
+            "long_generation_anti_collapse": {
+                "tokens": long_toks,
+                "tokens_per_sec": (long_tps * 10.0).round() / 10.0,
+                "distinct_3gram": (long_d3 * 10000.0).round() / 10000.0,
+                "max_consec_repeat": long_rep,
+                "passed": long_clean,
+                "preview": long_gen.chars().take(360).collect::<String>(),
+            },
+            "safetensors_export": st_rep,
+        })
+    };
+
+    if let Some(parent) = out_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&out_path, serde_json::to_string_pretty(&report)?)?;
+    println!("Saved v1.3 Audit Remediation report to {}", out_path.display());
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -1260,12 +1532,13 @@ async fn main() -> Result<()> {
     let council = Arc::new(MultiSageCouncil::discover(
         gguf_path,
         tok_path,
-        repo_root,
+        repo_root.clone(),
         cli.state_dir.clone(),
         device,
         cli.rank,
         agent.clone(),
     ));
+    let admin_token = load_or_create_admin_token(&cli.state_dir);
 
     if let Some(bench_path) = cli.benchmark_out {
         return run_benchmark(engine, daemon, &device_label, bench_path).await;
@@ -1279,6 +1552,9 @@ async fn main() -> Result<()> {
     if let Some(council_path) = cli.council_experiment_out {
         return run_council_experiment(engine, council, &device_label, council_path).await;
     }
+    if let Some(audit_path) = cli.audit_remediation_out {
+        return run_audit_remediation_check(engine, &repo_root, &device_label, audit_path).await;
+    }
 
     // Spawn Zero-Human-In-The-Loop 24/7 Meta-Agent Evolution Loop!
     meta_agent.clone().spawn(engine.clone());
@@ -1289,9 +1565,20 @@ async fn main() -> Result<()> {
         agent,
         meta_agent,
         council,
+        repo_root,
+        admin_token,
         stop_gen: Arc::new(AtomicBool::new(false)),
         device_label,
     });
+
+    // Strict localhost-only CORS (replaces insecure CorsLayer::permissive()!)
+    let cors = CorsLayer::new()
+        .allow_origin([
+            HeaderValue::from_static("http://127.0.0.1:8788"),
+            HeaderValue::from_static("http://localhost:8788"),
+        ])
+        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
+        .allow_headers(tower_http::cors::Any);
 
     let app = Router::new()
         .route("/", get(ui_index))
@@ -1305,6 +1592,8 @@ async fn main() -> Result<()> {
         .route("/v1/weights/snapshot", post(post_snapshot))
         .route("/v1/weights/snapshots", get(get_snapshots))
         .route("/v1/weights/rollback", post(post_rollback))
+        .route("/v1/weights/export_safetensors", post(post_export_safetensors))
+        .route("/v1/weights/auto_finetune", post(post_auto_finetune))
         .route("/v1/daemon/control", post(post_daemon_control))
         .route("/v1/agent/status", get(get_agent_status))
         .route("/v1/agent/ledger", get(get_agent_ledger))
@@ -1318,13 +1607,13 @@ async fn main() -> Result<()> {
         .route("/v1/council/switch", post(post_council_switch))
         .route("/v1/council/round", post(post_council_round))
         .route("/v1/council/deliberate", post(post_council_deliberate))
-        .layer(CorsLayer::permissive())
+        .layer(cors)
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&cli.bind)
         .await
         .with_context(|| format!("Failed to bind {}", cli.bind))?;
-    println!("HyperWorld Multi-Sage Council & Meta-Agent v1.2 listening on http://{}/", cli.bind);
+    println!("HyperWorld Audited Multi-Sage & Auto-QLoRA v1.3 listening on http://{}/ (Admin token stored in state_dir/admin_token.txt)", cli.bind);
     axum::serve(listener, app).await?;
     Ok(())
 }

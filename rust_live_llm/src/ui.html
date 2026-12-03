@@ -105,6 +105,8 @@
           <button class="sec" onclick="takeSnapshot()">Save Snapshot</button>
           <button class="warn" onclick="rollbackLatest()">Rollback Latest</button>
           <button class="danger" onclick="resetWeights()">Reset ΔW=0</button>
+          <button class="sec" onclick="exportSafeTensors()">Export .safetensors</button>
+          <button class="ok" onclick="runAutoQLoRA()">28-Layer Auto QLoRA</button>
         </div>
       </div>
     </div>
@@ -314,25 +316,41 @@ async function sendChat() {
   }
 }
 
+function authHeaders() {
+  return { "Content-Type": "application/json", "X-HyperWorld-Token": window.__HW_TOKEN__ || "" };
+}
+
 async function submitFeedback(rating) {
   const prompt = document.getElementById("fbPrompt").value.trim();
   const target = document.getElementById("fbTarget").value.trim();
   if (!prompt || !target) return alert("Please enter both Prompt and Target text.");
   const log = document.getElementById("rewriteLog");
-  log.textContent = "Running live 7B hidden-state extraction + In-Place TTT gradient rewrite...";
+  log.textContent = "Running live 7B hidden-state extraction + In-Place TTT + Anti-Collapse Health Gate...";
   const resp = await fetch("/v1/feedback", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders(),
     body: JSON.stringify({
       prompt, target_response: target, rating,
-      lr: parseFloat(document.getElementById("fbLr").value || "0.35"),
-      inner_iters: parseInt(document.getElementById("fbIters").value || "14"),
+      lr: parseFloat(document.getElementById("fbLr").value || "0.25"),
+      inner_iters: parseInt(document.getElementById("fbIters").value || "16"),
     }),
   });
   const data = await resp.json();
   if (data.snapshot_id) lastSnapId = data.snapshot_id;
   log.textContent = JSON.stringify(data, null, 2);
   refreshTelemetry();
+}
+
+async function exportSafeTensors() {
+  document.getElementById("rewriteLog").textContent = "Exporting active Sage live fast weights + Quat readout to .safetensors...";
+  const r = await fetch("/v1/weights/export_safetensors", { method: "POST", headers: authHeaders() });
+  document.getElementById("rewriteLog").textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function runAutoQLoRA() {
+  document.getElementById("rewriteLog").textContent = "Running 28-Layer 4-bit NF4 CUDA QLoRA Auto-Finetuning (exports PEFT adapter_model.safetensors)...";
+  const r = await fetch("/v1/weights/auto_finetune", { method: "POST", headers: authHeaders(), body: JSON.stringify({epochs: 5, rank: 16}) });
+  document.getElementById("rewriteLog").textContent = JSON.stringify(await r.json(), null, 2);
 }
 
 async function applyAttnConfig() {
@@ -362,20 +380,20 @@ async function takeSnapshot() {
 
 async function rollbackLatest() {
   if (!lastSnapId) return alert("No snapshot recorded yet.");
-  const r = await fetch("/v1/weights/rollback", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({snapshot_id: lastSnapId}) });
+  const r = await fetch("/v1/weights/rollback", { method: "POST", headers: authHeaders(), body: JSON.stringify({snapshot_id: lastSnapId}) });
   document.getElementById("rewriteLog").textContent = "Rollback result: " + JSON.stringify(await r.json());
   refreshTelemetry();
 }
 
 async function resetWeights() {
-  const r = await fetch("/v1/weights/rollback", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({reset_to_base: true}) });
+  const r = await fetch("/v1/weights/rollback", { method: "POST", headers: authHeaders(), body: JSON.stringify({reset_to_base: true}) });
   document.getElementById("rewriteLog").textContent = "Reset to exact frozen base weights: " + JSON.stringify(await r.json());
   refreshTelemetry();
 }
 
 async function metaCmd(action) {
   document.getElementById("daemonLog").textContent = "Running Zero-Human Meta-Agent action: " + action + "...";
-  const r = await fetch("/v1/meta/control", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action}) });
+  const r = await fetch("/v1/meta/control", { method: "POST", headers: authHeaders(), body: JSON.stringify({action}) });
   const d = await r.json();
   document.getElementById("daemonLog").textContent = JSON.stringify(d, null, 2);
   refreshTelemetry();
@@ -391,14 +409,14 @@ async function viewDgmArchive() {
 
 async function switchSage(sageId) {
   document.getElementById("councilLog").textContent = `Time-slicing CUDA GPU to Sage "${sageId}" (~6s)...`;
-  const r = await fetch("/v1/council/switch", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({sage_id: sageId}) });
+  const r = await fetch("/v1/council/switch", { method: "POST", headers: authHeaders(), body: JSON.stringify({sage_id: sageId}) });
   document.getElementById("councilLog").textContent = JSON.stringify(await r.json(), null, 2);
   refreshTelemetry();
 }
 
 async function runCouncilRound() {
   document.getElementById("councilLog").textContent = "Running 3-Sage Mutual Cross-Certification Lean 4 Round (Coder -> R1 Reasoner -> Architect + Lean 4 Gate)...";
-  const r = await fetch("/v1/council/round", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({}) });
+  const r = await fetch("/v1/council/round", { method: "POST", headers: authHeaders(), body: JSON.stringify({}) });
   document.getElementById("councilLog").textContent = JSON.stringify(await r.json(), null, 2);
   refreshTelemetry();
 }

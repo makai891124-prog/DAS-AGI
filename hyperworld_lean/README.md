@@ -2,12 +2,15 @@
 
 - 工具链：`leanprover/lean4:v4.36.0`（见 `lean-toolchain`），**不依赖 Mathlib**，无外部依赖。
 - 构建：在本目录执行 `lake build`。
-- 公理检查：`lake env lean HyperWorld/Axioms.lean`——共审计 **113 条定理**（`0 sorry`、`0 native_decide`、无自定义公理），所有定理只依赖标准公理 `propext` / `Classical.choice` / `Quot.sound`（或完全不依赖公理）。
-- 完整模块列表（均由 `HyperWorld.lean` / `Axioms.lean` 导入）：
-  - `HyperWorld/Basic.lean`、`HyperWorld/Affine.lean`、`HyperWorld/Tracking.lean`（四元数/对偶四元数扫描、`A5/Q8` 非交换跟踪与界）
-  - `HyperWorld/FieldChainControl.lean`、`HyperWorld/MacroSystemProofs.lean`（$\mathbb{Z}[\omega, 1/\sqrt{2}]$ 分圆编码 Clifford+T 幺正性、零点场链控制、$\mathbb{F}_2$ 辛总线）
-  - `HyperWorld/FanFactoryAndPauliProofs.lean`（Heisenberg Pauli 传播 Parseval 守恒与噪声压缩、`SO(2n)` Givens 保范、DeepMind Fan-Factory 摊销优势与单调产率、Cogentic Las Vegas 零误素数认证、平方同余闭包与格周期线性组合）
-  - `HyperWorld/DynamicAttnOnlineProofs.lean`（StreamingLLM 驱逐内存零缺陷、在线权重重写与快照回滚不变量）
+- 公理检查：`lake env lean HyperWorld/Axioms.lean`——全库共审计 **126+ 条定理**（`0 sorry`、`0 native_decide`、无自定义公理），所有定理只依赖标准公理 `propext` / `Classical.choice` / `Quot.sound`（或完全不依赖公理）。
+- **两层定理诚实区分（审计分级）**：
+  - **第一层：核心代数 / 数论 / 量子算子与误差界定理（高数学实质）**：
+    - `HyperWorld/Basic.lean`、`HyperWorld/Affine.lean`、`HyperWorld/Tracking.lean`（四元数/对偶四元数扫描、`A5/Q8` 非交换障碍、有理数望远镜误差界 `SqBound.sq_bound`）
+    - `HyperWorld/FieldChainControl.lean`、`HyperWorld/MacroSystemProofs.lean`（$\mathbb{Z}[\sqrt{2}]$ 与 $\mathbb{Z}[\omega, 1/\sqrt{2}]$ 分圆编码 Clifford+T 幺正闭包、$\mathbb{F}_2$ 辛总线）
+    - `HyperWorld/FanFactoryAndPauliProofs.lean`（Heisenberg Pauli 传播 Parseval 守恒与噪声压缩、`SO(2n)` Givens 保范、DeepMind Fan-Factory 摊销优势、Cogentic 素数认证、平方同余闭包与格周期线性组合）
+    - `HyperWorld/AgentAutoVerified.lean`（含全自动合成与三贤者互证的 `Quat Int` 对合律与四分量极化恒等式 `council_r1_a0_ex3`）
+  - **第二层：控制流 / 状态机与安全门禁规范定理（规格证明，不直接等价于 Rust 浮点运行时无 Bug）**：
+    - `HyperWorld/DynamicAttnOnlineProofs.lean`、`HyperWorld/AgentLoopProofs.lean`、`HyperWorld/MetaAgentArchiveProofs.lean`、`HyperWorld/MultiSageQuorumProofs.lean`：形式化验证门禁逻辑、法定人数防单点劫持、分时显存上界与回滚状态机规范；具体 Rust/CUDA 数值与神经权重防坍缩仍必须由实机回归测试与多任务探针独立验证。
 
 ## 约定与定义
 

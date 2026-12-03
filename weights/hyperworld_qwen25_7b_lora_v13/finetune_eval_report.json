@@ -1,0 +1,94 @@
+{
+  "engine": "HyperWorld-28Layer-CUDA-QLoRA-v1.3",
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "quantization": "4-bit NF4 double-quant (bitsandbytes) + bfloat16 LoRA",
+  "layers_wrapped": 196,
+  "target_modules": [
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "gate_proj",
+    "up_proj",
+    "down_proj"
+  ],
+  "lora_rank": 16,
+  "lora_alpha": 32.0,
+  "trainable_parameters": 40370176,
+  "train_samples": 21,
+  "held_out_val_samples": 4,
+  "epochs": 5,
+  "train_wall_sec": 129.44,
+  "total_wall_sec": 207.94,
+  "peak_vram_gb": 7.65,
+  "train_loss_before": 3.668,
+  "train_loss_after": 0.0397,
+  "held_out_val_loss_before": 4.2328,
+  "held_out_val_loss_after": 1.9649,
+  "held_out_val_improved": true,
+  "loss_curve": [
+    {
+      "epoch": 1,
+      "train_loss": 2.6752,
+      "held_out_val_loss": 2.3034
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.2009,
+      "held_out_val_loss": 2.0272
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.6189,
+      "held_out_val_loss": 1.771
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.3055,
+      "held_out_val_loss": 2.2414
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.1087,
+      "held_out_val_loss": 1.9649
+    }
+  ],
+  "health_gate_before": {
+    "arithmetic_17_plus_25": "42",
+    "arithmetic_ok": true,
+    "general_knowledge_france": "Paris",
+    "general_knowledge_ok": true,
+    "open_fluency_text": "A quaternion is a four-dimensional number that extends the concept of complex numbers and is represented as \\( q = w + xi + yj + zk \\), where \\( w, x, y, z \\) are real numbers, and \\( i, j, k \\) are the fundamental units satisfying specific multiplication rules. Quaternions are used in 3D rotations and robotics because they provide an efficient and numerically stable way to represent rotations in three-dimensional space, avoiding issues like gimbal lock and providing smooth interpolation between orientations, which is crucial for tasks such as animating objects or controlling robotic arms.",
+    "open_fluency_distinct_3gram": 1.0,
+    "open_fluency_max_consec_repeat": 1,
+    "open_fluency_word_count": 91,
+    "open_fluency_ok": true,
+    "internalized_recall_text": "To provide an accurate answer, I would need more specific information about the context and the exact event or document that refers to the HyperWorld Multi-Sage Council's decision. However, based on the general structure of your question, it seems you are asking about a particular theorem in Lean 4 that was unanimously approved by the council.\n\nIf we hypothetically consider a scenario where such a decision was made, the process would involve the council reviewing a formalized theorem in Lean 4.",
+    "internalized_recall_ok": false,
+    "all_health_gates_passed": false
+  },
+  "health_gate_after": {
+    "arithmetic_17_plus_25": "42",
+    "arithmetic_ok": true,
+    "general_knowledge_france": "Paris",
+    "general_knowledge_ok": true,
+    "open_fluency_text": "A quaternion is a four-dimensional hypercomplex number of the form q = w + xi + yj + zk, where w, x, y, z are real numbers and i, j, k are imaginary units. Because they preserve orthogonality and unit-sphere conformality under rotation, quaternions are used to represent 3D rotations via an axis-angle half-angle encoding on the 3-sphere S^3. This avoids instability and numerical errors found in Euler angles and matrices.",
+    "open_fluency_distinct_3gram": 1.0,
+    "open_fluency_max_consec_repeat": 1,
+    "open_fluency_word_count": 73,
+    "open_fluency_ok": true,
+    "internalized_recall_text": "In round 1, the 3-Sage Council (HyperRogue, Reasoner, Reasoner) unanimously cross-certified council_r1_a0_ex3_ex3 in Lean 4 with zero sorry.",
+    "internalized_recall_ok": true,
+    "all_health_gates_passed": true
+  },
+  "exported_weights": {
+    "adapter_model_safetensors": "D:\\manhua\\DAS-AGI\\weights\\hyperworld_qwen25_7b_lora_v13\\adapter_model.safetensors",
+    "adapter_size_mb": 77.05,
+    "num_tensors": 392,
+    "adapter_config_json": "D:\\manhua\\DAS-AGI\\weights\\hyperworld_qwen25_7b_lora_v13\\adapter_config.json",
+    "sha256_manifest": "D:\\manhua\\DAS-AGI\\weights\\hyperworld_qwen25_7b_lora_v13\\SHA256SUMS.txt",
+    "sha256_adapter_safetensors": "5ff76a739944dcd06b663919684b5ff853762503a47736ccd0a67fece93b739e"
+  },
+  "verdict": "PASS_28LAYER_QLORA_INTERNALIZED_AND_EXPORTED"
+}

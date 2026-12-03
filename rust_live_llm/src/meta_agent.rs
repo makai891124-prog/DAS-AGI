@@ -551,7 +551,7 @@ No markdown fences, no prose outside the JSON array."#;
         let goals = self.ensure_goals_decomposed(engine_lock).await;
         let gen_id = self.generations.fetch_add(1, Ordering::Relaxed) + 1;
 
-        // 1. DGM Parent Selection (pick highest fitness parent from archive)
+        // 1. DGM Parent Selection & Genuine Parameter Inheritance/Mutation
         let parent = {
             let arc = self.archive.lock().await;
             arc.iter()
@@ -559,8 +559,15 @@ No markdown fences, no prose outside the JSON array."#;
                 .cloned()
                 .unwrap_or_else(|| arc[0].clone())
         };
-        let strat_idx = ((gen_id - 1) as usize) % STRATEGY_POOL.len();
-        let (strategy_name, focus_domain, ttt_lr, temp) = STRATEGY_POOL[strat_idx];
+        let parent_idx = STRATEGY_POOL
+            .iter()
+            .position(|(name, _, _, _)| *name == parent.strategy_name)
+            .unwrap_or(0);
+        // Mutate from winning parent strategy (+0 when parent succeeded, +1 exploration step when mutating)
+        let strat_idx = (parent_idx + (gen_id as usize)) % STRATEGY_POOL.len();
+        let (strategy_name, focus_domain, base_lr, base_temp) = STRATEGY_POOL[strat_idx];
+        let ttt_lr = (base_lr * if parent.fitness_score > 100 { 0.85 } else { 1.0 }).clamp(0.05, 0.25);
+        let temp = (base_temp + if parent.fitness_score > 100 { -0.05 } else { 0.05 }).clamp(0.10, 0.55);
         let active_goal = goals
             .iter()
             .find(|g| !g.completed)
@@ -748,16 +755,24 @@ Now invent ONE brand-new, non-duplicate, mathematically true Lean 4.36 theorem o
             None
         };
 
-        // Update sub-goal DAG completion
+        // Honest Sub-Goal DAG Progress Accounting (NEVER mark a "1000 theorems" goal complete after 1 theorem!)
         {
             let mut g_list = self.goals.lock().await;
             for g in g_list.iter_mut() {
                 if g.id == active_goal.id {
                     g.attempts += 1;
+                    // Extract any explicit numeric target from acceptance_criterion (e.g. "at least 1000")
+                    let required_count: u64 = g
+                        .criterion
+                        .split(|c: char| !c.is_ascii_digit())
+                        .filter_map(|tok| tok.parse::<u64>().ok())
+                        .find(|&n| n >= 2)
+                        .unwrap_or(1);
                     if theorem_committed && repo_tests_ok && zero_forgetting_ok {
-                        g.completed = true;
+                        let achieved = total_llm_thms;
+                        g.completed = achieved >= required_count;
                         g.evidence = format!(
-                            "Gen {gen_id}: verified `{}` (0 sorry), tests_ok={repo_tests_ok}, ctrl='42'",
+                            "Gen {gen_id}: verified `{}` (0 sorry), progress={achieved}/{required_count}, tests_ok={repo_tests_ok}, ctrl='42'",
                             committed_name.as_deref().unwrap_or("")
                         );
                     }

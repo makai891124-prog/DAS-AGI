@@ -97,7 +97,7 @@ impl FastWeightAdapter {
         Self {
             hidden_dim,
             rank,
-            max_norm: 22.0,
+            max_norm: 14.0,
             step: 0,
             accepted_rewrites: 0,
             rejected_rewrites: 0,

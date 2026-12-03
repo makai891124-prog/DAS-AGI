@@ -207,6 +207,39 @@ impl QuaternionEvictionMemory {
     pub fn readout_norm(&self) -> f32 {
         self.readout_w.iter().map(|&w| w * w).sum::<f32>().sqrt()
     }
+
+    /// Online bounded Hebbian update for `readout_w` mapping quadratic SU(2) eviction features
+    /// (`10 * channels`) into `hidden_dim` residual space so evicted quaternion memory genuinely
+    /// contributes non-zero residuals after live learning (eliminates dead-zero readout).
+    pub fn update_readout(&mut self, target_h: &[f32], lr: f32) {
+        let feat = self.features();
+        let fdim = feat.len();
+        let d = self.hidden_dim.min(target_h.len());
+        if fdim == 0 || d == 0 {
+            return;
+        }
+        let h_norm = target_h[..d].iter().map(|&v| v * v).sum::<f32>().sqrt().max(1e-6);
+        let f_norm = feat.iter().map(|&v| v * v).sum::<f32>().sqrt().max(1e-6);
+        let step = lr / (h_norm * f_norm);
+        for (i, &fv) in feat.iter().enumerate() {
+            if fv.abs() < 1e-8 {
+                continue;
+            }
+            let row_off = i * self.hidden_dim;
+            let scale = fv * step;
+            for j in 0..d {
+                self.readout_w[row_off + j] += scale * target_h[j];
+            }
+        }
+        // Conformal norm clamp (<= 0.5) so eviction residual remains bounded & never destabilizes logits
+        let n = self.readout_norm();
+        if n > 0.5 {
+            let s = 0.5 / n;
+            for w in &mut self.readout_w {
+                *w *= s;
+            }
+        }
+    }
 }
 
 #[cfg(test)]

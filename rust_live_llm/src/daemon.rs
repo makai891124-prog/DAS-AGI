@@ -96,8 +96,12 @@ impl AutonomousDaemon {
                     eng.adapter.fast_norm()
                 )
             } else {
-                // Titans-style surprise-prioritized replay: pick most recent / highest-loss entry
-                let sample = accepted_samples.last().unwrap().clone();
+                // Genuine Titans-style surprise-prioritized replay: pick entry with HIGHEST initial surprise (`loss_before`)!
+                let sample = accepted_samples
+                    .iter()
+                    .max_by(|a, b| a.loss_before.partial_cmp(&b.loss_before).unwrap_or(std::cmp::Ordering::Equal))
+                    .unwrap()
+                    .clone();
                 let prompt_fmt = format!(
                     "<|im_start|>system\nYou are a helpful local assistant with live adaptive weights.<|im_end|>\n<|im_start|>user\n{}<|im_end|>\n<|im_start|>assistant\n",
                     sample.prompt

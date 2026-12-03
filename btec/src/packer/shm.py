@@ -29,7 +29,7 @@ import numpy as np
 
 MAGIC = b"BTECSHM1"
 HEAD = struct.Struct("<8sIIQIIQQII24s")
-PAGE = max(4096, os.sysconf("SC_PAGE_SIZE"))
+PAGE = max(4096, os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096)
 _NAME = re.compile(r"^[A-Za-z0-9_.-]{1,30}$")
 
 

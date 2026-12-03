@@ -12,7 +12,12 @@ Raw artifacts / 原始实证产物:
 
 ---
 
-## 0. Reality-First Boundaries / 诚实边界声明
+## 0. Reality-First Boundaries & Audit Erratum / 诚实边界与独立交叉审计勘误
+
+> **[2026-12-04 独立交叉验证审计勘误 / Independent Audit Erratum]**  
+> 独立零信任审计（`d_manhua_cross_validation_audit.md`）核验原始 `agent_experiment.json` 后确认，本 `v1.0.0` 报告早期版本存在以下**必须如实披露的退化与失真**：
+> 1. **`1,400-token` 开放生成退化被省略**：在 `v1.0.0` 中因对单一自回忆样本执行了高步数输出头改写（`||ΔW|| = 95.32`, `loss -> 0.0001`）且移除了 EOS 目标，原始 `agent_experiment.json:108` 的自回忆输出带有 `.0.0.0...` 重复尾，`agent_experiment.json:116` 的 1,400-token 长文本实际退化为 `"The HyperWorld agent agent agent..."` 复读坍缩；而仅凭一道 `"17 + 25 = 42"` 算术探针未能捕获开放语言流畅度退化。
+> 2. **已在 `v1.3.0` 彻底整改**：引入多任务反复读/流畅度门控（算术 + 开放生成 `distinct-3gram >= 0.70` + 最大连续重复词 `<= 2`）、将快权重范数上限收紧至 `max_norm = 10.0` 并在健康门控失败时自动回滚，同时升级为真实 28 层 QLoRA 自动微调引擎导出标准 `.safetensors` 权重文件。详见 `reports/audited_v13_20261204/AUDITED_V13_REPORT.md`。
 
 - **What this IS**: A real, locally runnable, pure-Rust + CUDA 7.6B (`Qwen2.5-7B-Instruct`) autonomous agentic system that runs 24/7 with **no artificial output length cap** (`MaxTok = 0` streams until EOS up to 32,768 tokens with live Stop), **executes real local tools** (`lake build`, `#print axioms`, `unittest`, live In-Place TTT weight rewriting), **maintains a full explainable Causal Ledger** (`agent_ledger.jsonl`), and **formally enforces Dual-Gate safety** (Strict Lean 4 Soundness Gate + Zero-Forgetting Monotone Regression Gate).
 - **What this is NOT**: It does not claim human-level AGI omniscience or autonomous discovery of open Millennium Prize conjectures. Its Lean 4 synthesis rotates through verifiable algebraic/conformal/control theorems tied directly to `DAS-AGI`'s `HyperWorld` codebase while strictly rejecting any `sorry`/`admit`/`native_decide`/custom-axiom candidate.

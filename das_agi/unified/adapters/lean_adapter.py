@@ -92,6 +92,8 @@ class LeanVerificationAdapter(DASModule):
             cwd=str(proj_dir),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
         )
         build_ok = build_proc.returncode == 0
@@ -107,6 +109,8 @@ class LeanVerificationAdapter(DASModule):
                 cwd=str(proj_dir),
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=timeout,
             )
             axioms_ok = ax_proc.returncode == 0

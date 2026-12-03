@@ -244,6 +244,9 @@ pub struct DynamicQwen2Model {
     pub total_evicted_tokens: u64,
     pub quat_mem: QuaternionEvictionMemory,
     pub attn_cfg: DynamicAttentionConfig,
+    /// Tracks exact hidden states aligned 1:1 with active KV slots so evicted tokens (NOT current chunk)
+    /// are fed verbatim into `quat_mem.absorb_evicted`, preserving `active_kv + absorbed == logical_pos`.
+    eviction_hidden_ring: Vec<Vec<f32>>,
 }
 
 impl DynamicQwen2Model {
@@ -391,6 +394,7 @@ impl DynamicQwen2Model {
             total_evicted_tokens: 0,
             quat_mem,
             attn_cfg,
+            eviction_hidden_ring: Vec::new(),
         })
     }
 
@@ -399,7 +403,9 @@ impl DynamicQwen2Model {
             l.clear_cache();
         }
         self.logical_pos = 0;
+        self.total_evicted_tokens = 0;
         self.quat_mem.reset_state();
+        self.eviction_hidden_ring.clear();
     }
 
     pub fn active_kv_len(&self) -> usize {
@@ -462,12 +468,23 @@ impl DynamicQwen2Model {
             let h_cpu: Vec<f32> = h_norm.squeeze(0)?.to_dtype(DType::F32)?.flatten_all()?.to_vec1()?;
             for i in 0..t {
                 let row = h_cpu[i * self.hidden_dim..(i + 1) * self.hidden_dim].to_vec();
-                if evicted_this_step > 0 && self.attn_cfg.enable_quat_memory {
-                    self.quat_mem.absorb_evicted(&row);
-                }
+                self.eviction_hidden_ring.push(row.clone());
                 all_hidden.push(row);
             }
             if evicted_this_step > 0 {
+                // Splice out the EXACT evicted slots [S .. S + evicted_this_step] matching KV eviction!
+                let sink = self.attn_cfg.sink_tokens.min(self.eviction_hidden_ring.len());
+                let avail = self.eviction_hidden_ring.len().saturating_sub(sink);
+                let n_splice = evicted_this_step.min(avail);
+                let drained: Vec<Vec<f32>> = self
+                    .eviction_hidden_ring
+                    .drain(sink..sink + n_splice)
+                    .collect();
+                if self.attn_cfg.enable_quat_memory {
+                    for ev_row in &drained {
+                        self.quat_mem.absorb_evicted(ev_row);
+                    }
+                }
                 self.total_evicted_tokens += evicted_this_step as u64;
             }
             self.logical_pos += t;
