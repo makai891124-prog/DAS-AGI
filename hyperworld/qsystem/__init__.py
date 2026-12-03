@@ -14,13 +14,18 @@ from .encoded_ring import (
 )
 from .fan_factory import (
     BitSlicedGF2Solver,
+    DenseGF2BaselineSolver,
     FactorResult,
     FanFactoryFactorer,
     SharedRationalStem,
+    certify_factorization,
     generate_semiprime_batch,
     is_probable_prime,
+    regev_lll_period_recovery,
 )
 from .hybrid_llm import (
+    GaugeObstructed10GenHybrid,
+    H2QRank8SkewHybridLLM,
     NeuroAlgebraicHybridLLM,
     StandardCausalTransformerLLM,
     build_4q_circuit_vocab,
@@ -48,6 +53,7 @@ from .so2n_fast import (
     apply_rz_layer_so2n,
     covariance_from_so2n,
     parallel_so2n_scan,
+    polar_zero_point_reset,
     readout_z_from_so2n,
     readout_zz_all_pairs_from_cov,
 )
@@ -81,14 +87,20 @@ __all__ = [
     "covariance_from_so2n",
     "readout_zz_all_pairs_from_cov",
     "parallel_so2n_scan",
+    "polar_zero_point_reset",
     "NeuroAlgebraicHybridLLM",
+    "GaugeObstructed10GenHybrid",
+    "H2QRank8SkewHybridLLM",
     "StandardCausalTransformerLLM",
     "build_4q_circuit_vocab",
     "generate_4q_token_labels_all_t",
     "BitSlicedGF2Solver",
+    "DenseGF2BaselineSolver",
     "SharedRationalStem",
     "FanFactoryFactorer",
     "FactorResult",
     "generate_semiprime_batch",
     "is_probable_prime",
+    "certify_factorization",
+    "regev_lll_period_recovery",
 ]

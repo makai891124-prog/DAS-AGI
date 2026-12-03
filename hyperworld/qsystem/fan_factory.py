@@ -475,3 +475,190 @@ class FanFactoryFactorer:
             "mean_sieve_positions_per_key": round(float(np.mean([r.sieve_positions_scanned for r in results])), 1),
             "mean_relations_per_key": round(float(np.mean([r.relations_found for r in results])), 1),
         }
+
+
+# ==============================================================================
+# Cogentic Zero-Error Las Vegas Factor Certification & GF(2) / Lattice Ablations
+# ==============================================================================
+
+def certify_factorization(N: int, factors: Sequence[int]) -> Dict[str, object]:
+    """Deterministic zero-error Las Vegas prime-factorization certificate (Cogentic Nov 25, 2026).
+
+    Matches Lean theorem `las_vegas_factor_cert_sound`: verifies `N >= 4`, every factor
+    is prime and strictly between `1` and `N`, and exact integer product == `N`.
+    """
+    f_list = [int(f) for f in factors]
+    non_trivial = len(f_list) >= 2 and all(1 < f < N for f in f_list)
+    all_prime = bool(f_list) and all(is_probable_prime(f) for f in f_list)
+    product_exact = math.prod(f_list) == N if f_list else False
+    return {
+        "verified": bool(N >= 4 and non_trivial and all_prime and product_exact),
+        "N": int(N),
+        "factors": sorted(f_list),
+        "non_trivial": non_trivial,
+        "all_prime": all_prime,
+        "product_exact": product_exact,
+    }
+
+
+class DenseGF2BaselineSolver:
+    """Naive dense element-wise GF(2) row-reduction baseline (for bit-sliced ablation)."""
+
+    @staticmethod
+    def find_nullspace_vectors(row_masks: Sequence[int], n_cols: Optional[int] = None) -> List[List[int]]:
+        n_rows = len(row_masks)
+        if n_rows == 0:
+            return []
+        max_mask = max(row_masks)
+        cols = n_cols if n_cols is not None else max(1, max_mask.bit_length())
+        mat = [[(m >> c) & 1 for c in range(cols)] for m in row_masks]
+        history = [[1 if i == j else 0 for j in range(n_rows)] for i in range(n_rows)]
+        used = [False] * n_rows
+
+        for c in range(cols):
+            piv = -1
+            for r in range(n_rows):
+                if not used[r] and mat[r][c] == 1:
+                    piv = r
+                    break
+            if piv < 0:
+                continue
+            used[piv] = True
+            piv_row = mat[piv]
+            piv_hist = history[piv]
+            for r in range(n_rows):
+                if r != piv and mat[r][c] == 1:
+                    row_r = mat[r]
+                    hist_r = history[r]
+                    for j in range(cols):
+                        row_r[j] ^= piv_row[j]
+                    for j in range(n_rows):
+                        hist_r[j] ^= piv_hist[j]
+
+        deps: List[List[int]] = []
+        for r in range(n_rows):
+            if not any(mat[r]):
+                idxs = [j for j, bit in enumerate(history[r]) if bit]
+                if idxs:
+                    deps.append(idxs)
+        return deps
+
+
+def _lll_reduce_integer_rows(basis: List[List[int]], delta: float = 0.75, max_iters: int = 600) -> List[List[int]]:
+    """LLL lattice basis reduction maintaining exact integer lattice rows."""
+    n = len(basis)
+    B = [list(row) for row in basis]
+    m = len(B[0])
+
+    def gs() -> Tuple[List[List[float]], List[float]]:
+        ortho = [[0.0] * m for _ in range(n)]
+        mu = [[0.0] * n for _ in range(n)]
+        norm2 = [0.0] * n
+        for i in range(n):
+            v = [float(x) for x in B[i]]
+            for j in range(i):
+                denom = norm2[j]
+                if denom > 1e-18:
+                    mu[i][j] = sum(a * b for a, b in zip(v, ortho[j])) / denom
+                    mij = mu[i][j]
+                    for col in range(m):
+                        v[col] -= mij * ortho[j][col]
+            ortho[i] = v
+            norm2[i] = sum(a * a for a in v)
+        return mu, norm2
+
+    mu, norm2 = gs()
+    k = 1
+    iters = 0
+    while k < n and iters < max_iters:
+        iters += 1
+        for j in range(k - 1, -1, -1):
+            if abs(mu[k][j]) > 0.5:
+                q = int(round(mu[k][j]))
+                if q != 0:
+                    B[k] = [B[k][col] - q * B[j][col] for col in range(m)]
+                    mu, norm2 = gs()
+        if norm2[k] >= (delta - mu[k][k - 1] ** 2) * norm2[k - 1]:
+            k += 1
+        else:
+            B[k], B[k - 1] = B[k - 1], B[k]
+            mu, norm2 = gs()
+            k = max(k - 1, 1)
+    return B
+
+
+def regev_lll_period_recovery(
+    r_true: int,
+    dim: int = 4,
+    noise_scale: float = 0.02,
+    seed: int = 2026,
+) -> Dict[str, object]:
+    """Multidimensional Regev / Van Kirk-Gidney LLL lattice period recovery demo.
+
+    Given `dim` noisy dual-period phase samples `w_j = round(Q * (c_j / r_true + eta_j))`
+    with `|r_true * eta_j| <= noise_scale`, LLL reduces the `(dim+1) x (dim+1)` periodicity
+    lattice (without revealing `r_true` to LLL) and recovers `r_true` via `gcd` of short
+    reduced integer multiples (matching Lean `lattice_period_linear_comb`).
+    """
+    if r_true < 2:
+        raise ValueError("r_true must be >= 2")
+    rng = np.random.default_rng(seed)
+    Q = 1 << 28
+    K = max(1, Q >> 16)
+
+    # Sample coprime-diverse multipliers c_j mod r_true
+    coeffs: List[int] = []
+    for _ in range(dim * 4):
+        cand = int(rng.integers(1, r_true))
+        if math.gcd(cand, r_true) == 1 or len(coeffs) < dim:
+            coeffs.append(cand)
+        if len(coeffs) == dim and math.gcd(r_true, *coeffs) == 1:
+            break
+    while len(coeffs) < dim:
+        coeffs.append(int(rng.integers(1, r_true)))
+    if math.gcd(r_true, *coeffs) != 1:
+        coeffs[0] = 1
+
+    w = []
+    for c in coeffs:
+        eta = float(rng.uniform(-noise_scale, noise_scale)) / float(r_true)
+        wj = int(round(Q * ((c / float(r_true)) + eta)))
+        w.append(wj)
+
+    # Build (dim+1) x (dim+1) lattice matrix blind to r_true
+    basis = [[Q if i == j else 0 for j in range(dim + 1)] for i in range(dim)]
+    basis.append(w + [K])
+
+    t0 = time.perf_counter()
+    reduced = _lll_reduce_integer_rows(basis, delta=0.75)
+    dt_ms = (time.perf_counter() - t0) * 1000.0
+
+    # Score candidate non-zero period multiples t = |row[-1]| // K by normalized modular residual
+    candidates: List[Tuple[float, int]] = []
+    for row in reduced:
+        last = abs(int(row[-1]))
+        if last == 0 or (last % K) != 0:
+            continue
+        t = last // K
+        if t <= 1:
+            continue
+        max_res = max(abs((t * wj) - round((t * wj) / Q) * Q) / float(Q) for wj in w)
+        candidates.append((max_res, t))
+    candidates.sort(key=lambda x: (x[0], x[1]))
+
+    if candidates:
+        best_res = candidates[0][0]
+        tol = min(0.08, max(2.2 * best_res + 1e-4, 1.5 * noise_scale))
+        valid_multiples = [t for res, t in candidates if res <= tol]
+    else:
+        valid_multiples = []
+    recovered = math.gcd(*valid_multiples) if valid_multiples else 0
+    return {
+        "r_true": int(r_true),
+        "recovered_r": int(recovered),
+        "exact_match": bool(recovered == r_true),
+        "dim": int(dim),
+        "noise_scale": float(noise_scale),
+        "candidate_multiples": valid_multiples[:4],
+        "runtime_ms": round(dt_ms, 3),
+    }

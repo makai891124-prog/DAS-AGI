@@ -22,6 +22,7 @@ from .so2n_fast import (
     apply_rz_layer_so2n,
     covariance_from_so2n,
     parallel_so2n_scan,
+    polar_zero_point_reset,
     readout_z_from_so2n,
 )
 
@@ -62,9 +63,9 @@ def generate_4q_token_labels_all_t(tokens: torch.Tensor, vocab: List[Tuple[str, 
 
 
 def _quat_exp(v: torch.Tensor) -> torch.Tensor:
-    a = v.norm(dim=-1, keepdim=True)
+    a = torch.sqrt((v * v).sum(dim=-1, keepdim=True) + 1e-30)
     small = a < 1e-6
-    s = torch.where(small, 0.5 - a * a / 48.0, torch.sin(a * 0.5) / torch.where(small, torch.ones_like(a), a))
+    s = torch.where(small, 0.5 - a * a / 48.0, torch.sin(a * 0.5) / a)
     return torch.cat((torch.cos(a * 0.5), s * v), dim=-1)
 
 
@@ -118,8 +119,8 @@ class StandardCausalTransformerLLM(nn.Module):
         return self.head(self.norm(h[:, -1, :]))
 
 
-class NeuroAlgebraicHybridLLM(nn.Module):
-    """Hybrid LLM: Causal Sliding-Window Transformer Front-End -> O(log T) HyperSSM (SO(2n) x H) Core."""
+class _BaseAlgebraicHybridLLM(nn.Module):
+    """Shared Causal Sliding-Window Transformer + SO(2n) x H Parallel-Scan Core."""
 
     def __init__(self, vocab_size: int = 16, n_qubits: int = 4, d_model: int = 64, window: int = 4):
         super().__init__()
@@ -142,20 +143,8 @@ class NeuroAlgebraicHybridLLM(nn.Module):
         self.register_buffer("iu_r", iu_r)
         self.register_buffer("iu_c", iu_c)
 
-        basis = torch.zeros(self.n_skew, two_n, two_n, dtype=torch.float32)
-        for idx in range(self.n_skew):
-            r, c = int(iu_r[idx].item()), int(iu_c[idx].item())
-            basis[idx, r, c] = 1.0
-            basis[idx, c, r] = -1.0
-        self.register_buffer("skew_basis", basis)
-
-        self.base_skew = nn.Embedding(vocab_size, self.n_skew)
-        nn.init.normal_(self.base_skew.weight, std=0.1)
-        self.to_so2n_skew = nn.Linear(d_model, self.n_skew, bias=False)
         self.to_quat_gen = nn.Linear(d_model, 3, bias=False)
-        nn.init.normal_(self.to_so2n_skew.weight, std=0.015)
         nn.init.normal_(self.to_quat_gen.weight, std=0.02)
-
         self.readout = nn.Linear(self.n_skew + 10, n_qubits)
 
     def _local_causal_mask(self, T: int, device: torch.device) -> torch.Tensor:
@@ -165,20 +154,45 @@ class NeuroAlgebraicHybridLLM(nn.Module):
         mask = torch.full((T, T), float("-inf"), device=device)
         return mask.masked_fill(allowed, 0.0)
 
-    def forward(self, tokens: torch.Tensor, return_all_t: bool = False) -> torch.Tensor:
+    def _encode_context(self, tokens: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         B, T = tokens.shape
-        dev = tokens.device
         x_local = self.emb(tokens)
-        attn_mask = self._local_causal_mask(T, dev)
-        x_ctx, _ = self.attn(self.norm1(x_local), self.norm1(x_local), self.norm1(x_local), attn_mask=attn_mask, need_weights=False)
+        attn_mask = self._local_causal_mask(T, tokens.device)
+        x_ctx, _ = self.attn(
+            self.norm1(x_local),
+            self.norm1(x_local),
+            self.norm1(x_local),
+            attn_mask=attn_mask,
+            need_weights=False,
+        )
         x_ctx = x_ctx + self.ffn(x_local + x_ctx)
         h = x_local + self.ctx_gate * x_ctx
+        return x_local, x_ctx, h
 
-        skew_coeffs = self.base_skew(tokens) + self.ctx_gate * self.to_so2n_skew(x_ctx)
-        V = torch.einsum("btd,dij->btij", skew_coeffs, self.skew_basis)
-        R_seq = parallel_so2n_scan(torch.matrix_exp(V))
+    def _run_algebraic_core(
+        self,
+        V: torch.Tensor,
+        h: torch.Tensor,
+        return_all_t: bool = False,
+        chunk_reset: int = 0,
+    ) -> torch.Tensor:
+        A = torch.matrix_exp(V)
+        if chunk_reset > 0:
+            T = A.size(1)
+            chunks = []
+            carry = None
+            for s in range(0, T, chunk_reset):
+                e = min(s + chunk_reset, T)
+                chunk_R = parallel_so2n_scan(A[:, s:e])
+                if carry is not None:
+                    chunk_R = torch.matmul(chunk_R, carry.unsqueeze(1))
+                chunks.append(chunk_R)
+                carry = polar_zero_point_reset(chunk_R[:, -1], iters=2)
+            R_seq = torch.cat(chunks, dim=1)
+        else:
+            R_seq = parallel_so2n_scan(A)
+
         q_seq = prefix_scan(_quat_exp(self.to_quat_gen(h)), qmul)
-
         if return_all_t:
             M_seq = covariance_from_so2n(R_seq)
             m_feats = M_seq[:, :, self.iu_r, self.iu_c]
@@ -187,5 +201,89 @@ class NeuroAlgebraicHybridLLM(nn.Module):
             M_last = covariance_from_so2n(R_seq[:, -1])
             m_feats = M_last[:, self.iu_r, self.iu_c]
             q_feats = _quat_quad_features(q_seq[:, -1])
-
         return self.readout(torch.cat([m_feats, q_feats], dim=-1))
+
+
+class NeuroAlgebraicHybridLLM(_BaseAlgebraicHybridLLM):
+    """Hybrid LLM: Causal Sliding-Window Transformer Front-End -> Complete so(2n) x H Parallel-Scan Core."""
+
+    def __init__(self, vocab_size: int = 16, n_qubits: int = 4, d_model: int = 64, window: int = 4):
+        super().__init__(vocab_size=vocab_size, n_qubits=n_qubits, d_model=d_model, window=window)
+        two_n = 2 * n_qubits
+        basis = torch.zeros(self.n_skew, two_n, two_n, dtype=torch.float32)
+        for idx in range(self.n_skew):
+            r, c = int(self.iu_r[idx].item()), int(self.iu_c[idx].item())
+            basis[idx, r, c] = 1.0
+            basis[idx, c, r] = -1.0
+        self.register_buffer("skew_basis", basis)
+
+        self.base_skew = nn.Embedding(vocab_size, self.n_skew)
+        nn.init.normal_(self.base_skew.weight, std=0.1)
+        self.to_so2n_skew = nn.Linear(d_model, self.n_skew, bias=False)
+        nn.init.normal_(self.to_so2n_skew.weight, std=0.015)
+
+    def forward(self, tokens: torch.Tensor, return_all_t: bool = False, chunk_reset: int = 0) -> torch.Tensor:
+        _, x_ctx, h = self._encode_context(tokens)
+        skew_coeffs = self.base_skew(tokens) + self.ctx_gate * self.to_so2n_skew(x_ctx)
+        V = torch.einsum("btd,dij->btij", skew_coeffs, self.skew_basis)
+        return self._run_algebraic_core(V, h, return_all_t=return_all_t, chunk_reset=chunk_reset)
+
+
+class GaugeObstructed10GenHybrid(_BaseAlgebraicHybridLLM):
+    """Gauge-obstructed 10-generator ablation: retains Rz + Rxx + wrong-parity cross terms,
+    omitting the Ryy generators `(0,3),(2,5),(4,7)` and remaining 15 adjoint commutators.
+    """
+
+    def __init__(self, vocab_size: int = 16, n_qubits: int = 4, d_model: int = 64, window: int = 4):
+        super().__init__(vocab_size=vocab_size, n_qubits=n_qubits, d_model=d_model, window=window)
+        two_n = 2 * n_qubits
+        if n_qubits == 4:
+            pairs = [(0, 1), (2, 3), (4, 5), (6, 7), (1, 2), (3, 4), (5, 6), (0, 2), (2, 4), (4, 6)]
+        else:
+            pairs = [(int(self.iu_r[i].item()), int(self.iu_c[i].item())) for i in range(min(10, self.n_skew))]
+        self.n_sub_gen = len(pairs)
+        basis = torch.zeros(self.n_sub_gen, two_n, two_n, dtype=torch.float32)
+        for idx, (r, c) in enumerate(pairs):
+            basis[idx, r, c] = 1.0
+            basis[idx, c, r] = -1.0
+        self.register_buffer("skew_basis", basis)
+
+        self.base_skew = nn.Embedding(vocab_size, self.n_sub_gen)
+        nn.init.normal_(self.base_skew.weight, std=0.1)
+        self.to_so2n_skew = nn.Linear(d_model, self.n_sub_gen, bias=False)
+        nn.init.normal_(self.to_so2n_skew.weight, std=0.015)
+
+    def forward(self, tokens: torch.Tensor, return_all_t: bool = False, chunk_reset: int = 0) -> torch.Tensor:
+        _, x_ctx, h = self._encode_context(tokens)
+        skew_coeffs = self.base_skew(tokens) + self.ctx_gate * self.to_so2n_skew(x_ctx)
+        V = torch.einsum("btd,dij->btij", skew_coeffs, self.skew_basis)
+        return self._run_algebraic_core(V, h, return_all_t=return_all_t, chunk_reset=chunk_reset)
+
+
+class H2QRank8SkewHybridLLM(_BaseAlgebraicHybridLLM):
+    """H2Q-Transformer integration: factors so(8) Lie generators via Rank-8 Structure Bank."""
+
+    def __init__(self, vocab_size: int = 16, n_qubits: int = 4, d_model: int = 64, rank: int = 8, window: int = 4):
+        super().__init__(vocab_size=vocab_size, n_qubits=n_qubits, d_model=d_model, window=window)
+        self.rank = rank
+        two_n = 2 * n_qubits
+        basis = torch.zeros(self.n_skew, two_n, two_n, dtype=torch.float32)
+        for idx in range(self.n_skew):
+            r, c = int(self.iu_r[idx].item()), int(self.iu_c[idx].item())
+            basis[idx, r, c] = 1.0
+            basis[idx, c, r] = -1.0
+        self.register_buffer("skew_basis", basis)
+
+        self.tok_coords = nn.Embedding(vocab_size, rank)
+        self.to_rank = nn.Linear(d_model, rank, bias=False)
+        self.structure_bank = nn.Parameter(torch.empty(rank, self.n_skew))
+        nn.init.normal_(self.tok_coords.weight, std=0.1)
+        nn.init.normal_(self.to_rank.weight, std=0.02)
+        nn.init.normal_(self.structure_bank, std=0.25)
+
+    def forward(self, tokens: torch.Tensor, return_all_t: bool = False, chunk_reset: int = 0) -> torch.Tensor:
+        _, x_ctx, h = self._encode_context(tokens)
+        rank_latents = self.tok_coords(tokens) + self.ctx_gate * self.to_rank(x_ctx)
+        skew_coeffs = rank_latents @ self.structure_bank
+        V = torch.einsum("btd,dij->btij", skew_coeffs, self.skew_basis)
+        return self._run_algebraic_core(V, h, return_all_t=return_all_t, chunk_reset=chunk_reset)

@@ -2,9 +2,12 @@
 
 - 工具链：`leanprover/lean4:v4.36.0`（见 `lean-toolchain`），**不依赖 Mathlib**，无外部依赖。
 - 构建：在本目录执行 `lake build`。
-- 公理检查：`lake env lean HyperWorld/Axioms.lean`，所有定理只依赖标准公理
-  `propext` / `Classical.choice` / `Quot.sound`（或不依赖任何公理）。源码中没有 `sorry`、`admit`、新的 `axiom`。
-- 主文件：`HyperWorld/Basic.lean`、`HyperWorld/Affine.lean`、`HyperWorld/Tracking.lean`（由库根 `HyperWorld.lean` 导入）。所有名字位于命名空间 `HyperWorld` 下。
+- 公理检查：`lake env lean HyperWorld/Axioms.lean`——共审计 **113 条定理**（`0 sorry`、`0 native_decide`、无自定义公理），所有定理只依赖标准公理 `propext` / `Classical.choice` / `Quot.sound`（或完全不依赖公理）。
+- 完整模块列表（均由 `HyperWorld.lean` / `Axioms.lean` 导入）：
+  - `HyperWorld/Basic.lean`、`HyperWorld/Affine.lean`、`HyperWorld/Tracking.lean`（四元数/对偶四元数扫描、`A5/Q8` 非交换跟踪与界）
+  - `HyperWorld/FieldChainControl.lean`、`HyperWorld/MacroSystemProofs.lean`（$\mathbb{Z}[\omega, 1/\sqrt{2}]$ 分圆编码 Clifford+T 幺正性、零点场链控制、$\mathbb{F}_2$ 辛总线）
+  - `HyperWorld/FanFactoryAndPauliProofs.lean`（Heisenberg Pauli 传播 Parseval 守恒与噪声压缩、`SO(2n)` Givens 保范、DeepMind Fan-Factory 摊销优势与单调产率、Cogentic Las Vegas 零误素数认证、平方同余闭包与格周期线性组合）
+  - `HyperWorld/DynamicAttnOnlineProofs.lean`（StreamingLLM 驱逐内存零缺陷、在线权重重写与快照回滚不变量）
 
 ## 约定与定义
 

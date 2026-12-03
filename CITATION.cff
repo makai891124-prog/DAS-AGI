@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "DAS-AGI: Algebraic Quantum Simulation, Neuro-Algebraic Hybrid LLMs & Verified Batch Factoring (v0.8.0)"
+message: "If you use DAS-AGI (HyperWorld / qsystem / hyperworld_lean) in academic or engineering work, please cite this release."
+type: software
+authors:
+  - family-names: Ma
+    given-names: Kai
+license: MIT
+version: 0.8.0
+date-released: "2026-12-04"
+repository-code: "https://github.com/makai891124-prog/DAS-AGI"
+keywords:
+  - quantum-simulation
+  - lie-algebra
+  - quaternion-ssm
+  - pauli-propagation
+  - fan-factories
+  - lean4
+  - formal-verification
