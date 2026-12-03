@@ -1,0 +1,295 @@
+{
+  "exp1_quaternion_1q_and_width_nogo": {
+    "backend": "hyperworld.cuda.prefix_product",
+    "batch": 1024,
+    "depth_T": 1024,
+    "throughput_gates_per_sec": 9023502015.832996,
+    "max_bloch_l2_err_fp32_at_T1024": 4.328423264178079e-05,
+    "max_born_p0_err_fp32_at_T1024": 4.086449350593213e-05,
+    "width_nogo_bell_max_product_fidelity_50k_samples": 0.49999428858043093,
+    "width_nogo_bell_theoretical_ceiling": 0.5
+  },
+  "exp2_so8_octonion_2q_entanglement": {
+    "octonion_L_pure_lie_closure_dim": 28,
+    "u4_in_so8_max_ortho_err": 6.312164422641715e-16,
+    "u4_in_so8_max_det_err": 6.661338147750939e-16,
+    "bell_state_fidelity": 0.9999999999999996,
+    "deep_2qubit_T1024_f64_max_l2_err": 3.7230770869999204e-15,
+    "deep_2qubit_T1024_f64_min_fidelity": 0.999999999999925,
+    "deep_2qubit_T1024_f32_min_fidelity": 0.9999719352225822,
+    "deep_2qubit_so8_scan_gates_per_sec_f32": 11827670.751899458,
+    "cnot_via_octonion_L_exp_steps": {
+      "k=1_octo_products_best_mse": 0.1249999999999375,
+      "k=2_octo_products_best_mse": 0.12499999999997607,
+      "k=4_octo_products_best_mse": 0.12499999999988617,
+      "k=6_octo_products_best_mse": 0.07322330470324087,
+      "k=8_octo_products_best_mse": 2.7717754841386997e-25
+    }
+  },
+  "exp3_clifford_matchgate_poly": {
+    "exact_cross_check_with_das_clifford": {
+      "Cl(4)_qubits_2_matrix_dim_16": {
+        "depth": 40,
+        "max_heisenberg_operator_err": 3.3029425708977493e-15
+      },
+      "Cl(6)_qubits_3_matrix_dim_64": {
+        "depth": 40,
+        "max_heisenberg_operator_err": 7.077201454985979e-15
+      }
+    },
+    "polynomial_scaling_beyond_2n_wall": {
+      "n=16_qubits_SO(32)_T=256": {
+        "hilbert_dim": "2^16",
+        "so_matrix_dim": 32,
+        "gpu_parallel_scan_ms": 0.736,
+        "final_ortho_err": 1.3117984281052486e-06
+      },
+      "n=32_qubits_SO(64)_T=256": {
+        "hilbert_dim": "2^32",
+        "so_matrix_dim": 64,
+        "gpu_parallel_scan_ms": 0.499,
+        "final_ortho_err": 1.2625407634914154e-06
+      },
+      "n=64_qubits_SO(128)_T=256": {
+        "hilbert_dim": "2^64",
+        "so_matrix_dim": 128,
+        "gpu_parallel_scan_ms": 9.956,
+        "final_ortho_err": 1.4784802715439582e-06
+      }
+    },
+    "boundary_note": "Adding non-matchgate (e.g. SWAP or T + CNOT) leaves Spin(2n) and explodes Lie closure from n(2n-1) to 4^n-1."
+  },
+  "exp4_btec_bitsliced_clifford_1024q": {
+    "exact_cross_check_n10_max_Z_err": 7.28583859910259e-17,
+    "bitsliced_clifford_scaling": {
+      "n=64_qubits": {
+        "hilbert_dim": "2^64",
+        "gates_executed": 4064,
+        "wall_time_ms": 78.24,
+        "tableau_memory_kb": 2.12,
+        "floating_point_ops": 0
+      },
+      "n=256_qubits": {
+        "hilbert_dim": "2^256",
+        "gates_executed": 4256,
+        "wall_time_ms": 131.68,
+        "tableau_memory_kb": 32.5,
+        "floating_point_ops": 0
+      },
+      "n=1024_qubits": {
+        "hilbert_dim": "2^1024",
+        "gates_executed": 5024,
+        "wall_time_ms": 207.3,
+        "tableau_memory_kb": 514.0,
+        "floating_point_ops": 0
+      }
+    },
+    "non_clifford_T_gate_magic_wall": {
+      "t=10_T_gates_stabilizer_terms": 16,
+      "t=50_T_gates_stabilizer_terms": "9.13e+05",
+      "t=100_T_gates_stabilizer_terms": "8.33e+11",
+      "rsa2048_gidney2025_T_gates": "2.6e10 (6.5e9 Toffoli)",
+      "rsa2048_stabilizer_rank_log10": 3099404835.4
+    }
+  },
+  "exp5_h2q_rank_r_mps_phase_transition": {
+    "area_law_ghz_n20": {
+      "qubits": 20,
+      "chi_max": 2,
+      "fidelity": 1.0,
+      "runtime_ms": 31.03,
+      "mps_complex_params": 152,
+      "statevector_complex_params": 1048576,
+      "compression_ratio": 6898.5
+    },
+    "volume_law_brickwall_n12": {
+      "qubits": 12,
+      "h2q_fixed_rank_chi": 8,
+      "h2q_max_representable_ebits_log2_8": 3.0,
+      "by_depth": [
+        {
+          "depth": 2,
+          "exact_half_cut_entropy_ebits": 0.9951,
+          "min_chi_needed_2_pow_S": 1.99,
+          "fidelity_by_chi": {
+            "chi=4": 1.0,
+            "chi=8": 1.0,
+            "chi=16": 1.0,
+            "chi=32": 1.0,
+            "chi=64": 1.0
+          }
+        },
+        {
+          "depth": 4,
+          "exact_half_cut_entropy_ebits": 1.5242,
+          "min_chi_needed_2_pow_S": 2.88,
+          "fidelity_by_chi": {
+            "chi=4": 1.0,
+            "chi=8": 1.0,
+            "chi=16": 1.0,
+            "chi=32": 1.0,
+            "chi=64": 1.0
+          }
+        },
+        {
+          "depth": 6,
+          "exact_half_cut_entropy_ebits": 2.0427,
+          "min_chi_needed_2_pow_S": 4.12,
+          "fidelity_by_chi": {
+            "chi=4": 0.776956,
+            "chi=8": 1.0,
+            "chi=16": 1.0,
+            "chi=32": 1.0,
+            "chi=64": 1.0
+          }
+        },
+        {
+          "depth": 8,
+          "exact_half_cut_entropy_ebits": 2.3767,
+          "min_chi_needed_2_pow_S": 5.19,
+          "fidelity_by_chi": {
+            "chi=4": 0.602697,
+            "chi=8": 0.949082,
+            "chi=16": 1.0,
+            "chi=32": 1.0,
+            "chi=64": 1.0
+          }
+        },
+        {
+          "depth": 12,
+          "exact_half_cut_entropy_ebits": 3.5414,
+          "min_chi_needed_2_pow_S": 11.64,
+          "fidelity_by_chi": {
+            "chi=4": 0.213598,
+            "chi=8": 0.67492,
+            "chi=16": 0.958584,
+            "chi=32": 0.998975,
+            "chi=64": 1.0
+          }
+        },
+        {
+          "depth": 16,
+          "exact_half_cut_entropy_ebits": 4.1155,
+          "min_chi_needed_2_pow_S": 17.33,
+          "fidelity_by_chi": {
+            "chi=4": 0.119241,
+            "chi=8": 0.449281,
+            "chi=16": 0.84617,
+            "chi=32": 0.989567,
+            "chi=64": 1.0
+          }
+        }
+      ]
+    }
+  },
+  "exp6_das_uncertainty_and_gpu_walls": {
+    "gpu_name": "NVIDIA GeForce RTX 4070 Ti SUPER",
+    "gpu_vram_gb": 15.99,
+    "max_complex64_statevector_qubits_in_vram": 30,
+    "das_donoho_stark_uncertainty_audit": {
+      "n_qubits": 12,
+      "hilbert_dim_2n": 4096,
+      "product_state_0": {
+        "effective_support_Z": 1.0,
+        "effective_support_Walsh_X": 4096.0,
+        "donoho_stark_product_IPR": 4096.0,
+        "entropy_Z_bits": -0.0,
+        "entropy_Walsh_X_bits": 12.0,
+        "k_terms_for_99pct_Z": 1,
+        "k_terms_for_99pct_Walsh_X": 4056
+      },
+      "ghz_state": {
+        "effective_support_Z": 2.0,
+        "effective_support_Walsh_X": 2048.0,
+        "donoho_stark_product_IPR": 4096.0,
+        "entropy_Z_bits": 1.0,
+        "entropy_Walsh_X_bits": 11.0,
+        "k_terms_for_99pct_Z": 2,
+        "k_terms_for_99pct_Walsh_X": 2028
+      },
+      "deep_universal_circuit_d16": {
+        "effective_support_Z": 1739.14,
+        "effective_support_Walsh_X": 1912.32,
+        "donoho_stark_product_IPR": 3325781.1,
+        "entropy_Z_bits": 11.255,
+        "entropy_Walsh_X_bits": 11.331,
+        "k_terms_for_99pct_Z": 3478,
+        "k_terms_for_99pct_Walsh_X": 3499
+      }
+    },
+    "hyperssm_dense_operator_scan_O8n_wall": {
+      "n=1_M_2(C)": {
+        "matrix_dim": 2,
+        "scan_T64_ms": 0.255,
+        "sequence_tensor_mb": 0.002
+      },
+      "n=2_M_4(C)": {
+        "matrix_dim": 4,
+        "scan_T64_ms": 0.285,
+        "sequence_tensor_mb": 0.008
+      },
+      "n=4_M_16(C)": {
+        "matrix_dim": 16,
+        "scan_T64_ms": 0.263,
+        "sequence_tensor_mb": 0.125
+      },
+      "n=6_M_64(C)": {
+        "matrix_dim": 64,
+        "scan_T64_ms": 0.448,
+        "sequence_tensor_mb": 2.0
+      },
+      "n=7_M_128(C)": {
+        "matrix_dim": 128,
+        "scan_T64_ms": 0.555,
+        "sequence_tensor_mb": 8.0
+      },
+      "n=8_M_256(C)": {
+        "matrix_dim": 256,
+        "scan_T64_ms": 20.695,
+        "sequence_tensor_mb": 32.0
+      },
+      "n=9_M_512(C)": {
+        "matrix_dim": 512,
+        "scan_T64_ms": 16.288,
+        "sequence_tensor_mb": 128.0
+      },
+      "n=10_M_1024(C)": {
+        "matrix_dim": 1024,
+        "scan_T64_ms": 124.769,
+        "sequence_tensor_mb": 512.0
+      },
+      "n=11_M_2048(C)": {
+        "matrix_dim": 2048,
+        "scan_T64_ms": 941.891,
+        "sequence_tensor_mb": 2048.0
+      }
+    },
+    "gpu_statevector_O2n_wall": {
+      "n=12_qubits": {
+        "amplitudes": 4096,
+        "state_vram_mb": 0.03,
+        "10_gates_ms": 2.84
+      },
+      "n=16_qubits": {
+        "amplitudes": 65536,
+        "state_vram_mb": 0.5,
+        "10_gates_ms": 2.11
+      },
+      "n=20_qubits": {
+        "amplitudes": 1048576,
+        "state_vram_mb": 8.0,
+        "10_gates_ms": 2.74
+      },
+      "n=24_qubits": {
+        "amplitudes": 16777216,
+        "state_vram_mb": 128.0,
+        "10_gates_ms": 22.16
+      },
+      "n=26_qubits": {
+        "amplitudes": 67108864,
+        "state_vram_mb": 512.0,
+        "10_gates_ms": 88.42
+      }
+    }
+  }
+}

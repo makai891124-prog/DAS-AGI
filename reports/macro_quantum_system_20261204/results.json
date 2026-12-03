@@ -1,0 +1,123 @@
+{
+  "device": "NVIDIA GeForce RTX 4070 Ti SUPER",
+  "bench1_float_vs_encoded_vs_zero_point": {
+    "universal_clifford_t_T256": {
+      "encoded_zomega_exact": {
+        "runtime_ms": 47.99,
+        "exact_unitary": true,
+        "unitarity_defect": 0.0,
+        "born_p0_exact": 0.450904130879,
+        "sqrt2_valuation_k": 6,
+        "max_coeff_bits": 3
+      },
+      "direct_float32_cuda": {
+        "runtime_ms": 1.833,
+        "norm_defect": 1.1682510375976562e-05,
+        "born_p0_err_vs_exact": 5.51691119277109e-06
+      },
+      "float32_cuda_zero_point_controlled": {
+        "runtime_ms": 75.881,
+        "norm_defect_pre_snap": 1.7881393432617188e-06,
+        "norm_defect_post_snap": 1.1920928955078125e-07,
+        "born_p0_err_vs_exact": 3.100969347968885e-08
+      }
+    },
+    "noisy_clifford_long_horizon_T16384": {
+      "batch": 256,
+      "depth_T": 16384,
+      "coherent_noise_eps_rad": 0.015,
+      "lean_telescoping_horizon_T_star": 51.02,
+      "chunk_size_c": 32,
+      "certified_c_lt_T_star": true,
+      "uncontrolled_cuda_accuracy": 0.0234375,
+      "zero_point_controlled_cuda_accuracy": 1.0,
+      "uncontrolled_runtime_ms": 2.93,
+      "controlled_runtime_ms": 482.65,
+      "controlled_norm_defect_post_snap": 0.0
+    }
+  },
+  "bench2_multi_substrate_router": {
+    "1_encoded_zomega_2q": {
+      "substrate": "ENCODED_ZOMEGA",
+      "qubits": 2,
+      "gates": 28,
+      "runtime_ms": 3.449,
+      "exact_algebraic": true,
+      "unitarity_defect": 0.0,
+      "final_sqrt2_valuation_k": 5,
+      "max_coeff_bits": 3
+    },
+    "2_so8_octonion_2q_T512": {
+      "substrate": "SO8_OCTONION",
+      "qubits": 2,
+      "gates": 512,
+      "runtime_ms": 18.126,
+      "unitarity_defect": 1.173605349409076e-13
+    },
+    "3_so2n_matchgate_64q": {
+      "substrate": "SO2N_MATCHGATE",
+      "qubits": 64,
+      "gates": 256,
+      "runtime_ms": 22.858,
+      "unitarity_defect": 1.2012786783088814e-06,
+      "so_dim": 128,
+      "hilbert_dim": "2^64"
+    },
+    "4_f2_clifford_1024q": {
+      "substrate": "F2_CLIFFORD",
+      "qubits": 1024,
+      "gates": 3024,
+      "runtime_ms": 149.544,
+      "exact_algebraic": true,
+      "floating_point_ops": 0,
+      "tableau_memory_kb": 514.0,
+      "hilbert_dim": "2^1024"
+    },
+    "5_adaptive_mps_16q": {
+      "substrate": "MPS_ADAPTIVE",
+      "qubits": 16,
+      "gates": 188,
+      "runtime_ms": 219.144,
+      "chi_init": 8,
+      "chi_final": 16,
+      "max_active_bond": 16,
+      "rank_growth_events": 1,
+      "max_entanglement_ebits": 3.1066,
+      "max_truncation_residual": 9.040049857736608e-05
+    }
+  },
+  "bench3_cellular_perception_macro_system": {
+    "macro_system_telemetry": {
+      "num_cells": 512,
+      "effective_qubits": 512,
+      "sequence_length": 1024,
+      "total_gates_processed": 524288,
+      "total_runtime_ms": 76.521,
+      "throughput_gates_per_sec": 6851575.0,
+      "zero_point_valuation_margin": 15,
+      "max_norm_defect_pre_control": 2.6226043701171875e-06,
+      "max_norm_defect_post_control": 2.384185791015625e-07,
+      "global_f2_bus_memory_kb": 129.0,
+      "mps_bridge_chi_final": 8,
+      "mps_bridge_entanglement_ebits": 0.9773,
+      "mps_bridge_trunc_residual": 0.0,
+      "extra": {
+        "cuda_backend": "hyperworld.cuda.prefix_product",
+        "zero_point_snaps": 32,
+        "clifford_horizon_certified": true
+      }
+    },
+    "order_swap_anomaly_perception_512cells_T1024": {
+      "injected_anomaly_cells": 16,
+      "macro_system_detected_tp": 16,
+      "macro_system_false_positives": 0,
+      "macro_system_false_negatives": 0,
+      "macro_system_precision": 1.0,
+      "macro_system_recall": 1.0,
+      "mean_bloch_delta_on_anomaly_cells": 0.107211,
+      "max_bloch_delta_on_normal_cells": 0.0,
+      "commutative_diagonal_ssm_max_delta": 1.1680077705022995e-06,
+      "commutative_diagonal_ssm_detected": 0
+    }
+  }
+}

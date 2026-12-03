@@ -1,6 +1,8 @@
 import HyperWorld.Basic
 import HyperWorld.Affine
 import HyperWorld.Tracking
+import HyperWorld.FieldChainControl
+import HyperWorld.MacroSystemProofs
 
 open HyperWorld
 
@@ -60,3 +62,40 @@ open HyperWorld
 #print axioms Tracking.SqBound.err_step
 #print axioms Tracking.SqBound.sq_bound_gen
 #print axioms Tracking.SqBound.sq_bound
+
+-- FieldChainControl.lean (exact cyclotomic ring Z[omega], field-chain lifting & zero-point control)
+#print axioms FieldChainControl.ZSqrt2.mul_assoc
+#print axioms FieldChainControl.ZSqrt2.mul_comm
+#print axioms FieldChainControl.ZSqrt2.sqrt2_sq
+#print axioms FieldChainControl.ZSqrt2.ofInt_add
+#print axioms FieldChainControl.ZSqrt2.ofInt_mul
+#print axioms FieldChainControl.ZOmega.mul_assoc
+#print axioms FieldChainControl.ZOmega.mul_comm
+#print axioms FieldChainControl.ZOmega.conj_mul
+#print axioms FieldChainControl.ZOmega.omega_pow_four
+#print axioms FieldChainControl.ZOmega.imagI_sq
+#print axioms FieldChainControl.ZOmega.sqrt2_sq
+#print axioms FieldChainControl.ZOmega.liftZSqrt2_add
+#print axioms FieldChainControl.ZOmega.liftZSqrt2_mul
+#print axioms FieldChainControl.ZOmega.mul_conj_eq_lift_absSq
+#print axioms FieldChainControl.ZOmega.absSq_mul
+#print axioms FieldChainControl.ZOmega.sqrt2_mul_divSqrt2
+#print axioms FieldChainControl.zero_defect_mul
+#print axioms FieldChainControl.zero_defect_scan
+#print axioms FieldChainControl.zero_defect_word
+#print axioms FieldChainControl.chain_valuation_eq_add_total
+#print axioms FieldChainControl.chain_valuation_monotone
+#print axioms FieldChainControl.chunk_snap_zero_control
+
+-- MacroSystemProofs.lean (encoded Clifford+T unitarity, M-cell macro invariants & F2 symplectic bus)
+#print axioms MacroSystemProofs.Mat2ZOmega.mul_assoc
+#print axioms MacroSystemProofs.Mat2ZOmega.dagger_mul
+#print axioms MacroSystemProofs.Mat2ZOmega.isScaledUnitary_id
+#print axioms MacroSystemProofs.Mat2ZOmega.scaledUnitary_mul
+#print axioms MacroSystemProofs.Mat2ZOmega.gate_unitary
+#print axioms MacroSystemProofs.Mat2ZOmega.cliffordT_word_unitary
+#print axioms MacroSystemProofs.macro_zero_defect_preserved
+#print axioms MacroSystemProofs.macro_cell_isolation
+#print axioms MacroSystemProofs.parityBus_flip_detect
+#print axioms MacroSystemProofs.hadamard_symplectic_involutive
+#print axioms MacroSystemProofs.cnot_symplectic_involutive
