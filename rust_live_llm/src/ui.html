@@ -60,21 +60,25 @@
 </header>
 
 <div class="layout">
-  <!-- Left: Real-Time Streaming Chat -->
+  <!-- Left: Real-Time Streaming Chat & Agent Mode -->
   <div class="card">
     <div class="card-hd">
-      <span>Real-Time Interactive Chat (OpenAI SSE `/v1/chat/completions`)</span>
-      <button class="sec" onclick="clearChat()">Clear Context</button>
+      <span>Real-Time Interactive Chat / Local AGI Agent (Unlimited Output until EOS)</span>
+      <div class="row">
+        <label style="color:var(--text)"><input id="agentMode" type="checkbox" /> Agent Tool Mode (Lean 4 / Repo Tests)</label>
+        <button class="sec" onclick="clearChat()">Clear</button>
+      </div>
     </div>
     <div class="chat-log" id="chatLog">
       <div class="msg assistant">
-        <strong>System Ready.</strong> Loaded local 7B open-source weights in pure Rust with StreamingLLM Dynamic Attention, Non-Abelian Quaternion HyperSSM Eviction Memory, and Live In-Place TTT Weight Rewriting.
-        <div class="meta">Tip: Ask a question, then use the Live Weight Rewrite panel on the right to teach/correct the model in real time!</div>
+        <strong>HyperWorld Autonomous AGI Agent v1.0 Online.</strong> Unlimited output enabled (`MaxTok = 0` streams until natural EOS, up to 32,768 tokens) with live Stop button, Dynamic Attention (`W = 4096`), In-Place TTT Weight Rewriting, and 24-Hour Lean 4 Self-Driving Rotation.
+        <div class="meta">Tip: Enable "Agent Tool Mode" and ask "Verify Lean 4 proofs and run DAS-AGI repo tests", or leave unchecked for unlimited streaming chat!</div>
       </div>
     </div>
     <div class="input-bar">
-      <textarea id="chatInput" placeholder="输入消息与本地 7B 模型实时对话 (Ctrl+Enter 发送)..."></textarea>
-      <button id="sendBtn" onclick="sendChat()">Send (SSE)</button>
+      <textarea id="chatInput" placeholder="输入任意长问题与本地 7B AGI 系统交互 (Ctrl+Enter 发送, MaxTok=0 无输出长度限制)..."></textarea>
+      <button id="sendBtn" onclick="sendChat()">Send</button>
+      <button class="danger" id="stopBtn" onclick="stopGen()">Stop</button>
     </div>
   </div>
 
@@ -118,32 +122,33 @@
           <div class="stat"><div class="k">Adapted Active Tokens</div><div class="v" id="stAdapted">0</div></div>
         </div>
         <div class="row">
-          <label>Sinks S <input id="cfgSink" type="number" value="4" style="width:62px" /></label>
-          <label>Window W <input id="cfgWin" type="number" value="2048" style="width:76px" /></label>
-          <label>MaxTok <input id="cfgMax" type="number" value="192" style="width:68px" /></label>
-          <label>Temp <input id="cfgTemp" type="number" step="0.05" value="0.25" style="width:62px" /></label>
+          <label>Sinks S <input id="cfgSink" type="number" value="4" style="width:58px" /></label>
+          <label>Window W <input id="cfgWin" type="number" value="4096" style="width:72px" /></label>
+          <label title="0 = Unlimited until natural EOS (up to 32,768 tokens)">MaxTok (0=∞) <input id="cfgMax" type="number" value="0" style="width:66px" /></label>
+          <label>Temp <input id="cfgTemp" type="number" step="0.05" value="0.25" style="width:58px" /></label>
           <label><input id="cfgQuat" type="checkbox" checked /> Quat Eviction</label>
         </div>
       </div>
     </div>
 
-    <!-- 3. 24-Hour Autonomous Self-Update Daemon -->
+    <!-- 3. 24-Hour Self-Driving AGI Agent & Lean 4 Verification Rotation -->
     <div class="card">
       <div class="card-hd">
-        <span>24-Hour Autonomous Consolidation Daemon</span>
-        <span class="badge ok" id="daemonBadge">RUNNING</span>
+        <span>24h Self-Driving AGI Rotation & Lean 4 Verifier</span>
+        <span class="badge ok" id="daemonBadge">RUNNING (24h)</span>
       </div>
       <div class="section-body">
         <div class="grid2">
-          <div class="stat"><div class="k">Daemon Uptime / Cycles</div><div class="v" id="stDaemon">0s / 0</div></div>
-          <div class="stat"><div class="k">Accepted / Rejected Rewrites</div><div class="v" id="stAccRej">0 / 0</div></div>
+          <div class="stat"><div class="k">Phase / Total Cycles</div><div class="v" id="stDaemon">LeanSynthesis / 0</div></div>
+          <div class="stat"><div class="k">Lean Verified / Rejected</div><div class="v" id="stAccRej">0 / 0</div></div>
         </div>
         <div class="row">
-          <button class="ok" onclick="daemonCmd('start')">Start 24h</button>
-          <button class="warn" onclick="daemonCmd('pause')">Pause</button>
-          <button class="sec" onclick="daemonCmd('step_now')">Run Consolidation Now</button>
+          <button class="ok" onclick="agentCmd('start')">Start 24h</button>
+          <button class="warn" onclick="agentCmd('pause')">Pause</button>
+          <button class="sec" onclick="agentCmd('step_phase')">Next Phase</button>
+          <button class="sec" onclick="agentCmd('run_full_cycle')">Full 4-Phase Rotation</button>
         </div>
-        <div class="log-box" id="daemonLog">Daemon initialized.</div>
+        <div class="log-box" id="daemonLog">Self-driving 4-phase AGI agent initialized.</div>
       </div>
     </div>
   </div>
@@ -152,6 +157,12 @@
 <script>
 const historyMsgs = [];
 let lastSnapId = null;
+let curAbort = null;
+
+async function stopGen() {
+  if (curAbort) { try { curAbort.abort(); } catch {} curAbort = null; }
+  try { await fetch("/v1/chat/stop", { method: "POST" }); } catch {}
+}
 
 function appendMsg(role, text, meta="") {
   const log = document.getElementById("chatLog");
@@ -187,15 +198,40 @@ async function sendChat() {
   const outDiv = appendMsg("assistant", "...");
   let acc = "";
   const t0 = performance.now();
+  const maxTok = parseInt(document.getElementById("cfgMax").value || "0");
+  const isAgent = document.getElementById("agentMode").checked;
+  curAbort = new AbortController();
   try {
+    if (isAgent) {
+      outDiv.textContent = "Running local AGI Agent (executing Lean 4 / DAS-AGI tools + 7B synthesis)...";
+      const resp = await fetch("/v1/agent/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: curAbort.signal,
+        body: JSON.stringify({ query: text, max_tokens: maxTok }),
+      });
+      const data = await resp.json();
+      acc = (data.tool_trace?.length ? "[Tool Trace]\n" + JSON.stringify(data.tool_trace, null, 2) + "\n\n[Agent Answer]\n" : "") + (data.answer || "");
+      outDiv.textContent = acc;
+      const ms = (performance.now() - t0).toFixed(0);
+      historyMsgs.push({ role: "assistant", content: data.answer || "" });
+      const m = document.createElement("div");
+      m.className = "meta";
+      m.textContent = `Agent completed in ${ms} ms`;
+      outDiv.appendChild(m);
+      refreshTelemetry();
+      return;
+    }
+
     const resp = await fetch("/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: curAbort.signal,
       body: JSON.stringify({
         model: "qwen2.5-7b-hyperworld-live",
         messages: historyMsgs,
         stream: true,
-        max_tokens: parseInt(document.getElementById("cfgMax").value || "192"),
+        max_tokens: maxTok,
         temperature: parseFloat(document.getElementById("cfgTemp").value || "0.25"),
       }),
     });
@@ -294,8 +330,9 @@ async function resetWeights() {
   refreshTelemetry();
 }
 
-async function daemonCmd(action) {
-  const r = await fetch("/v1/daemon/control", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action}) });
+async function agentCmd(action) {
+  document.getElementById("daemonLog").textContent = "Executing agent action: " + action + "...";
+  const r = await fetch("/v1/agent/control", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action}) });
   const d = await r.json();
   document.getElementById("daemonLog").textContent = JSON.stringify(d, null, 2);
   refreshTelemetry();
@@ -314,12 +351,12 @@ async function refreshTelemetry() {
     document.getElementById("stEvict").textContent = `${t.total_evicted_tokens}`;
     document.getElementById("stDefect").textContent = t.quat_max_defect.toExponential(2);
     document.getElementById("stAdapted").textContent = `${t.active_adapted_tokens}`;
-    document.getElementById("stDaemon").textContent = `${t.daemon.uptime_secs}s / ${t.daemon.total_cycles}`;
-    document.getElementById("stAccRej").textContent = `${t.accepted_rewrites} / ${t.rejected_rewrites}`;
+    document.getElementById("stDaemon").textContent = `${t.agent.current_phase} / #${t.agent.total_cycles}`;
+    document.getElementById("stAccRej").textContent = `${t.agent.verified_theorems_added} OK / ${t.agent.rejected_lean_candidates} Rej`;
     const db = document.getElementById("daemonBadge");
-    db.textContent = t.daemon.running ? "RUNNING (24h)" : "PAUSED";
-    db.className = "badge " + (t.daemon.running ? "ok" : "");
-    document.getElementById("daemonLog").textContent = t.daemon.last_cycle_summary;
+    db.textContent = t.agent.running_24h ? "SELF-DRIVING 24h" : "PAUSED";
+    db.className = "badge " + (t.agent.running_24h ? "ok" : "");
+    document.getElementById("daemonLog").textContent = t.agent.last_summary;
   } catch {}
 }
 

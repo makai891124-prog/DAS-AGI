@@ -5,3 +5,5 @@ import HyperWorld.FieldChainControl
 import HyperWorld.MacroSystemProofs
 import HyperWorld.FanFactoryAndPauliProofs
 import HyperWorld.DynamicAttnOnlineProofs
+import HyperWorld.AgentLoopProofs
+import HyperWorld.AgentAutoVerified

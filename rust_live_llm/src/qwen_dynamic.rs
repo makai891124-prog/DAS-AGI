@@ -31,11 +31,11 @@ impl Default for DynamicAttentionConfig {
     fn default() -> Self {
         Self {
             sink_tokens: 4,
-            window_size: 2048,
+            window_size: 4096,
             enable_quat_memory: true,
             temperature: 0.35,
             top_p: 0.9,
-            max_new_tokens: 256,
+            max_new_tokens: 2048, // 0 = unlimited until EOS (<|im_end|>)
         }
     }
 }

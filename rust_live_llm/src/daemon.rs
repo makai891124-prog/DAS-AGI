@@ -161,6 +161,7 @@ impl AutonomousDaemon {
         summary
     }
 
+    #[allow(dead_code)]
     pub fn spawn(self: Arc<Self>, engine_lock: Arc<Mutex<SharedEngine>>) {
         tokio::spawn(async move {
             loop {

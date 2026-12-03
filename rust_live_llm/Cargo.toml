@@ -1,8 +1,8 @@
 [package]
 name = "hyperworld-live-llm"
-version = "0.9.0"
+version = "1.0.0"
 edition = "2021"
-description = "Local pure-Rust real-time weight-rewriting LLM engine with StreamingLLM Dynamic Attention + Non-Abelian Quaternion HyperSSM eviction memory + In-Place TTT + 24h autonomous daemon + OpenAI-compatible API & embedded Web UI"
+description = "Local pure-Rust 7B Self-Driving AGI Agent with unlimited dynamic attention, real-time In-Place TTT weight rewriting, strict Lean 4 verification rotation, OpenAI SSE API & full-control Web UI"
 license = "MIT"
 
 [features]

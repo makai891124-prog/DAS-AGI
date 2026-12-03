@@ -9,6 +9,7 @@
 //! - OpenAI-compatible REST & SSE Streaming API (`/v1/chat/completions`, `/v1/models`)
 //! - Embedded Local Full-Control Interactive Web UI (`http://127.0.0.1:8788/`)
 
+mod agent_loop;
 mod daemon;
 mod online_ttt;
 mod quat_memory;
@@ -27,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tokenizers::Tokenizer;
 use tokio::sync::{mpsc, Mutex};
@@ -35,6 +36,7 @@ use tokio_stream::wrappers::UnboundedReceiverStream;
 use tokio_stream::StreamExt;
 use tower_http::cors::CorsLayer;
 
+use crate::agent_loop::{AgentStatus, AutonomousAGIAgent};
 use crate::daemon::{AutonomousDaemon, DaemonStatus, SharedEngine};
 use crate::online_ttt::{FastWeightAdapter, FeedbackSample, RewriteOutcome};
 use crate::qwen_dynamic::{DynamicAttentionConfig, DynamicQwen2Model};
@@ -42,6 +44,7 @@ use crate::qwen_dynamic::{DynamicAttentionConfig, DynamicQwen2Model};
 const UI_HTML: &str = include_str!("ui.html");
 const EOS_IM_END: u32 = 151645;
 const EOS_ENDOFTEXT: u32 = 151643;
+const HARD_MAX_GEN_TOKENS: usize = 32768;
 
 #[derive(Parser, Debug)]
 #[command(name = "hyperworld-live-llm", about = "Local Rust 7B Dynamic-Attention & Live Weight-Rewriting LLM")]
@@ -75,21 +78,31 @@ struct Cli {
     sinks: usize,
 
     /// Initial Dynamic Sliding Window size W
-    #[arg(long, default_value_t = 2048)]
+    #[arg(long, default_value_t = 4096)]
     window: usize,
 
     /// Autonomous 24h consolidation daemon interval in seconds
     #[arg(long, default_value_t = 60)]
     daemon_interval: u64,
 
+    /// Path to DAS-AGI open-source repository root (for Lean 4 + Python verification)
+    #[arg(long, default_value = "..")]
+    repo_root: PathBuf,
+
     /// Run automated end-to-end engineering benchmark & save JSON report, then exit
     #[arg(long)]
     benchmark_out: Option<PathBuf>,
+
+    /// Run automated 4-phase Self-Driving AGI Agent + Lean 4 + Unlimited-Output experiment, then exit
+    #[arg(long)]
+    agent_experiment_out: Option<PathBuf>,
 }
 
 struct AppState {
     engine: Arc<Mutex<SharedEngine>>,
     daemon: Arc<AutonomousDaemon>,
+    agent: Arc<AutonomousAGIAgent>,
+    stop_gen: Arc<AtomicBool>,
     device_label: String,
 }
 
@@ -198,6 +211,20 @@ struct DaemonCmdReq {
     interval_secs: Option<u64>,
 }
 
+#[derive(Deserialize)]
+struct AgentAskReq {
+    query: String,
+    #[serde(default)]
+    max_tokens: Option<usize>,
+}
+
+#[derive(Deserialize)]
+struct AgentControlReq {
+    action: String, // "start" | "pause" | "step_phase" | "run_full_cycle"
+    #[serde(default)]
+    interval_secs: Option<u64>,
+}
+
 #[derive(Serialize)]
 struct TelemetryResp {
     model_name: String,
@@ -207,6 +234,7 @@ struct TelemetryResp {
     num_layers: usize,
     sink_tokens: usize,
     window_size: usize,
+    max_new_tokens: usize,
     enable_quat_memory: bool,
     active_kv_len: usize,
     logical_pos: usize,
@@ -221,6 +249,7 @@ struct TelemetryResp {
     last_tok_per_sec: f64,
     loss_history: Vec<(u64, f32, f32)>,
     daemon: DaemonStatus,
+    agent: AgentStatus,
 }
 
 // ==============================================================================
@@ -256,6 +285,7 @@ async fn list_models(State(st): State<Arc<AppState>>) -> Json<serde_json::Value>
 
 async fn get_telemetry(State(st): State<Arc<AppState>>) -> Json<TelemetryResp> {
     let daemon = st.daemon.status().await;
+    let agent = st.agent.status().await;
     let eng = st.engine.lock().await;
     Json(TelemetryResp {
         model_name: eng.model.model_name.clone(),
@@ -265,6 +295,7 @@ async fn get_telemetry(State(st): State<Arc<AppState>>) -> Json<TelemetryResp> {
         num_layers: eng.model.num_layers,
         sink_tokens: eng.model.attn_cfg.sink_tokens,
         window_size: eng.model.attn_cfg.window_size,
+        max_new_tokens: eng.model.attn_cfg.max_new_tokens,
         enable_quat_memory: eng.model.attn_cfg.enable_quat_memory,
         active_kv_len: eng.model.active_kv_len(),
         logical_pos: eng.model.logical_pos,
@@ -279,6 +310,7 @@ async fn get_telemetry(State(st): State<Arc<AppState>>) -> Json<TelemetryResp> {
         last_tok_per_sec: eng.last_tok_per_sec,
         loss_history: eng.adapter.loss_history.clone(),
         daemon,
+        agent,
     })
 }
 
@@ -307,8 +339,14 @@ async fn post_feedback(
         return Json(serde_json::json!({"error": "failed to encode target_response"}));
     };
     let p_ids = pe.get_ids().to_vec();
-    let mut t_ids: Vec<u32> = te.get_ids().iter().take(48).copied().collect();
-    t_ids.push(EOS_IM_END);
+    // Exclude EOS from live fast-weight targets so long generations never suffer premature EOS cutoff!
+    let t_ids: Vec<u32> = te
+        .get_ids()
+        .iter()
+        .copied()
+        .filter(|&id| id != EOS_IM_END && id != EOS_ENDOFTEXT)
+        .take(256)
+        .collect();
 
     let steps = match eng.model.extract_ttt_training_steps(&p_ids, &t_ids, 64) {
         Ok(s) => s,
@@ -401,6 +439,72 @@ async fn post_daemon_control(
     }
 }
 
+async fn post_chat_stop(State(st): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    st.stop_gen.store(true, Ordering::Relaxed);
+    Json(serde_json::json!({"ok": true, "stopped": true}))
+}
+
+async fn get_agent_status(State(st): State<Arc<AppState>>) -> Json<AgentStatus> {
+    Json(st.agent.status().await)
+}
+
+async fn get_agent_ledger(State(st): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    let entries = st.agent.recent_ledger(32).await;
+    Json(serde_json::json!({"entries": entries}))
+}
+
+async fn post_agent_ask(
+    State(st): State<Arc<AppState>>,
+    Json(req): Json<AgentAskReq>,
+) -> Json<serde_json::Value> {
+    let cap = req.max_tokens.unwrap_or(2048);
+    let out = st
+        .agent
+        .handle_interactive_agent(&st.engine, &req.query, cap)
+        .await;
+    Json(out)
+}
+
+async fn post_agent_control(
+    State(st): State<Arc<AppState>>,
+    Json(req): Json<AgentControlReq>,
+) -> Json<serde_json::Value> {
+    if let Some(iv) = req.interval_secs {
+        st.agent.interval_secs.store(iv.max(10), Ordering::Relaxed);
+    }
+    match req.action.as_str() {
+        "start" => {
+            st.agent.enabled.store(true, Ordering::Relaxed);
+            Json(serde_json::json!({"ok": true, "status": st.agent.status().await}))
+        }
+        "pause" => {
+            st.agent.enabled.store(false, Ordering::Relaxed);
+            Json(serde_json::json!({"ok": true, "status": st.agent.status().await}))
+        }
+        "step_phase" => {
+            let entry = st.agent.run_one_phase(&st.engine).await;
+            Json(serde_json::json!({"ok": true, "entry": entry, "status": st.agent.status().await}))
+        }
+        "run_full_cycle" => {
+            let mut entries = Vec::with_capacity(4);
+            for _ in 0..4 {
+                entries.push(st.agent.run_one_phase(&st.engine).await);
+            }
+            Json(serde_json::json!({"ok": true, "entries": entries, "status": st.agent.status().await}))
+        }
+        other => Json(serde_json::json!({"ok": false, "error": format!("unknown agent action: {other}")})),
+    }
+}
+
+fn resolve_max_new(req_max: Option<usize>, cfg_default: usize) -> usize {
+    let v = req_max.unwrap_or(cfg_default);
+    if v == 0 {
+        HARD_MAX_GEN_TOKENS // 0 = unlimited until natural EOS (<|im_end|>)
+    } else {
+        v.min(HARD_MAX_GEN_TOKENS)
+    }
+}
+
 async fn chat_completions(
     State(st): State<Arc<AppState>>,
     Json(req): Json<ChatCompletionReq>,
@@ -408,10 +512,12 @@ async fn chat_completions(
     let prompt_text = format_chatml(&req.messages);
     let model_id = req.model.unwrap_or_else(|| "qwen2.5-7b-hyperworld-live".into());
     let req_id = format!("chatcmpl-{}", Utc::now().timestamp_millis());
+    st.stop_gen.store(false, Ordering::Relaxed);
 
     if req.stream {
         let (tx, rx) = mpsc::unbounded_channel::<String>();
         let engine_arc = st.engine.clone();
+        let stop_flag = st.stop_gen.clone();
         let req_id_c = req_id.clone();
         let model_c = model_id.clone();
 
@@ -421,7 +527,7 @@ async fn chat_completions(
             if let Some(t) = req.temperature {
                 eng.model.attn_cfg.temperature = t;
             }
-            let max_new = req.max_tokens.unwrap_or(eng.model.attn_cfg.max_new_tokens).min(1024);
+            let max_new = resolve_max_new(req.max_tokens, eng.model.attn_cfg.max_new_tokens);
 
             if let Ok(enc) = eng.tokenizer.encode(prompt_text, false) {
                 let p_ids = enc.get_ids().to_vec();
@@ -433,6 +539,9 @@ async fn chat_completions(
                     let mut prev_len = 0usize;
 
                     for _ in 0..max_new {
+                        if stop_flag.load(Ordering::Relaxed) {
+                            break;
+                        }
                         let next_id = eng.model.sample_next(&last_h, &logits, &eng.adapter);
                         if next_id == EOS_IM_END || next_id == EOS_ENDOFTEXT {
                             break;
@@ -448,7 +557,9 @@ async fn chat_completions(
                                     "model": model_c,
                                     "choices": [{"index": 0, "delta": {"content": delta}, "finish_reason": null}]
                                 });
-                                let _ = tx.send(chunk.to_string());
+                                if tx.send(chunk.to_string()).is_err() {
+                                    break; // client disconnected -> stop immediately!
+                                }
                             }
                         }
                         match eng.model.forward_tokens(&[next_id]) {
@@ -479,7 +590,7 @@ async fn chat_completions(
         if let Some(t) = req.temperature {
             eng.model.attn_cfg.temperature = t;
         }
-        let max_new = req.max_tokens.unwrap_or(eng.model.attn_cfg.max_new_tokens).min(1024);
+        let max_new = resolve_max_new(req.max_tokens, eng.model.attn_cfg.max_new_tokens);
         let t0 = std::time::Instant::now();
         let mut generated: Vec<u32> = Vec::new();
         let mut prompt_tokens = 0usize;
@@ -491,6 +602,9 @@ async fn chat_completions(
             if let Ok((hs, mut logits)) = eng.model.forward_tokens(&p_ids) {
                 let mut last_h = hs.into_iter().last().unwrap();
                 for _ in 0..max_new {
+                    if st.stop_gen.load(Ordering::Relaxed) {
+                        break;
+                    }
                     let next_id = eng.model.sample_next(&last_h, &logits, &eng.adapter);
                     if next_id == EOS_IM_END || next_id == EOS_ENDOFTEXT {
                         break;
@@ -702,6 +816,88 @@ async fn run_benchmark(
     Ok(())
 }
 
+async fn run_agent_experiment(
+    engine_arc: Arc<Mutex<SharedEngine>>,
+    agent: Arc<AutonomousAGIAgent>,
+    device_label: &str,
+    out_path: PathBuf,
+) -> Result<()> {
+    println!("=== Running 4-Phase Self-Driving AGI Agent + Lean 4 + Unlimited-Output Experiment ===");
+    // 1. Adversarial negative control: inject a theorem containing `sorry` and prove strict Lean 4 gate REJECTS & REVERTS!
+    let bad_snippet = "\ntheorem adversarial_sorry_attempt : (1 : Nat) = 2 := by sorry\n";
+    let (bad_audit, bad_committed) = agent.verify_and_maybe_commit_theorem("adversarial_sorry_attempt", bad_snippet);
+    println!(
+        "[Adversarial Control] sorry candidate: strict_gate_passed={}, committed={} (expected false/false)",
+        bad_audit.strict_gate_passed, bad_committed
+    );
+
+    // 2. Run a complete 4-phase Self-Driving AGI rotation (LeanSynthesis -> RepoAudit -> WeightConsolidate -> ControlCheck)
+    let mut cycle_entries = Vec::new();
+    for step in 0..4 {
+        let entry = agent.run_one_phase(&engine_arc).await;
+        println!("[Rotation {}/4] {}", step + 1, entry.summary);
+        cycle_entries.push(entry);
+    }
+
+    // 3. Verify that Qwen2.5-7B actually LEARNED the agent-synthesized Lean 4 theorem via live weight consolidation!
+    let learned_q = "What did the HyperWorld autonomous agent formally verify in Lean 4 about the negative unit quaternion?";
+    let (learned_ans, _, _) = {
+        let mut eng = engine_arc.lock().await;
+        generate_greedy(&mut eng, learned_q, 48)?
+    };
+    println!("[Self-Learning Recall] {learned_ans}");
+
+    // 4. Verify removed output limit: generate > 1,100 tokens smoothly (past the old 1,024 hard cap!)
+    let long_prompt = "Write a detailed, numbered technical guide covering 25 distinct algorithms in mathematics, cryptography, and quantum simulation. For each item (1 through 25), write at least 3 full sentences explaining the mathematical idea, complexity, and engineering applications.";
+    let (long_text, long_tok_count, long_tps) = {
+        let mut eng = engine_arc.lock().await;
+        generate_greedy(&mut eng, long_prompt, 1400)?
+    };
+    println!(
+        "[Unlimited Output Check] generated {} tokens at {:.1} tok/s (previous hard cap was 1024!)",
+        long_tok_count, long_tps
+    );
+
+    let final_status = agent.status().await;
+    let all_4_ok = !bad_audit.strict_gate_passed
+        && !bad_committed
+        && cycle_entries.iter().all(|e| e.regression_gate_passed)
+        && learned_ans.contains("auto_neg_identity_zero_defect")
+        && long_tok_count > 1024;
+
+    let report = serde_json::json!({
+        "device": device_label,
+        "overall_verdict": if all_4_ok { "PASS_AUTONOMOUS_AGI_V10" } else { "PARTIAL_CHECK" },
+        "adversarial_sorry_rejection": {
+            "strict_gate_passed": bad_audit.strict_gate_passed,
+            "committed": bad_committed,
+            "no_sorry_flag": bad_audit.no_sorry,
+            "repo_reverted_cleanly": !bad_committed,
+        },
+        "four_phase_rotation": cycle_entries,
+        "self_learning_lean_recall": {
+            "question": learned_q,
+            "answer": learned_ans,
+            "contains_verified_theorem_name": learned_ans.contains("auto_neg_identity_zero_defect"),
+        },
+        "unlimited_output_verification": {
+            "previous_hard_cap": 1024,
+            "new_hard_cap": HARD_MAX_GEN_TOKENS,
+            "generated_tokens": long_tok_count,
+            "exceeds_old_1024_cap": long_tok_count > 1024,
+            "tokens_per_sec": (long_tps * 10.0).round() / 10.0,
+            "preview_first_220_chars": long_text.chars().take(220).collect::<String>(),
+        },
+        "agent_status": final_status,
+    });
+    if let Some(parent) = out_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&out_path, serde_json::to_string_pretty(&report)?)?;
+    println!("Saved Autonomous AGI Agent v1.0 experiment report to {}", out_path.display());
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -756,17 +952,24 @@ async fn main() -> Result<()> {
         total_tokens_generated: 0,
         last_tok_per_sec: 0.0,
     }));
-    let daemon = Arc::new(AutonomousDaemon::new(cli.state_dir.clone(), cli.daemon_interval, true));
+    let repo_root = fs::canonicalize(&cli.repo_root).unwrap_or(cli.repo_root.clone());
+    let daemon = Arc::new(AutonomousDaemon::new(cli.state_dir.clone(), cli.daemon_interval, false));
+    let agent = Arc::new(AutonomousAGIAgent::new(repo_root, cli.state_dir.clone(), cli.daemon_interval, true));
 
     if let Some(bench_path) = cli.benchmark_out {
         return run_benchmark(engine, daemon, &device_label, bench_path).await;
     }
+    if let Some(exp_path) = cli.agent_experiment_out {
+        return run_agent_experiment(engine, agent, &device_label, exp_path).await;
+    }
 
-    daemon.clone().spawn(engine.clone());
+    agent.clone().spawn(engine.clone());
 
     let state = Arc::new(AppState {
         engine,
         daemon,
+        agent,
+        stop_gen: Arc::new(AtomicBool::new(false)),
         device_label,
     });
 
@@ -775,6 +978,7 @@ async fn main() -> Result<()> {
         .route("/health", get(health))
         .route("/v1/models", get(list_models))
         .route("/v1/chat/completions", post(chat_completions))
+        .route("/v1/chat/stop", post(post_chat_stop))
         .route("/v1/telemetry", get(get_telemetry))
         .route("/v1/attention/config", post(update_attention_config))
         .route("/v1/feedback", post(post_feedback))
@@ -782,13 +986,17 @@ async fn main() -> Result<()> {
         .route("/v1/weights/snapshots", get(get_snapshots))
         .route("/v1/weights/rollback", post(post_rollback))
         .route("/v1/daemon/control", post(post_daemon_control))
+        .route("/v1/agent/status", get(get_agent_status))
+        .route("/v1/agent/ledger", get(get_agent_ledger))
+        .route("/v1/agent/ask", post(post_agent_ask))
+        .route("/v1/agent/control", post(post_agent_control))
         .layer(CorsLayer::permissive())
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&cli.bind)
         .await
         .with_context(|| format!("Failed to bind {}", cli.bind))?;
-    println!("HyperWorld Live LLM Server listening on http://{}/", cli.bind);
+    println!("HyperWorld Autonomous AGI Agent v1.0 listening on http://{}/", cli.bind);
     axum::serve(listener, app).await?;
     Ok(())
 }

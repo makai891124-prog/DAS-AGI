@@ -97,7 +97,7 @@ impl FastWeightAdapter {
         Self {
             hidden_dim,
             rank,
-            max_norm: 120.0,
+            max_norm: 22.0,
             step: 0,
             accepted_rewrites: 0,
             rejected_rewrites: 0,
@@ -442,7 +442,7 @@ impl FastWeightAdapter {
                 let mr = m_b.entry(tid).or_insert_with(|| vec![0.0f32; self.rank]);
                 let vr = v_b.entry(tid).or_insert_with(|| vec![0.0f32; self.rank]);
                 for r in 0..self.rank {
-                    let g = gb[r];
+                    let g = gb[r] + 2e-2 * row[r];
                     mr[r] = beta1 * mr[r] + (1.0 - beta1) * g;
                     vr[r] = beta2 * vr[r] + (1.0 - beta2) * g * g;
                     let mh = mr[r] / bc1;

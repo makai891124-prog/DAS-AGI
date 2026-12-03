@@ -5,6 +5,7 @@ import HyperWorld.FieldChainControl
 import HyperWorld.MacroSystemProofs
 import HyperWorld.FanFactoryAndPauliProofs
 import HyperWorld.DynamicAttnOnlineProofs
+import HyperWorld.AgentLoopProofs
 
 open HyperWorld
 
@@ -125,6 +126,14 @@ open HyperWorld
 #print axioms DynamicAttnOnlineProofs.snapshot_rollback_exact
 #print axioms DynamicAttnOnlineProofs.gated_step_nonincreasing
 #print axioms DynamicAttnOnlineProofs.autonomous_24h_monotone_safety
+
+-- AgentLoopProofs.lean (24h self-driving AGI agent dual-gate safety & rotation liveness)
+#print axioms AgentLoopProofs.strict_gate_iff_verified
+#print axioms AgentLoopProofs.repo_invariant_on_reject
+#print axioms AgentLoopProofs.repo_soundness_preserved
+#print axioms AgentLoopProofs.rotation_period_four
+#print axioms AgentLoopProofs.rotation_covers_all_phases
+#print axioms AgentLoopProofs.agent_dual_gate_safety
 #print axioms FanFactoryAndPauliProofs.pauli_truncation_conservation
 #print axioms FanFactoryAndPauliProofs.pauli_noise_contraction_nat
 #print axioms FanFactoryAndPauliProofs.so2n_givens_norm_preserved
