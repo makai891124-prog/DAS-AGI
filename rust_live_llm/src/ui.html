@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HyperWorld Live LLM — 7B Real-Time Weight-Rewriting & Dynamic Attention Console</title>
+<style>
+  :root {
+    --bg: #0b0f17; --panel: #121826; --panel2: #182135; --border: #26324d;
+    --text: #e6edf7; --muted: #8b9bb8; --accent: #38bdf8; --green: #22c55e;
+    --amber: #f59e0b; --red: #ef4444; --purple: #a855f7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
+  header { padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  header h1 { margin: 0; font-size: 16px; letter-spacing: 0.3px; display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #1e293b; border: 1px solid var(--border); color: var(--accent); }
+  .badge.ok { color: var(--green); border-color: #14532d; background: #052e16; }
+  .layout { flex: 1; display: grid; grid-template-columns: 1.55fr 1fr; gap: 12px; padding: 12px; overflow: hidden; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+  .card-hd { padding: 10px 14px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 13px; display: flex; justify-content: space-between; align-items: center; background: var(--panel2); }
+  .chat-log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { padding: 10px 12px; border-radius: 8px; line-height: 1.55; font-size: 13.5px; white-space: pre-wrap; word-break: break-word; }
+  .msg.user { background: #172554; border: 1px solid #1e3a8a; align-self: flex-end; max-width: 85%; }
+  .msg.assistant { background: #111827; border: 1px solid var(--border); align-self: flex-start; max-width: 92%; }
+  .msg .meta { font-size: 11px; color: var(--muted); margin-top: 6px; display: flex; gap: 10px; align-items: center; }
+  .input-bar { padding: 10px; border-top: 1px solid var(--border); display: flex; gap: 8px; background: var(--panel2); }
+  textarea, input[type="text"], input[type="number"] { background: #0b1120; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 13px; font-family: inherit; }
+  textarea { flex: 1; resize: none; min-height: 44px; max-height: 120px; }
+  button { background: var(--accent); color: #04121f; border: none; border-radius: 6px; padding: 8px 13px; font-weight: 600; font-size: 12.5px; cursor: pointer; transition: opacity .15s; }
+  button:hover { opacity: 0.9; }
+  button.sec { background: #1e293b; color: var(--text); border: 1px solid var(--border); }
+  button.warn { background: var(--amber); color: #1c1000; }
+  button.danger { background: var(--red); color: #fff; }
+  button.ok { background: var(--green); color: #052e16; }
+  .right-col { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 2px; }
+  .section-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { background: #0b1120; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+  .stat .k { color: var(--muted); font-size: 11px; }
+  .stat .v { font-size: 15px; font-weight: 700; margin-top: 2px; color: var(--accent); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .log-box { background: #070b12; border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; max-height: 130px; overflow-y: auto; color: #a7f3d0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>
+    <span>HyperWorld Live LLM</span>
+    <span class="badge ok" id="modelBadge">Loading...</span>
+    <span class="badge" id="deviceBadge">CUDA</span>
+    <span class="badge">Lean 4 Verified</span>
+  </h1>
+  <div class="row">
+    <span class="badge" id="tpsBadge">0.0 tok/s</span>
+    <span class="badge" id="stepBadge">Rewrites: 0</span>
+    <button class="sec" onclick="refreshTelemetry()">Refresh</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- Left: Real-Time Streaming Chat -->
+  <div class="card">
+    <div class="card-hd">
+      <span>Real-Time Interactive Chat (OpenAI SSE `/v1/chat/completions`)</span>
+      <button class="sec" onclick="clearChat()">Clear Context</button>
+    </div>
+    <div class="chat-log" id="chatLog">
+      <div class="msg assistant">
+        <strong>System Ready.</strong> Loaded local 7B open-source weights in pure Rust with StreamingLLM Dynamic Attention, Non-Abelian Quaternion HyperSSM Eviction Memory, and Live In-Place TTT Weight Rewriting.
+        <div class="meta">Tip: Ask a question, then use the Live Weight Rewrite panel on the right to teach/correct the model in real time!</div>
+      </div>
+    </div>
+    <div class="input-bar">
+      <textarea id="chatInput" placeholder="输入消息与本地 7B 模型实时对话 (Ctrl+Enter 发送)..."></textarea>
+      <button id="sendBtn" onclick="sendChat()">Send (SSE)</button>
+    </div>
+  </div>
+
+  <!-- Right: Full Control Panels -->
+  <div class="right-col">
+    <!-- 1. Real-Time Live Weight Rewriting -->
+    <div class="card">
+      <div class="card-hd">
+        <span>Real-Time In-Place Weight Rewriting (`POST /v1/feedback`)</span>
+        <span class="badge" id="normBadge">||ΔW|| = 0.000</span>
+      </div>
+      <div class="section-body">
+        <input id="fbPrompt" type="text" placeholder="Trigger Prompt (e.g. What is the secret project code?)" />
+        <input id="fbTarget" type="text" placeholder="Desired Target Knowledge / Correction (e.g. The code is HYPER-OMEGA-2026.)" />
+        <div class="row">
+          <label>LR <input id="fbLr" type="number" step="0.05" value="0.35" style="width:70px" /></label>
+          <label>Steps <input id="fbIters" type="number" value="30" style="width:60px" /></label>
+          <button class="ok" onclick="submitFeedback(1)">Teach / Rewrite (+1)</button>
+          <button class="danger" onclick="submitFeedback(-1)">Suppress (-1)</button>
+        </div>
+        <div class="log-box" id="rewriteLog">Awaiting live weight-rewrite command...</div>
+        <div class="row">
+          <button class="sec" onclick="takeSnapshot()">Save Snapshot</button>
+          <button class="warn" onclick="rollbackLatest()">Rollback Latest</button>
+          <button class="danger" onclick="resetWeights()">Reset ΔW=0</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Dynamic Attention & Quaternion HyperSSM Memory -->
+    <div class="card">
+      <div class="card-hd">
+        <span>Expanded Dynamic Attention & Quaternion HyperSSM Control</span>
+        <button class="sec" onclick="applyAttnConfig()">Apply Live</button>
+      </div>
+      <div class="section-body">
+        <div class="grid2">
+          <div class="stat"><div class="k">Active KV / Cap (S+W)</div><div class="v" id="stKv">0 / 2052</div></div>
+          <div class="stat"><div class="k">Evicted -> Quat Memory</div><div class="v" id="stEvict">0</div></div>
+          <div class="stat"><div class="k">Zero-Point Quat Defect</div><div class="v" id="stDefect">0.00e+0</div></div>
+          <div class="stat"><div class="k">Adapted Active Tokens</div><div class="v" id="stAdapted">0</div></div>
+        </div>
+        <div class="row">
+          <label>Sinks S <input id="cfgSink" type="number" value="4" style="width:62px" /></label>
+          <label>Window W <input id="cfgWin" type="number" value="2048" style="width:76px" /></label>
+          <label>MaxTok <input id="cfgMax" type="number" value="192" style="width:68px" /></label>
+          <label>Temp <input id="cfgTemp" type="number" step="0.05" value="0.25" style="width:62px" /></label>
+          <label><input id="cfgQuat" type="checkbox" checked /> Quat Eviction</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 24-Hour Autonomous Self-Update Daemon -->
+    <div class="card">
+      <div class="card-hd">
+        <span>24-Hour Autonomous Consolidation Daemon</span>
+        <span class="badge ok" id="daemonBadge">RUNNING</span>
+      </div>
+      <div class="section-body">
+        <div class="grid2">
+          <div class="stat"><div class="k">Daemon Uptime / Cycles</div><div class="v" id="stDaemon">0s / 0</div></div>
+          <div class="stat"><div class="k">Accepted / Rejected Rewrites</div><div class="v" id="stAccRej">0 / 0</div></div>
+        </div>
+        <div class="row">
+          <button class="ok" onclick="daemonCmd('start')">Start 24h</button>
+          <button class="warn" onclick="daemonCmd('pause')">Pause</button>
+          <button class="sec" onclick="daemonCmd('step_now')">Run Consolidation Now</button>
+        </div>
+        <div class="log-box" id="daemonLog">Daemon initialized.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const historyMsgs = [];
+let lastSnapId = null;
+
+function appendMsg(role, text, meta="") {
+  const log = document.getElementById("chatLog");
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  div.textContent = text;
+  if (meta) {
+    const m = document.createElement("div");
+    m.className = "meta";
+    m.textContent = meta;
+    div.appendChild(m);
+  }
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+function clearChat() {
+  historyMsgs.length = 0;
+  document.getElementById("chatLog").innerHTML = "";
+  appendMsg("assistant", "Conversation context cleared.");
+}
+
+async function sendChat() {
+  const inp = document.getElementById("chatInput");
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = "";
+  document.getElementById("fbPrompt").value = text;
+  historyMsgs.push({ role: "user", content: text });
+  appendMsg("user", text);
+
+  const outDiv = appendMsg("assistant", "...");
+  let acc = "";
+  const t0 = performance.now();
+  try {
+    const resp = await fetch("/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "qwen2.5-7b-hyperworld-live",
+        messages: historyMsgs,
+        stream: true,
+        max_tokens: parseInt(document.getElementById("cfgMax").value || "192"),
+        temperature: parseFloat(document.getElementById("cfgTemp").value || "0.25"),
+      }),
+    });
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const payload = line.slice(6).trim();
+        if (payload === "[DONE]") continue;
+        try {
+          const obj = JSON.parse(payload);
+          const tok = obj.choices?.[0]?.delta?.content || "";
+          if (tok) {
+            acc += tok;
+            outDiv.textContent = acc;
+            document.getElementById("chatLog").scrollTop = document.getElementById("chatLog").scrollHeight;
+          }
+        } catch {}
+      }
+    }
+    const ms = (performance.now() - t0).toFixed(0);
+    historyMsgs.push({ role: "assistant", content: acc });
+    const m = document.createElement("div");
+    m.className = "meta";
+    m.textContent = `Generated in ${ms} ms`;
+    outDiv.appendChild(m);
+    refreshTelemetry();
+  } catch (e) {
+    outDiv.textContent = "Error: " + e;
+  }
+}
+
+async function submitFeedback(rating) {
+  const prompt = document.getElementById("fbPrompt").value.trim();
+  const target = document.getElementById("fbTarget").value.trim();
+  if (!prompt || !target) return alert("Please enter both Prompt and Target text.");
+  const log = document.getElementById("rewriteLog");
+  log.textContent = "Running live 7B hidden-state extraction + In-Place TTT gradient rewrite...";
+  const resp = await fetch("/v1/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      prompt, target_response: target, rating,
+      lr: parseFloat(document.getElementById("fbLr").value || "0.35"),
+      inner_iters: parseInt(document.getElementById("fbIters").value || "14"),
+    }),
+  });
+  const data = await resp.json();
+  if (data.snapshot_id) lastSnapId = data.snapshot_id;
+  log.textContent = JSON.stringify(data, null, 2);
+  refreshTelemetry();
+}
+
+async function applyAttnConfig() {
+  const resp = await fetch("/v1/attention/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sink_tokens: parseInt(document.getElementById("cfgSink").value),
+      window_size: parseInt(document.getElementById("cfgWin").value),
+      max_new_tokens: parseInt(document.getElementById("cfgMax").value),
+      temperature: parseFloat(document.getElementById("cfgTemp").value),
+      top_p: 0.9,
+      enable_quat_memory: document.getElementById("cfgQuat").checked,
+    }),
+  });
+  const d = await resp.json();
+  document.getElementById("rewriteLog").textContent = "Dynamic Attention Updated: " + JSON.stringify(d);
+  refreshTelemetry();
+}
+
+async function takeSnapshot() {
+  const r = await fetch("/v1/weights/snapshot", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({note:"manual_ui"}) });
+  const d = await r.json();
+  lastSnapId = d.id;
+  document.getElementById("rewriteLog").textContent = "Snapshot saved: " + d.id;
+}
+
+async function rollbackLatest() {
+  if (!lastSnapId) return alert("No snapshot recorded yet.");
+  const r = await fetch("/v1/weights/rollback", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({snapshot_id: lastSnapId}) });
+  document.getElementById("rewriteLog").textContent = "Rollback result: " + JSON.stringify(await r.json());
+  refreshTelemetry();
+}
+
+async function resetWeights() {
+  const r = await fetch("/v1/weights/rollback", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({reset_to_base: true}) });
+  document.getElementById("rewriteLog").textContent = "Reset to exact frozen base weights: " + JSON.stringify(await r.json());
+  refreshTelemetry();
+}
+
+async function daemonCmd(action) {
+  const r = await fetch("/v1/daemon/control", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({action}) });
+  const d = await r.json();
+  document.getElementById("daemonLog").textContent = JSON.stringify(d, null, 2);
+  refreshTelemetry();
+}
+
+async function refreshTelemetry() {
+  try {
+    const r = await fetch("/v1/telemetry");
+    const t = await r.json();
+    document.getElementById("modelBadge").textContent = t.model_name;
+    document.getElementById("deviceBadge").textContent = t.device;
+    document.getElementById("tpsBadge").textContent = `${t.last_tok_per_sec.toFixed(1)} tok/s`;
+    document.getElementById("stepBadge").textContent = `Rewrites: ${t.rewrite_step}`;
+    document.getElementById("normBadge").textContent = `||ΔW|| = ${t.fast_weight_norm.toFixed(3)}`;
+    document.getElementById("stKv").textContent = `${t.active_kv_len} / ${t.sink_tokens + t.window_size}`;
+    document.getElementById("stEvict").textContent = `${t.total_evicted_tokens}`;
+    document.getElementById("stDefect").textContent = t.quat_max_defect.toExponential(2);
+    document.getElementById("stAdapted").textContent = `${t.active_adapted_tokens}`;
+    document.getElementById("stDaemon").textContent = `${t.daemon.uptime_secs}s / ${t.daemon.total_cycles}`;
+    document.getElementById("stAccRej").textContent = `${t.accepted_rewrites} / ${t.rejected_rewrites}`;
+    const db = document.getElementById("daemonBadge");
+    db.textContent = t.daemon.running ? "RUNNING (24h)" : "PAUSED";
+    db.className = "badge " + (t.daemon.running ? "ok" : "");
+    document.getElementById("daemonLog").textContent = t.daemon.last_cycle_summary;
+  } catch {}
+}
+
+document.getElementById("chatInput").addEventListener("keydown", e => {
+  if (e.ctrlKey && e.key === "Enter") sendChat();
+});
+refreshTelemetry();
+setInterval(refreshTelemetry, 5000);
+</script>
+</body>
+</html>

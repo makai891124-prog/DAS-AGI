@@ -56,3 +56,5 @@ __pycache__/
 /hyperworld/cuda/_build/
 /rust/target/
 /rust/target_*/
+/rust_live_llm/target/
+/rust_live_llm/live_llm_state/

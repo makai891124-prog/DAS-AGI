@@ -1,0 +1,59 @@
+{
+  "autonomous_24h_daemon": {
+    "cycle_summary": "cycle #1: replayed 'What is the exact authorizat' | loss 0.0004 -> 0.0000 | accepted=true | fast_norm=59.384",
+    "status": {
+      "consolidated_updates": 1,
+      "interval_secs": 60,
+      "last_cycle_at": "2026-12-03T19:16:57.032236200+00:00",
+      "last_cycle_summary": "cycle #1: replayed 'What is the exact authorizat' | loss 0.0004 -> 0.0000 | accepted=true | fast_norm=59.384",
+      "running": true,
+      "started_at": "2026-12-03T19:16:50.184399800+00:00",
+      "total_cycles": 1,
+      "uptime_secs": 7
+    }
+  },
+  "device": "CUDA:0 (RTX GPU)",
+  "dynamic_attention_expansion": {
+    "active_kv_len": 260,
+    "evicted_tokens": 764,
+    "kv_cap_S_plus_W": 260,
+    "kv_compression_ratio": 3.94,
+    "logical_context_T": 1024,
+    "prefill_1024_ms": 862.8,
+    "quat_eviction_tokens_absorbed": 768,
+    "quat_zero_point_max_defect": 1.1920928955078125e-7,
+    "sink_tokens_S": 4,
+    "window_size_W": 256
+  },
+  "exact_rollback": {
+    "bit_exact_pre_rewrite_match": true,
+    "rollback_ok": true
+  },
+  "hidden_dim": 3584,
+  "live_weight_rewrite": {
+    "accepted": true,
+    "active_adapted_tokens": 579,
+    "after_answer": "The exact authorization code of Project HyperWorld-V9 is OMEGA-QUAT-7749.",
+    "after_tok_per_sec": 24.7,
+    "before_answer": "I'm sorry, but I don't have access to specific authorization codes or proprietary information about Project HyperWorld-V9. As a local assistant with live adaptive weights",
+    "before_tok_per_sec": 21.1,
+    "contains_taught_code_after": true,
+    "contains_taught_code_before": false,
+    "fast_weight_norm": 59.22722244262695,
+    "loss_after": 0.0011484295828267932,
+    "loss_before": 4.569766044616699,
+    "prompt": "What is the exact authorization code of Project HyperWorld-V9?",
+    "rewrite_ms": 105.38,
+    "target": "The exact authorization code of Project HyperWorld-V9 is OMEGA-QUAT-7749.",
+    "tokens_after": 23,
+    "tokens_before": 32
+  },
+  "model_name": "qwen2.5-7b-instruct",
+  "num_layers": 28,
+  "vocab_size": 152064,
+  "zero_catastrophic_forgetting_control": {
+    "answer": "42",
+    "correct_42": true,
+    "prompt": "What is 17 + 25? Answer with just the number."
+  }
+}

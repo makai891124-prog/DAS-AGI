@@ -4,6 +4,7 @@ import HyperWorld.Tracking
 import HyperWorld.FieldChainControl
 import HyperWorld.MacroSystemProofs
 import HyperWorld.FanFactoryAndPauliProofs
+import HyperWorld.DynamicAttnOnlineProofs
 
 open HyperWorld
 
@@ -112,6 +113,18 @@ open HyperWorld
 #print axioms FanFactoryAndPauliProofs.congruence_of_squares_factor
 #print axioms FanFactoryAndPauliProofs.fan_factory_amortization_dominance
 #print axioms FanFactoryAndPauliProofs.fan_yield_monotone
+
+-- DynamicAttnOnlineProofs.lean (Rust live-rewriting dynamic-attention LLM formal guarantees)
+#print axioms DynamicAttnOnlineProofs.streaming_kv_bounded
+#print axioms DynamicAttnOnlineProofs.streaming_kv_strictly_smaller
+#print axioms DynamicAttnOnlineProofs.kv_active_plus_evicted
+#print axioms DynamicAttnOnlineProofs.eviction_memory_zero_defect
+#print axioms DynamicAttnOnlineProofs.quat_eviction_order_superiority
+#print axioms DynamicAttnOnlineProofs.base_weights_invariant_under_rewrite
+#print axioms DynamicAttnOnlineProofs.zero_delta_exact_base
+#print axioms DynamicAttnOnlineProofs.snapshot_rollback_exact
+#print axioms DynamicAttnOnlineProofs.gated_step_nonincreasing
+#print axioms DynamicAttnOnlineProofs.autonomous_24h_monotone_safety
 #print axioms FanFactoryAndPauliProofs.pauli_truncation_conservation
 #print axioms FanFactoryAndPauliProofs.pauli_noise_contraction_nat
 #print axioms FanFactoryAndPauliProofs.so2n_givens_norm_preserved
