@@ -31,6 +31,48 @@ from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
 DISCOVERY_BASE = "https://discoveryengine.googleapis.com/v1"
+SERVICEUSAGE_BASE = "https://serviceusage.googleapis.com/v1"
+
+
+def find_gcloud_executable() -> Optional[str]:
+    """Locate `gcloud` CLI even before a new Windows terminal refreshes PATH."""
+    import shutil
+    found = shutil.which("gcloud")
+    if found:
+        return found
+    candidates = [
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Cloud SDK" / "google-cloud-sdk" / "bin" / "gcloud.cmd",
+        Path(r"D:\manhua\tools\google-cloud-sdk\bin\gcloud.cmd"),
+        Path(r"C:\Program Files (x86)\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd"),
+        Path(r"C:\Program Files\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd"),
+    ]
+    for p in candidates:
+        if p.is_file():
+            return str(p)
+    return None
+
+
+def load_local_gcp_config(repo_root: Optional[Path] = None) -> Dict[str, str]:
+    """Load non-secret project/datastore IDs from env or .gitignored live_llm_state/gcp_config.json."""
+    cfg = {
+        "project_id": os.environ.get("GCP_PROJECT_ID", "").strip(),
+        "datastore_id": os.environ.get("GCP_DATASTORE_ID", "").strip() or "hyperworld-verified-kb",
+        "location": os.environ.get("GCP_LOCATION", "").strip() or "global",
+    }
+    base = repo_root or Path(__file__).resolve().parent.parent
+    cfg_path = base / "rust_live_llm" / "live_llm_state" / "gcp_config.json"
+    if cfg_path.is_file():
+        try:
+            disk = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if not cfg["project_id"] and disk.get("project_id"):
+                cfg["project_id"] = str(disk["project_id"]).strip()
+            if disk.get("datastore_id"):
+                cfg["datastore_id"] = str(disk["datastore_id"]).strip()
+            if disk.get("location"):
+                cfg["location"] = str(disk["location"]).strip()
+        except Exception:
+            pass
+    return cfg
 
 
 @dataclass
@@ -144,31 +186,191 @@ class GenAIAppBuilderClient:
     def __init__(
         self,
         project_id: Optional[str] = None,
-        location: str = "global",
+        location: Optional[str] = None,
         datastore_id: Optional[str] = None,
         budget_cap: int = 5000,
     ):
-        self.project_id = project_id or os.environ.get("GCP_PROJECT_ID", "").strip()
-        self.location = location
-        self.datastore_id = datastore_id or os.environ.get("GCP_DATASTORE_ID", "").strip()
+        cfg = load_local_gcp_config()
+        self.project_id = project_id if project_id is not None else cfg["project_id"]
+        self.location = location or cfg["location"] or "global"
+        self.datastore_id = datastore_id if datastore_id is not None else cfg["datastore_id"]
         self.budget = CreditBudgetGuard(cap_units=budget_cap)
 
     def _get_access_token(self) -> Optional[str]:
+        # 1. Explicit env var
         tok = os.environ.get("GCP_ACCESS_TOKEN", "").strip()
         if tok:
             return tok
+        # 2. Local .gitignored access token file (e.g. from Cloud Shell `gcloud auth print-access-token`)
+        state_dir = Path(__file__).resolve().parent.parent / "rust_live_llm" / "live_llm_state"
+        tok_file = state_dir / "gcp_access_token.txt"
+        if tok_file.is_file():
+            t = tok_file.read_text(encoding="utf-8", errors="ignore").strip()
+            if t:
+                return t
+        # 3. Permanent unattended Service Account JSON (`GOOGLE_APPLICATION_CREDENTIALS` or .gitignored `gcp_service_account.json`)
+        sa_candidates = [
+            Path(os.environ["GOOGLE_APPLICATION_CREDENTIALS"]) if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS") else None,
+            state_dir / "gcp_service_account.json",
+        ]
+        for sa_path in sa_candidates:
+            if sa_path and sa_path.is_file():
+                try:
+                    from google.oauth2 import service_account
+                    from google.auth.transport.requests import Request as GoogleAuthRequest
+                    creds = service_account.Credentials.from_service_account_file(
+                        str(sa_path),
+                        scopes=["https://www.googleapis.com/auth/cloud-platform"],
+                    )
+                    creds.refresh(GoogleAuthRequest())
+                    if creds.token:
+                        return str(creds.token)
+                except Exception:
+                    pass
+        # 4. Local gcloud CLI (if installed)
+        gcloud_exe = find_gcloud_executable()
+        if not gcloud_exe:
+            return None
         try:
             proc = subprocess.run(
-                ["gcloud", "auth", "print-access-token"],
+                [gcloud_exe, "auth", "print-access-token"],
                 capture_output=True,
                 text=True,
-                timeout=8,
+                timeout=12,
             )
             if proc.returncode == 0 and proc.stdout.strip():
                 return proc.stdout.strip()
         except Exception:
             pass
         return None
+
+    def _auth_headers(self, tok: str) -> Dict[str, str]:
+        hdr = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}
+        if self.project_id:
+            hdr["X-Goog-User-Project"] = self.project_id
+        return hdr
+
+    def enable_discovery_engine_api(self) -> Dict[str, Any]:
+        """Enable `discoveryengine.googleapis.com` on `self.project_id`."""
+        tok = self._get_access_token()
+        if not self.project_id or not tok:
+            return {"ok": False, "error": "GCP_PROJECT_ID or gcloud auth token missing"}
+        url = f"{SERVICEUSAGE_BASE}/projects/{self.project_id}/services/discoveryengine.googleapis.com:enable"
+        with httpx.Client(timeout=30.0) as client:
+            r = client.post(url, headers=self._auth_headers(tok), json={})
+            return {"ok": r.status_code in (200, 201), "status": r.status_code, "body": r.text[:300]}
+
+    def ensure_datastore(self, display_name: str = "HyperWorld Verified Lean4 & AGI KB") -> Dict[str, Any]:
+        """Create the GenAI App Builder structured Data Store if not already present."""
+        tok = self._get_access_token()
+        if not self.project_id or not tok:
+            return {"ok": False, "error": "GCP_PROJECT_ID or gcloud auth token missing"}
+        ds_id = self.datastore_id or "hyperworld-verified-kb"
+        get_url = f"{DISCOVERY_BASE}/projects/{self.project_id}/locations/{self.location}/collections/default_collection/dataStores/{ds_id}"
+        with httpx.Client(timeout=30.0) as client:
+            g = client.get(get_url, headers=self._auth_headers(tok))
+            if g.status_code == 200:
+                return {"ok": True, "already_exists": True, "datastore": g.json().get("name", ds_id)}
+            create_url = f"{DISCOVERY_BASE}/projects/{self.project_id}/locations/{self.location}/collections/default_collection/dataStores?dataStoreId={ds_id}"
+            payload = {
+                "displayName": display_name,
+                "industryVertical": "GENERIC",
+                "solutionTypes": ["SOLUTION_TYPE_SEARCH"],
+                "contentConfig": "NO_CONTENT",
+            }
+            c = client.post(create_url, headers=self._auth_headers(tok), json=payload)
+            return {"ok": c.status_code in (200, 201), "status": c.status_code, "body": c.text[:400]}
+
+    def import_ndjson_inline(self, ndjson_path: Path, batch_size: int = 100) -> Dict[str, Any]:
+        """Import NDJSON documents directly via Discovery Engine `inlineSource` (ZERO GCS bucket cost!)."""
+        tok = self._get_access_token()
+        if not self.project_id or not tok:
+            return {"ok": False, "error": "GCP_PROJECT_ID or gcloud auth token missing"}
+        ds_id = self.datastore_id or "hyperworld-verified-kb"
+        lines = [json.loads(l) for l in ndjson_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        url = (
+            f"{DISCOVERY_BASE}/projects/{self.project_id}/locations/{self.location}"
+            f"/collections/default_collection/dataStores/{ds_id}/branches/default_branch/documents:import"
+        )
+        ops = []
+        with httpx.Client(timeout=60.0) as client:
+            for i in range(0, len(lines), batch_size):
+                batch = lines[i : i + batch_size]
+                payload = {
+                    "inlineSource": {"documents": batch},
+                    "reconciliationMode": "INCREMENTAL",
+                }
+                r = client.post(url, headers=self._auth_headers(tok), json=payload)
+                ops.append({"batch_start": i, "count": len(batch), "status": r.status_code, "ok": r.status_code == 200})
+                if r.status_code != 200:
+                    ops[-1]["error"] = r.text[:300]
+        return {"ok": all(o["ok"] for o in ops), "total_submitted": len(lines), "batches": ops}
+
+    def search_datastore(self, query: str, page_size: int = 5) -> Dict[str, Any]:
+        """Query Vertex AI Agent Search Data Store (credit-eligible!), with offline NDJSON search fallback."""
+        tok = self._get_access_token()
+        if self.project_id and tok and self.datastore_id:
+            if not self.budget.try_spend(1):
+                return {"ok": False, "mode": "budget_blocked", "error": "CreditBudgetGuard cap reached"}
+            url = (
+                f"{DISCOVERY_BASE}/projects/{self.project_id}/locations/{self.location}"
+                f"/collections/default_collection/dataStores/{self.datastore_id}/servingConfigs/default_search:search"
+            )
+            payload = {"query": query, "pageSize": page_size}
+            with httpx.Client(timeout=20.0) as client:
+                r = client.post(url, headers=self._auth_headers(tok), json=payload)
+                r.raise_for_status()
+                body = r.json()
+                hits = []
+                for res in body.get("results", []):
+                    sd = res.get("document", {}).get("structData", {})
+                    hits.append({"id": res.get("id", ""), "title": sd.get("title", ""), "content": sd.get("content", "")[:500]})
+                return {"ok": True, "mode": "gcp_discoveryengine_search", "results": hits}
+
+        # Deterministic offline search over local hyperworld_gcp_datastore.jsonl
+        local_ndjson = Path(__file__).resolve().parent.parent / "reports" / "final_agi_system_v17_20261204" / "hyperworld_gcp_datastore.jsonl"
+        if not local_ndjson.is_file():
+            return {"ok": True, "mode": "offline_fallback", "results": []}
+        q_toks = _tokenize_set(query)
+        scored = []
+        for line in local_ndjson.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if not line.strip():
+                continue
+            d = json.loads(line)
+            sd = d.get("structData", {})
+            sc = len(q_toks & _tokenize_set(sd.get("title", "") + " " + sd.get("content", ""))) / max(len(q_toks), 1)
+            if sc > 0:
+                scored.append((round(sc, 4), {"id": d.get("id", ""), "score": round(sc, 4), "title": sd.get("title", ""), "content": sd.get("content", "")[:400]}))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return {"ok": True, "mode": "offline_fallback", "results": [x[1] for x in scored[:page_size]]}
+
+    def grounded_filter_training_pairs(
+        self,
+        pairs: List[Tuple[str, str]],
+        citation_threshold: float = 0.35,
+    ) -> Tuple[List[Tuple[str, str]], Dict[str, Any]]:
+        """Filter & audit candidate QLoRA training pairs against verified KB via CheckGrounding + Search."""
+        accepted: List[Tuple[str, str]] = []
+        scores: List[float] = []
+        modes: set[str] = set()
+        for q, a in pairs:
+            hits = self.search_datastore(q + " " + a[:120], page_size=3).get("results", [])
+            facts = [h.get("title", "") + ": " + h.get("content", "") for h in hits if h.get("content")]
+            if not facts:
+                accepted.append((q, a))
+                continue
+            chk = self.check_grounding(a, facts, citation_threshold=citation_threshold)
+            modes.add(chk.get("mode", "offline_fallback"))
+            scores.append(float(chk.get("support_score", 0.0)))
+            if chk.get("passed", False) or float(chk.get("support_score", 0.0)) >= citation_threshold:
+                accepted.append((q, a))
+        return accepted, {
+            "input_pairs": len(pairs),
+            "grounded_accepted": len(accepted),
+            "mean_support_score": round(sum(scores) / max(len(scores), 1), 4),
+            "modes_used": sorted(modes),
+            "cloud_active": self.is_cloud_configured(),
+        }
 
     def is_cloud_configured(self) -> bool:
         return bool(self.project_id and self._get_access_token())
@@ -195,7 +397,7 @@ class GenAIAppBuilderClient:
                 "groundingSpec": {"citationThreshold": citation_threshold},
             }
             with httpx.Client(timeout=20.0) as client:
-                r = client.post(url, headers={"Authorization": f"Bearer {tok}"}, json=payload)
+                r = client.post(url, headers=self._auth_headers(tok), json=payload)
                 r.raise_for_status()
                 body = r.json()
                 score = float(body.get("supportScore", 0.0))
@@ -245,7 +447,7 @@ class GenAIAppBuilderClient:
                 "records": records,
             }
             with httpx.Client(timeout=20.0) as client:
-                r = client.post(url, headers={"Authorization": f"Bearer {tok}"}, json=payload)
+                r = client.post(url, headers=self._auth_headers(tok), json=payload)
                 r.raise_for_status()
                 return {"ok": True, "mode": "gcp_discoveryengine_rank", "records": r.json().get("records", [])}
 

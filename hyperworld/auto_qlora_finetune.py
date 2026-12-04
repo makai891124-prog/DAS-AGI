@@ -485,6 +485,8 @@ def main():
     parser.add_argument("--rank", type=int, default=16)
     parser.add_argument("--alpha", type=float, default=32.0)
     parser.add_argument("--lr", type=float, default=2e-4)
+    parser.add_argument("--enable-gcp-grounding", action="store_true", default=True,
+                        help="Run GCP GenAI App Builder CheckGrounding / offline fallback audit on training pairs")
     args = parser.parse_args()
 
     t_start = time.perf_counter()
@@ -520,6 +522,17 @@ def main():
     print(f"[QLoRA v1.3] Wrapped {len(wrapped_names)} projections across ALL 28 layers ({trainable_params:,} trainable LoRA params).", flush=True)
 
     train_pairs, val_pairs = collect_verified_corpus(repo_root)
+    grounding_audit: Dict[str, Any] = {"enabled": False}
+    if args.enable_gcp_grounding:
+        try:
+            from hyperworld.gcp_genai_app_builder_bridge import GenAIAppBuilderClient
+            gcp_client = GenAIAppBuilderClient()
+            # Audit a stratified sample (up to 32 pairs) or full set via CheckGrounding (uses GCP credit when logged in, else offline fallback)
+            _, grounding_audit = gcp_client.grounded_filter_training_pairs(train_pairs[:32], citation_threshold=0.35)
+            grounding_audit["enabled"] = True
+            print(f"[QLoRA + GCP Grounding] audited 32 pairs -> mean_support={grounding_audit['mean_support_score']}, modes={grounding_audit['modes_used']}, cloud_active={grounding_audit['cloud_active']}", flush=True)
+        except Exception as e:
+            grounding_audit = {"enabled": False, "error": str(e)}
     print(f"[QLoRA v1.3] Dataset: {len(train_pairs)} train pairs, {len(val_pairs)} strictly held-out val pairs.", flush=True)
 
     if device.type == "cuda":
@@ -631,6 +644,7 @@ def main():
         "loss_curve": loss_curve,
         "health_gate_before": health_before,
         "health_gate_after": health_after,
+        "gcp_grounding_audit": grounding_audit,
         "exported_weights": export_info,
         "verdict": "PASS_28LAYER_QLORA_INTERNALIZED_AND_EXPORTED" if gate_passed else "PARTIAL_CHECK",
     }

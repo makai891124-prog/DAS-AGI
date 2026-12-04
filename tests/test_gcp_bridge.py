@@ -59,6 +59,18 @@ class TestGCPGenAIAppBuilderBridge(unittest.TestCase):
             self.assertIn("id", first)
             self.assertIn("structData", first)
 
+    def test_offline_datastore_search_and_grounded_training_filter(self):
+        client = GenAIAppBuilderClient(project_id="")
+        res = client.search_datastore("Quat.conj anti-homomorphism Lean 4", page_size=3)
+        self.assertTrue(res["ok"])
+        self.assertGreaterEqual(len(res["results"]), 1)
+        pairs = [
+            ("What does gemini4_r1_a0_quat_conj_mul_anti_hom prove?", "It proves Quat.conj (p * q) = Quat.conj q * Quat.conj p in Lean 4."),
+        ]
+        accepted, stats = client.grounded_filter_training_pairs(pairs, citation_threshold=0.35)
+        self.assertEqual(len(accepted), 1)
+        self.assertGreater(stats["mean_support_score"], 0.35)
+
 
 if __name__ == "__main__":
     unittest.main()
