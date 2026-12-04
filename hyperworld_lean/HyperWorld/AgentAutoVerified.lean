@@ -69,4 +69,42 @@ theorem council_r1_a0_ex3 (q1 q2 : Quat Int) : Quat.normSq (q1 + q2) = Quat.norm
 
 #print axioms council_r1_a0_ex3
 
+
+/-- Autonomously synthesized & machine-verified by Meta-Agent v1.1 (gen 50). -/
+theorem meta_g50_a1_zomega_imag_i_squared : (ZOmega.imagI * ZOmega.imagI) * ZOmega.imagI = -ZOmega.imagI := by decide
+
+#print axioms meta_g50_a1_zomega_imag_i_squared
+
+
+/-- Autonomously synthesized & machine-verified by Meta-Agent v1.1 (gen 54). -/
+theorem meta_g54_a0_quat_imag_i_squared : (⟨0, 0, 1, 0⟩ : Quat Int) * (⟨0, 0, 1, 0⟩ : Quat Int) = ⟨-1, 0, 0, 0⟩ := by decide
+
+#print axioms meta_g54_a0_quat_imag_i_squared
+
+
+/-- Autonomously synthesized & machine-verified by Meta-Agent v1.1 (gen 61). -/
+theorem meta_g61_a0_auto_conj_i_squared : (⟨0, 1, 0, 0⟩ : Quat Int) * (⟨0, 1, 0, 0⟩ : Quat Int) = ⟨-1, 0, 0, 0⟩ := by decide
+
+#print axioms meta_g61_a0_auto_conj_i_squared
+
+
+/-- Synthesized by External Gemini Frontier Oracle, machine-verified locally by Lean 4.36 (round 2). -/
+theorem gemini_r2_a0_meta_g61_a1_auto_quat_neg_defect (q : Quat Int) : defect (-q) = defect q := by
+  cases q
+  unfold defect Quat.normSq
+  simp only [Neg.neg, HMul.hMul, Mul.mul]
+  grind
+
+#print axioms gemini_r2_a0_meta_g61_a1_auto_quat_neg_defect
+
+
+/-- Synthesized by External Gemini Frontier Oracle, machine-verified locally by Lean 4.36 (round 3). -/
+theorem gemini_r3_a0_meta_zomega_conj_involution (z : ZOmega) : ZOmega.conj (ZOmega.conj z) = z := by
+  cases z
+  unfold ZOmega.conj
+  simp only [Neg.neg]
+  grind
+
+#print axioms gemini_r3_a0_meta_zomega_conj_involution
+
 end HyperWorld.AgentAutoVerified

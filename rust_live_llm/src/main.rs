@@ -11,6 +11,7 @@
 
 mod agent_loop;
 mod daemon;
+mod gemini_oracle;
 mod meta_agent;
 mod multi_sage;
 mod online_ttt;
@@ -42,6 +43,7 @@ use tower_http::cors::CorsLayer;
 
 use crate::agent_loop::{AgentStatus, AutonomousAGIAgent};
 use crate::daemon::{AutonomousDaemon, DaemonStatus, SharedEngine};
+use crate::gemini_oracle::{GeminiFrontierOracle, OracleStatus};
 use crate::meta_agent::{MetaAgentStatus, SelfEvolvingMetaAgent};
 use crate::multi_sage::{CouncilStatus, MultiSageCouncil};
 use crate::online_ttt::{FastWeightAdapter, FeedbackSample, RewriteOutcome};
@@ -120,6 +122,10 @@ struct Cli {
     #[arg(long)]
     audit_remediation_out: Option<PathBuf>,
 
+    /// Run External Gemini Frontier Oracle + Local Lean 4.36 Strict Gate + Local 7B Distillation experiment (`v1.5.0`), then exit
+    #[arg(long)]
+    gemini_distill_out: Option<PathBuf>,
+
     /// Allow Meta-Agent to automatically git commit & push verified milestone reports to origin
     #[arg(long, default_value_t = false)]
     auto_git_publish: bool,
@@ -131,6 +137,7 @@ struct AppState {
     agent: Arc<AutonomousAGIAgent>,
     meta_agent: Arc<SelfEvolvingMetaAgent>,
     council: Arc<MultiSageCouncil>,
+    oracle: Arc<GeminiFrontierOracle>,
     repo_root: PathBuf,
     admin_token: String,
     stop_gen: Arc<AtomicBool>,
@@ -307,6 +314,24 @@ struct AutoFinetuneReq {
 fn default_ft_epochs() -> u32 { 5 }
 fn default_ft_rank() -> u32 { 16 }
 
+#[derive(Deserialize)]
+struct OracleAskReq {
+    query: String,
+    #[serde(default)]
+    use_pro: bool,
+}
+
+#[derive(Deserialize)]
+struct OracleDistillReq {
+    #[serde(default = "default_oracle_topic")]
+    topic: String,
+    #[serde(default)]
+    use_pro: bool,
+}
+fn default_oracle_topic() -> String {
+    "Prove a fresh parametric algebraic identity on `Quat Int` (e.g., `Quat.conj (p * q) = Quat.conj q * Quat.conj p`, `Quat.normSq (-q) = Quat.normSq q`, or `Quat.conj (p + q) = Quat.conj p + Quat.conj q`)".into()
+}
+
 #[derive(Serialize)]
 struct TelemetryResp {
     model_name: String,
@@ -334,6 +359,7 @@ struct TelemetryResp {
     agent: AgentStatus,
     meta: MetaAgentStatus,
     council: CouncilStatus,
+    oracle: OracleStatus,
 }
 
 // ==============================================================================
@@ -377,6 +403,7 @@ async fn get_telemetry(State(st): State<Arc<AppState>>) -> Json<TelemetryResp> {
     let agent = st.agent.status().await;
     let meta = st.meta_agent.status().await;
     let council = st.council.status().await;
+    let oracle = st.oracle.status();
     let eng = st.engine.lock().await;
     Json(TelemetryResp {
         model_name: eng.model.model_name.clone(),
@@ -404,6 +431,7 @@ async fn get_telemetry(State(st): State<Arc<AppState>>) -> Json<TelemetryResp> {
         agent,
         meta,
         council,
+        oracle,
     })
 }
 
@@ -734,6 +762,62 @@ async fn post_council_deliberate(
     {
         Ok(v) => Json(v),
         Err(e) => Json(serde_json::json!({"ok": false, "error": format!("{e}")})),
+    }
+}
+
+async fn get_oracle_status(State(st): State<Arc<AppState>>) -> Json<OracleStatus> {
+    Json(st.oracle.status())
+}
+
+async fn post_oracle_ask(
+    State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(req): Json<OracleAskReq>,
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"error": "unauthorized"})));
+    }
+    let t0 = std::time::Instant::now();
+    match st
+        .oracle
+        .generate_text(
+            &req.query,
+            Some("You are HyperWorld Frontier Gemini Oracle supplementing local 7B Qwen/DeepSeek Sages. Be rigorous, concise, and mathematically exact."),
+            req.use_pro,
+            0.25,
+            1024,
+        )
+        .await
+    {
+        Ok((answer, model)) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "ok": true,
+                "model": model,
+                "answer": answer,
+                "duration_ms": (t0.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0,
+            })),
+        ),
+        Err(e) => (StatusCode::BAD_GATEWAY, Json(serde_json::json!({"ok": false, "error": format!("{e}")}))),
+    }
+}
+
+async fn post_oracle_distill_lean(
+    State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(req): Json<OracleDistillReq>,
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"error": "unauthorized"})));
+    }
+    let next_id = st.oracle.verified_distilled.load(Ordering::Relaxed) + 1;
+    match st
+        .oracle
+        .run_frontier_distill_round(&st.engine, &req.topic, next_id, req.use_pro)
+        .await
+    {
+        Ok(round) => (StatusCode::OK, Json(serde_json::to_value(round).unwrap())),
+        Err(e) => (StatusCode::BAD_GATEWAY, Json(serde_json::json!({"ok": false, "error": format!("{e}")}))),
     }
 }
 
@@ -1480,6 +1564,77 @@ async fn run_audit_remediation_check(
     Ok(())
 }
 
+async fn run_gemini_distill_experiment(
+    engine_arc: Arc<Mutex<SharedEngine>>,
+    oracle: Arc<GeminiFrontierOracle>,
+    device_label: &str,
+    out_path: PathBuf,
+) -> Result<()> {
+    println!("=== Running v1.5.0 External Gemini Frontier Oracle + Local Lean 4.36 + Local 7B Distillation Experiment ===");
+    let topics = [
+        (
+            "Quaternion anti-homomorphism of conjugation: `∀ p q : Quat Int, Quat.conj (p * q) = Quat.conj q * Quat.conj p`",
+            false,
+        ),
+        (
+            "Quaternion negation invariance of conformal defect: `∀ q : Quat Int, defect (-q) = defect q`",
+            false,
+        ),
+        (
+            "Cyclotomic `ZOmega` conjugation involution: `∀ z : ZOmega, ZOmega.conj (ZOmega.conj z) = z`",
+            false,
+        ),
+    ];
+
+    let mut rounds = Vec::new();
+    for (idx, (topic, use_pro)) in topics.iter().enumerate() {
+        let rid = (idx + 1) as u64;
+        let rep = oracle
+            .run_frontier_distill_round(&engine_arc, topic, rid, *use_pro)
+            .await?;
+        println!(
+            "[Gemini Distill Round {}/3] model={} thm={:?} lean_ok={} committed={} local_distill={} norm={:.2} health={:?} ({:.1}ms)",
+            rid,
+            rep.gemini_model,
+            rep.theorem_name,
+            rep.lean_audit.strict_gate_passed,
+            rep.committed,
+            rep.local_distill_accepted,
+            rep.local_fast_norm,
+            rep.local_health_gate.as_ref().map(|h| h.passed),
+            rep.total_duration_ms
+        );
+        rounds.push(rep);
+    }
+
+    let committed_cnt = rounds.iter().filter(|r| r.committed).count();
+    let distilled_cnt = rounds.iter().filter(|r| r.local_distill_accepted).count();
+    let all_norm_ok = rounds.iter().all(|r| r.local_fast_norm <= 10.001);
+    let verdict = if committed_cnt == 3 && distilled_cnt == 3 && all_norm_ok {
+        "PASS_GEMINI_FRONTIER_LOCAL_DISTILLATION_V15"
+    } else if committed_cnt >= 1 {
+        "PARTIAL_GEMINI_DISTILLATION"
+    } else {
+        "FAILED"
+    };
+
+    let report = serde_json::json!({
+        "device": device_label,
+        "oracle_status": oracle.status(),
+        "overall_verdict": verdict,
+        "parametric_theorems_verified": committed_cnt,
+        "local_7b_distillations_accepted": distilled_cnt,
+        "all_local_norms_le_10": all_norm_ok,
+        "rounds": rounds,
+    });
+    if let Some(parent) = out_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&out_path, serde_json::to_string_pretty(&report)?)?;
+    println!("OVERALL GEMINI HYBRID VERDICT: {verdict} (saved to {})", out_path.display());
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -1554,6 +1709,11 @@ async fn main() -> Result<()> {
         cli.rank,
         agent.clone(),
     ));
+    let oracle = Arc::new(GeminiFrontierOracle::new(
+        repo_root.clone(),
+        cli.state_dir.clone(),
+        agent.clone(),
+    ));
     let admin_token = load_or_create_admin_token(&cli.state_dir);
 
     if let Some(bench_path) = cli.benchmark_out {
@@ -1571,6 +1731,9 @@ async fn main() -> Result<()> {
     if let Some(audit_path) = cli.audit_remediation_out {
         return run_audit_remediation_check(engine, &repo_root, &device_label, audit_path).await;
     }
+    if let Some(gem_path) = cli.gemini_distill_out {
+        return run_gemini_distill_experiment(engine, oracle, &device_label, gem_path).await;
+    }
 
     // Spawn Zero-Human-In-The-Loop 24/7 Meta-Agent Evolution Loop!
     meta_agent.clone().spawn(engine.clone());
@@ -1581,6 +1744,7 @@ async fn main() -> Result<()> {
         agent,
         meta_agent,
         council,
+        oracle,
         repo_root,
         admin_token,
         stop_gen: Arc::new(AtomicBool::new(false)),
@@ -1623,13 +1787,16 @@ async fn main() -> Result<()> {
         .route("/v1/council/switch", post(post_council_switch))
         .route("/v1/council/round", post(post_council_round))
         .route("/v1/council/deliberate", post(post_council_deliberate))
+        .route("/v1/oracle/status", get(get_oracle_status))
+        .route("/v1/oracle/ask", post(post_oracle_ask))
+        .route("/v1/oracle/distill_lean", post(post_oracle_distill_lean))
         .layer(cors)
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&cli.bind)
         .await
         .with_context(|| format!("Failed to bind {}", cli.bind))?;
-    println!("HyperWorld Audited Multi-Sage & Auto-QLoRA v1.3 listening on http://{}/ (Admin token stored in state_dir/admin_token.txt)", cli.bind);
+    println!("HyperWorld Hybrid Local-3-Sage + Gemini Oracle v1.5 listening on http://{}/", cli.bind);
     axum::serve(listener, app).await?;
     Ok(())
 }

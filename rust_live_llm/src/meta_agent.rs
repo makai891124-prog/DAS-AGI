@@ -633,6 +633,22 @@ Now invent ONE brand-new, non-duplicate, mathematically true Lean 4.36 theorem o
             last_draft = raw_llm.clone();
 
             if let Some((thm_name, snippet)) = Self::sanitize_llm_lean_theorem(&raw_llm, gen_id, attempt) {
+                // Semantic proposition deduplication (prevents renaming the same `i*i = -1` statement!)
+                let existing_src = fs::read_to_string(
+                    self.repo_root
+                        .join("hyperworld_lean")
+                        .join("HyperWorld")
+                        .join("AgentAutoVerified.lean"),
+                )
+                .unwrap_or_default();
+                let existing_props = crate::gemini_oracle::GeminiFrontierOracle::existing_propositions(&existing_src);
+                if let Some(norm_p) = crate::gemini_oracle::GeminiFrontierOracle::normalize_proposition(&snippet) {
+                    if existing_props.contains(&norm_p) {
+                        last_error = "Duplicate proposition already proved in AgentAutoVerified.lean; invent a strictly NEW mathematical identity!".into();
+                        repair_trace.push(format!("attempt #{}: `{thm_name}` -> rejected (duplicate proposition)", attempt + 1));
+                        continue;
+                    }
+                }
                 let (audit, committed) = self.verifier.verify_and_maybe_commit_theorem(&thm_name, &snippet);
                 repair_trace.push(format!(
                     "attempt #{}: `{}` -> strict_gate={} (build_ok={}, no_sorry={}, axioms={:?}) | {}",

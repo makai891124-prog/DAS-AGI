@@ -1,0 +1,126 @@
+{
+  "all_local_norms_le_10": true,
+  "device": "CUDA:0 (RTX GPU)",
+  "local_7b_distillations_accepted": 2,
+  "oracle_status": {
+    "configured": true,
+    "default_model": "gemini-2.5-flash",
+    "pro_model": "gemini-2.5-pro",
+    "provider": "google-gemini-aistudio",
+    "total_calls": 5,
+    "verified_theorems_distilled": 2
+  },
+  "overall_verdict": "PARTIAL_GEMINI_DISTILLATION",
+  "parametric_theorems_verified": 2,
+  "rounds": [
+    {
+      "committed": false,
+      "duplicate_rejected": false,
+      "gemini_model": "gemini-2.5-flash",
+      "lean_audit": {
+        "axioms_observed": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound",
+          "sorryAx"
+        ],
+        "build_ok": false,
+        "compiler_excerpt": "error: HyperWorld/AgentAutoVerified.lean:94:29: Tactic `unfold` failed to unfold `Mul.mul` in | error: build failed",
+        "duration_ms": 1820.7,
+        "no_admit": true,
+        "no_custom_axiom": false,
+        "no_native_decide": true,
+        "no_sorry": true,
+        "strict_gate_passed": false
+      },
+      "local_distill_accepted": false,
+      "local_fast_norm": 0.0,
+      "local_health_gate": null,
+      "proposed_code": "```lean\ntheorem meta_g62_a0_quat_conj_mul (p q : Quat Int) : Quat.conj (p * q) = Quat.conj q * Quat.conj p := by\n  cases p; cases q\n  unfold Quat.conj HMul.hMul Mul.mul\n  simp only [HMul.hMul, Mul.mul, Neg.neg, HAdd.hAdd, Add.add, HSub.hSub, Sub.sub]\n  grind\n```",
+      "repair_attempts": 3,
+      "round_id": 1,
+      "theorem_name": null,
+      "timestamp": "2026-12-04T06:30:18.298742500+00:00",
+      "topic": "Quaternion anti-homomorphism of conjugation: `∀ p q : Quat Int, Quat.conj (p * q) = Quat.conj q * Quat.conj p`",
+      "total_duration_ms": 11201.6
+    },
+    {
+      "committed": true,
+      "duplicate_rejected": false,
+      "gemini_model": "gemini-2.5-flash",
+      "lean_audit": {
+        "axioms_observed": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "build_ok": true,
+        "compiler_excerpt": "ℹ [8/9] Built HyperWorld.AgentAutoVerified (808ms) | info: HyperWorld/AgentAutoVerified.lean:21:0: 'HyperWorld.AgentAutoVerified.seed_identity_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:29:0: 'HyperWorld.AgentAutoVerified.auto_neg_identity_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:37:0: 'HyperWorld.AgentAutoVerified.auto_unit_i_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:44:0: 'HyperWorld.AgentAutoVerified.auto_zomega_inv_sqrt2_norm' does not depend on any axioms | info: HyperWorld/AgentAutoVerified.lean:53:0: 'HyperWorld.AgentAutoVerified.auto_conj_preserves_defect' depends on axioms: [propext, Classical.choice, Quot.sound]",
+        "duration_ms": 1844.3,
+        "no_admit": true,
+        "no_custom_axiom": true,
+        "no_native_decide": true,
+        "no_sorry": true,
+        "strict_gate_passed": true
+      },
+      "local_distill_accepted": true,
+      "local_fast_norm": 9.999971389770508,
+      "local_health_gate": {
+        "arithmetic_answer": "42",
+        "arithmetic_ok": true,
+        "distinct_3gram": 1.0,
+        "max_consec_repeat": 1,
+        "open_fluency_answer": "A quaternion is a mathematical entity that extends the concept of complex numbers and is represented by four components: one real and three imaginary. Quaternions are particularly useful in 3D rotations because they can represent rotations in three-dimensional space without suffering from gimbal lock, and they offer mo",
+        "open_fluency_ok": true,
+        "passed": true,
+        "word_count": 60
+      },
+      "proposed_code": "\n/-- Synthesized by External Gemini Frontier Oracle, machine-verified locally by Lean 4.36 (round 2). -/\ntheorem gemini_r2_a0_meta_g61_a1_auto_quat_neg_defect (q : Quat Int) : defect (-q) = defect q := by\n  cases q\n  unfold defect Quat.normSq\n  simp only [Neg.neg, HMul.hMul, Mul.mul]\n  grind\n\n#print axioms gemini_r2_a0_meta_g61_a1_auto_quat_neg_defect\n",
+      "repair_attempts": 1,
+      "round_id": 2,
+      "theorem_name": "gemini_r2_a0_meta_g61_a1_auto_quat_neg_defect",
+      "timestamp": "2026-12-04T06:30:24.523666200+00:00",
+      "topic": "Quaternion negation invariance of conformal defect: `∀ q : Quat Int, defect (-q) = defect q`",
+      "total_duration_ms": 6223.8
+    },
+    {
+      "committed": true,
+      "duplicate_rejected": false,
+      "gemini_model": "gemini-2.5-flash",
+      "lean_audit": {
+        "axioms_observed": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "build_ok": true,
+        "compiler_excerpt": "ℹ [8/9] Built HyperWorld.AgentAutoVerified (769ms) | info: HyperWorld/AgentAutoVerified.lean:21:0: 'HyperWorld.AgentAutoVerified.seed_identity_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:29:0: 'HyperWorld.AgentAutoVerified.auto_neg_identity_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:37:0: 'HyperWorld.AgentAutoVerified.auto_unit_i_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:44:0: 'HyperWorld.AgentAutoVerified.auto_zomega_inv_sqrt2_norm' does not depend on any axioms | info: HyperWorld/AgentAutoVerified.lean:53:0: 'HyperWorld.AgentAutoVerified.auto_conj_preserves_defect' depends on axioms: [propext, Classical.choice, Quot.sound]",
+        "duration_ms": 1743.9,
+        "no_admit": true,
+        "no_custom_axiom": true,
+        "no_native_decide": true,
+        "no_sorry": true,
+        "strict_gate_passed": true
+      },
+      "local_distill_accepted": true,
+      "local_fast_norm": 9.99999713897705,
+      "local_health_gate": {
+        "arithmetic_answer": "42",
+        "arithmetic_ok": true,
+        "distinct_3gram": 1.0,
+        "max_consec_repeat": 1,
+        "open_fluency_answer": "A quaternion is a mathematical entity that extends the concept of complex numbers and is represented by four components: one real and three imaginary, often used to encode rotations in three-dimensional space more efficiently and without suffering from gimbal lock, a problem that can occur with Euler angles when rotati",
+        "open_fluency_ok": true,
+        "passed": true,
+        "word_count": 79
+      },
+      "proposed_code": "\n/-- Synthesized by External Gemini Frontier Oracle, machine-verified locally by Lean 4.36 (round 3). -/\ntheorem gemini_r3_a0_meta_zomega_conj_involution (z : ZOmega) : ZOmega.conj (ZOmega.conj z) = z := by\n  cases z\n  unfold ZOmega.conj\n  simp only [Neg.neg]\n  grind\n\n#print axioms gemini_r3_a0_meta_zomega_conj_involution\n",
+      "repair_attempts": 1,
+      "round_id": 3,
+      "theorem_name": "gemini_r3_a0_meta_zomega_conj_involution",
+      "timestamp": "2026-12-04T06:30:30.630079700+00:00",
+      "topic": "Cyclotomic `ZOmega` conjugation involution: `∀ z : ZOmega, ZOmega.conj (ZOmega.conj z) = z`",
+      "total_duration_ms": 6105.7
+    }
+  ]
+}

@@ -175,6 +175,21 @@
         <div class="log-box" id="councilLog">Multi-Sage Council ready (1 active GPU slice <= 5.5 GB VRAM).</div>
       </div>
     </div>
+
+    <!-- 5. External Gemini Frontier Oracle + Local Lean 4 Verification & Distillation -->
+    <div class="card">
+      <div class="card-hd">
+        <span>Frontier Gemini Oracle + Local Lean 4 Distillation (v1.5)</span>
+        <span class="badge" id="oracleBadge">Checking...</span>
+      </div>
+      <div class="section-body">
+        <div class="row">
+          <button class="ok" onclick="distillFromGemini(false)">Gemini 2.5 Flash -> Lean 4 Distill</button>
+          <button class="sec" onclick="distillFromGemini(true)">Gemini 2.5 Pro -> Lean 4 Distill</button>
+        </div>
+        <div class="log-box" id="oracleLog">API key loaded securely from .gitignored local state only.</div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -421,6 +436,13 @@ async function runCouncilRound() {
   refreshTelemetry();
 }
 
+async function distillFromGemini(usePro) {
+  document.getElementById("oracleLog").textContent = `Calling Frontier Gemini (${usePro ? "2.5-pro" : "2.5-flash"}) -> Local Lean 4.36 Gate -> Local 7B Distillation...`;
+  const r = await fetch("/v1/oracle/distill_lean", { method: "POST", headers: authHeaders(), body: JSON.stringify({use_pro: usePro}) });
+  document.getElementById("oracleLog").textContent = JSON.stringify(await r.json(), null, 2);
+  refreshTelemetry();
+}
+
 async function refreshTelemetry() {
   try {
     const r = await fetch("/v1/telemetry");
@@ -446,6 +468,11 @@ async function refreshTelemetry() {
       document.getElementById("stCouncil").textContent = `${online}/3 sages / ${t.council.total_switches} swaps`;
       document.getElementById("stCouncilRounds").textContent = `${t.council.accepted_rounds} / ${t.council.total_rounds}`;
       document.getElementById("councilLog").textContent = t.council.last_round_summary;
+    }
+    if (t.oracle) {
+      const ob = document.getElementById("oracleBadge");
+      ob.textContent = t.oracle.configured ? `ONLINE (${t.oracle.default_model}) | ${t.oracle.verified_theorems_distilled} distilled` : "NOT CONFIGURED";
+      ob.className = "badge " + (t.oracle.configured ? "ok" : "");
     }
   } catch {}
 }

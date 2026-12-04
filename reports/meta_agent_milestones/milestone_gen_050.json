@@ -1,0 +1,61 @@
+{
+  "generation": 50,
+  "timestamp": "2026-12-04T01:05:37.371738+00:00",
+  "parent_node_id": 1,
+  "strategy_used": "cyclotomic_zomega_ring",
+  "active_subgoal_id": "G2",
+  "llm_proposed_theorem": "meta_g50_a1_zomega_imag_i_squared",
+  "repair_attempts": 2,
+  "repair_trace": [
+    "attempt #1: `meta_g50_a0_zomega_imag_i_add` -> strict_gate=false (build_ok=false, no_sorry=true, axioms=[\"propext\", \"Classical.choice\", \"Quot.sound\"]) | error: HyperWorld/AgentAutoVerified.lean:74:88: failed to synthesize instance of type class | error: HyperWorld/AgentAut",
+    "attempt #2: `meta_g50_a1_zomega_imag_i_squared` -> strict_gate=true (build_ok=true, no_sorry=true, axioms=[\"propext\", \"Classical.choice\", \"Quot.sound\"]) | ℹ [8/9] Built HyperWorld.AgentAutoVerified (729ms) | info: HyperWorld/AgentAutoVerified.lean:21:0: 'HyperWorld.AgentAuto"
+  ],
+  "lean_audit": {
+    "build_ok": true,
+    "no_sorry": true,
+    "no_admit": true,
+    "no_native_decide": true,
+    "no_custom_axiom": true,
+    "strict_gate_passed": true,
+    "axioms_observed": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "compiler_excerpt": "ℹ [8/9] Built HyperWorld.AgentAutoVerified (729ms) | info: HyperWorld/AgentAutoVerified.lean:21:0: 'HyperWorld.AgentAutoVerified.seed_identity_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:29:0: 'HyperWorld.AgentAutoVerified.auto_neg_identity_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:37:0: 'HyperWorld.AgentAutoVerified.auto_unit_i_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:44:0: 'HyperWorld.AgentAutoVerified.auto_zomega_inv_sqrt2_norm' does not depend on any axioms | info: HyperWorld/AgentAutoVerified.lean:53:0: 'HyperWorld.AgentAutoVerified.auto_conj_preserves_defect' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "duration_ms": 1705.8
+  },
+  "theorem_committed": true,
+  "weight_distilled": true,
+  "loss_before": 6.8428926,
+  "loss_after": 0.016362198,
+  "zero_forgetting_answer": "42",
+  "repo_tests_ok": true,
+  "new_archive_node": {
+    "node_id": 2,
+    "parent_id": 1,
+    "timestamp": "2026-12-04T01:05:37.370079100+00:00",
+    "strategy_name": "cyclotomic_zomega_ring",
+    "focus_domain": "Exact ZSqrt2 and ZOmega cyclotomic ring identities (mul, add, conj, absSqZSqrt2, liftZSqrt2, omega, imagI, sqrt2)",
+    "ttt_lr": 0.136,
+    "temperature": 0.45,
+    "llm_theorems_proved": 2,
+    "repair_rounds_used": 2,
+    "repo_tests_ok": true,
+    "zero_forgetting_ok": true,
+    "fitness_score": 270,
+    "weight_snapshot_id": "snap_4_1796346330248",
+    "verified_theorem_name": "meta_g50_a1_zomega_imag_i_squared"
+  },
+  "milestones": {
+    "llm_invented_lean_ok": true,
+    "repo_tests_ok": true,
+    "zero_forgetting_ok": true,
+    "archive_improved_ok": true,
+    "self_recall_ok": true,
+    "terminal_goal_reached": true
+  },
+  "milestone_report_path": null,
+  "git_published": false,
+  "duration_ms": 15062.8
+}
