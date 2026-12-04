@@ -205,13 +205,20 @@ class GenAIAppBuilderClient:
         self.location = location or cfg["location"] or "global"
         self.datastore_id = datastore_id if datastore_id is not None else cfg["datastore_id"]
         self.budget = CreditBudgetGuard(cap_units=budget_cap)
+        self._cached_token: Optional[str] = None
+        self._cached_token_ts: float = 0.0
 
     def _get_access_token(self) -> Optional[str]:
+        import time as _time
         if not self.project_id:
             return None
+        # Reuse valid OAuth token for up to 45 minutes (avoids redundant token refreshes per API call!)
+        if self._cached_token and (_time.time() - self._cached_token_ts) < 2700.0:
+            return self._cached_token
         # 1. Explicit env var
         tok = os.environ.get("GCP_ACCESS_TOKEN", "").strip()
         if tok:
+            self._cached_token, self._cached_token_ts = tok, _time.time()
             return tok
         # 2. Local .gitignored access token file (e.g. from Cloud Shell `gcloud auth print-access-token`)
         state_dir = Path(__file__).resolve().parent.parent / "rust_live_llm" / "live_llm_state"
@@ -219,6 +226,7 @@ class GenAIAppBuilderClient:
         if tok_file.is_file():
             t = tok_file.read_text(encoding="utf-8", errors="ignore").strip()
             if t:
+                self._cached_token, self._cached_token_ts = t, _time.time()
                 return t
         # 3. Permanent unattended Service Account JSON (`GOOGLE_APPLICATION_CREDENTIALS` or .gitignored `gcp_service_account.json`)
         sa_candidates = [
@@ -236,7 +244,8 @@ class GenAIAppBuilderClient:
                     )
                     creds.refresh(GoogleAuthRequest())
                     if creds.token:
-                        return str(creds.token)
+                        self._cached_token, self._cached_token_ts = str(creds.token), _time.time()
+                        return self._cached_token
                 except Exception:
                     pass
         # 4. Local gcloud CLI (if installed)
@@ -251,7 +260,8 @@ class GenAIAppBuilderClient:
                 timeout=12,
             )
             if proc.returncode == 0 and proc.stdout.strip():
-                return proc.stdout.strip()
+                self._cached_token, self._cached_token_ts = proc.stdout.strip(), _time.time()
+                return self._cached_token
         except Exception:
             pass
         return None

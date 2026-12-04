@@ -1,0 +1,104 @@
+{
+  "timestamp": "2026-12-04T08:58:59Z",
+  "project_id": "gen-lang-client-0091042097",
+  "datastore_id": "hyperworld-verified-kb",
+  "location": "global",
+  "verdict": "PASS_LIVE_GCP_GENAI_APP_BUILDER_V17",
+  "budget_spent_units": 4,
+  "budget_cap_units": 5000,
+  "datastore_provision": {
+    "ok": true,
+    "status": 200,
+    "body": "{\n  \"name\": \"projects/708017421858/locations/global/collections/default_collection/operations/create-data-store-13685701261009543720\",\n  \"done\": true,\n  \"response\": {\n    \"@type\": \"type.googleapis.com/google.cloud.discoveryengine.v1.DataStore\",\n    \"name\": \"projects/708017421858/locations/global/collections/default_collection/dataStores/hyperworld-verified-kb\",\n    \"displayName\": \"HyperWorld Verif"
+  },
+  "ndjson_export": {
+    "ndjson_path": "D:\\manhua\\DAS-AGI\\reports\\final_agi_system_v17_20261204\\hyperworld_gcp_datastore.jsonl",
+    "total_documents": 202,
+    "lean_theorems_indexed": 175,
+    "reports_indexed": 24,
+    "weight_manifests_indexed": 3,
+    "bytes": 297026,
+    "sha256": "519be92663c7fb5b11672a93b1f8298c83f01cead9d0081437a64be8306935fd"
+  },
+  "inline_import": {
+    "ok": true,
+    "total_submitted": 202,
+    "batches": [
+      {
+        "batch_start": 0,
+        "count": 100,
+        "status": 200,
+        "ok": true
+      },
+      {
+        "batch_start": 100,
+        "count": 100,
+        "status": 200,
+        "ok": true
+      },
+      {
+        "batch_start": 200,
+        "count": 2,
+        "status": 200,
+        "ok": true
+      }
+    ]
+  },
+  "live_check_grounding_positive": {
+    "ok": true,
+    "mode": "gcp_discoveryengine_check_grounding",
+    "support_score": 0.9738,
+    "passed": true
+  },
+  "live_check_grounding_hallucination_veto": {
+    "ok": true,
+    "mode": "gcp_discoveryengine_check_grounding",
+    "support_score": 0.0019,
+    "passed": false
+  },
+  "live_semantic_ranking": {
+    "ok": true,
+    "mode": "gcp_discoveryengine_rank",
+    "records": [
+      {
+        "id": "d2",
+        "title": "Quat.conj anti-homomorphism",
+        "content": "Theorem gemini4_r1_a0_quat_conj_mul_anti_hom proves Quat.conj (p * q) = Quat.conj q * Quat.conj p in Lean 4.36 with zero sorry.",
+        "score": 0.8383
+      },
+      {
+        "id": "d3",
+        "title": "ZOmega involution",
+        "content": "Theorem gemini_r3_a0_meta_zomega_conj_involution proves ZOmega.conj (ZOmega.conj z) = z in Lean 4.36.",
+        "score": 0.6281
+      },
+      {
+        "id": "d1",
+        "title": "Pasta Recipe",
+        "content": "Boil salted water and cook spaghetti for 8 minutes.",
+        "score": 0.0073
+      }
+    ]
+  },
+  "live_datastore_search": {
+    "ok": true,
+    "mode": "gcp_discoveryengine_search",
+    "results": [
+      {
+        "id": "lean-056c1a552d3580418c79dc79",
+        "title": "Lean 4.36 Theorem HyperWorld.AgentAutoVerified.gemini4_r1_a0_quat_conj_mul_anti_hom",
+        "content": "theorem gemini4_r1_a0_quat_conj_mul_anti_hom : ∀ p q : Quat Int, Quat.conj (p * q) = Quat.conj q * Quat.conj p := by intro p q cases p cases q simp only [HMul.hMul, Mul.mul, Quat.mul, Quat.conj] grind"
+      },
+      {
+        "id": "lean-5febc64c9a0b801d174c062e",
+        "title": "Lean 4.36 Theorem HyperWorld.AgentAutoVerified.meta_g4_a0_auto_quat_conj_involution",
+        "content": "theorem meta_g4_a0_auto_quat_conj_involution : ∀ q : Quat Int, Quat.conj (Quat.conj q) = q := by unfold Quat.conj; grind"
+      },
+      {
+        "id": "lean-abde2c4d04e5d201094ecaf5",
+        "title": "Lean 4.36 Theorem HyperWorld.AgentAutoVerified.auto_conj_preserves_defect",
+        "content": "theorem auto_conj_preserves_defect {α : Type} [Lean.Grind.CommRing α] (q : Quat α) : defect (Quat.conj q) = defect q := by unfold defect Quat.normSq Quat.conj grind"
+      }
+    ]
+  }
+}
