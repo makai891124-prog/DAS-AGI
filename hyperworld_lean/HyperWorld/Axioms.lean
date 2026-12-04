@@ -8,6 +8,7 @@ import HyperWorld.DynamicAttnOnlineProofs
 import HyperWorld.AgentLoopProofs
 import HyperWorld.MetaAgentArchiveProofs
 import HyperWorld.MultiSageQuorumProofs
+import HyperWorld.GroundedHybridAGIProofs
 
 open HyperWorld
 
@@ -152,6 +153,14 @@ open HyperWorld
 #print axioms MultiSageQuorumProofs.council_reject_preserves_repo
 #print axioms MultiSageQuorumProofs.sage_rotation_period_three
 #print axioms MultiSageQuorumProofs.sage_rotation_covers_all
+
+-- GroundedHybridAGIProofs.lean (5-Layer Grounded Hybrid AGI soundness & cloud credit budget safety)
+#print axioms GroundedHybridAGIProofs.frontier_oracle_cannot_bypass_lean_kernel
+#print axioms GroundedHybridAGIProofs.five_layer_accepts_implies_all_invariants
+#print axioms GroundedHybridAGIProofs.five_layer_reject_preserves_weights
+#print axioms GroundedHybridAGIProofs.duplicate_proposition_always_blocked
+#print axioms GroundedHybridAGIProofs.cloud_credit_budget_never_exceeded
+#print axioms GroundedHybridAGIProofs.fold_cloud_credit_budget_safe
 #print axioms FanFactoryAndPauliProofs.pauli_truncation_conservation
 #print axioms FanFactoryAndPauliProofs.pauli_noise_contraction_nat
 #print axioms FanFactoryAndPauliProofs.so2n_givens_norm_preserved

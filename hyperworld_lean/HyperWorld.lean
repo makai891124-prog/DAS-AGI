@@ -9,3 +9,4 @@ import HyperWorld.AgentLoopProofs
 import HyperWorld.AgentAutoVerified
 import HyperWorld.MetaAgentArchiveProofs
 import HyperWorld.MultiSageQuorumProofs
+import HyperWorld.GroundedHybridAGIProofs
