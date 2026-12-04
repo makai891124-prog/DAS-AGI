@@ -60,10 +60,11 @@ def load_local_gcp_config(repo_root: Optional[Path] = None) -> Dict[str, str]:
         "location": os.environ.get("GCP_LOCATION", "").strip() or "global",
     }
     base = repo_root or Path(__file__).resolve().parent.parent
-    cfg_path = base / "rust_live_llm" / "live_llm_state" / "gcp_config.json"
+    state_dir = base / "rust_live_llm" / "live_llm_state"
+    cfg_path = state_dir / "gcp_config.json"
     if cfg_path.is_file():
         try:
-            disk = json.loads(cfg_path.read_text(encoding="utf-8"))
+            disk = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
             if not cfg["project_id"] and disk.get("project_id"):
                 cfg["project_id"] = str(disk["project_id"]).strip()
             if disk.get("datastore_id"):
@@ -72,6 +73,15 @@ def load_local_gcp_config(repo_root: Optional[Path] = None) -> Dict[str, str]:
                 cfg["location"] = str(disk["location"]).strip()
         except Exception:
             pass
+    if not cfg["project_id"]:
+        sa_path = state_dir / "gcp_service_account.json"
+        if sa_path.is_file():
+            try:
+                sa = json.loads(sa_path.read_text(encoding="utf-8-sig"))
+                if sa.get("project_id"):
+                    cfg["project_id"] = str(sa["project_id"]).strip()
+            except Exception:
+                pass
     return cfg
 
 
@@ -197,6 +207,8 @@ class GenAIAppBuilderClient:
         self.budget = CreditBudgetGuard(cap_units=budget_cap)
 
     def _get_access_token(self) -> Optional[str]:
+        if not self.project_id:
+            return None
         # 1. Explicit env var
         tok = os.environ.get("GCP_ACCESS_TOKEN", "").strip()
         if tok:
@@ -332,15 +344,22 @@ class GenAIAppBuilderClient:
         if not local_ndjson.is_file():
             return {"ok": True, "mode": "offline_fallback", "results": []}
         q_toks = _tokenize_set(query)
+        q_ident = {t for t in q_toks if len(t) >= 6 or "_" in t}
         scored = []
         for line in local_ndjson.read_text(encoding="utf-8", errors="ignore").splitlines():
             if not line.strip():
                 continue
             d = json.loads(line)
             sd = d.get("structData", {})
-            sc = len(q_toks & _tokenize_set(sd.get("title", "") + " " + sd.get("content", ""))) / max(len(q_toks), 1)
+            title_toks = _tokenize_set(sd.get("title", ""))
+            body_toks = _tokenize_set(sd.get("content", ""))
+            all_toks = title_toks | body_toks
+            base_sc = len(q_toks & all_toks) / max(len(q_toks), 1)
+            ident_sc = (len(q_ident & all_toks) / max(len(q_ident), 1)) if q_ident else 0.0
+            title_sc = len(q_toks & title_toks) / max(len(q_toks), 1)
+            sc = base_sc + 0.8 * ident_sc + 0.5 * title_sc
             if sc > 0:
-                scored.append((round(sc, 4), {"id": d.get("id", ""), "score": round(sc, 4), "title": sd.get("title", ""), "content": sd.get("content", "")[:400]}))
+                scored.append((round(sc, 4), {"id": d.get("id", ""), "score": round(sc, 4), "title": sd.get("title", ""), "content": sd.get("content", "")[:600]}))
         scored.sort(key=lambda x: x[0], reverse=True)
         return {"ok": True, "mode": "offline_fallback", "results": [x[1] for x in scored[:page_size]]}
 
