@@ -1,6 +1,6 @@
 [package]
 name = "hyperworld-live-llm"
-version = "1.5.0"
+version = "1.6.0"
 edition = "2021"
 description = "Zero-Human-In-The-Loop Pure-Rust 7B Self-Evolving Meta-Agent (Darwin Godel Machine Archive + Autonomous Goal Decomposition + Verifier-Grounded Lean 4 Self-Repair + Unlimited Dynamic Attention + Live In-Place TTT + Open-Source Auto-Publishing)"
 license = "MIT"

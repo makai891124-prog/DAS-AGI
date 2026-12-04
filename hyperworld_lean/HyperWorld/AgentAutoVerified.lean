@@ -107,4 +107,25 @@ theorem gemini_r3_a0_meta_zomega_conj_involution (z : ZOmega) : ZOmega.conj (ZOm
 
 #print axioms gemini_r3_a0_meta_zomega_conj_involution
 
+
+/-- Synthesized by Frontier Gemini Oracle (`v1.6`), machine-verified locally by Lean 4.36 (round 1). -/
+theorem gemini4_r1_a0_quat_conj_mul_anti_hom :
+    ∀ p q : Quat Int, Quat.conj (p * q) = Quat.conj q * Quat.conj p := by
+  intro p q
+  cases p
+  cases q
+  simp only [HMul.hMul, Mul.mul, Quat.mul, Quat.conj]
+  grind
+
+#print axioms gemini4_r1_a0_quat_conj_mul_anti_hom
+
+
+/-- Synthesized by Frontier Gemini Oracle (`v1.6`), machine-verified locally by Lean 4.36 (round 2). -/
+theorem gemini4_r2_a0_auto_zsqrt2_neg_mul_neg (x : ZSqrt2) : (-x) * (-x) = x * x := by
+  cases x
+  simp only [Neg.neg, HMul.hMul, Mul.mul, ZSqrt2.neg, ZSqrt2.mul]
+  grind
+
+#print axioms gemini4_r2_a0_auto_zsqrt2_neg_mul_neg
+
 end HyperWorld.AgentAutoVerified

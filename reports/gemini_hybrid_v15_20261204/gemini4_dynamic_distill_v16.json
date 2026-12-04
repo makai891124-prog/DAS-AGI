@@ -1,0 +1,121 @@
+{
+  "all_local_norms_le_10": true,
+  "device": "CUDA:0 (RTX GPU)",
+  "local_7b_distillations_accepted": 2,
+  "oracle_status": {
+    "configured": true,
+    "default_model": "gemini-3.8-flash",
+    "discovered_frontier_models": [
+      "gemini-flash-latest",
+      "gemini-pro-latest",
+      "gemini-2.5-pro",
+      "gemini-2.5-flash",
+      "gemini-3-flash-preview",
+      "gemini-3.1-pro-preview",
+      "gemini-3.5-flash",
+      "gemini-3.6-flash",
+      "gemini-3.7-flash",
+      "gemini-3.8-flash",
+      "gemini-4-argon",
+      "gemini-4-carbon",
+      "gemini-4-hydrogen",
+      "gemini-4-neon"
+    ],
+    "discovered_models_count": 14,
+    "last_output_tokens": 106,
+    "last_real_model_version": "gemini-3.8-flash",
+    "last_thoughts_tokens": 949,
+    "pro_model": "gemini-4-hydrogen",
+    "provider": "google-gemini-aistudio",
+    "total_calls": 2,
+    "verified_theorems_distilled": 2
+  },
+  "overall_verdict": "PASS_GEMINI4_AND_38_DYNAMIC_DISTILLATION_V16",
+  "parametric_theorems_verified": 2,
+  "rounds": [
+    {
+      "committed": true,
+      "duplicate_rejected": false,
+      "lean_audit": {
+        "axioms_observed": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "build_ok": true,
+        "compiler_excerpt": "ℹ [8/9] Built HyperWorld.AgentAutoVerified (902ms) | info: HyperWorld/AgentAutoVerified.lean:21:0: 'HyperWorld.AgentAutoVerified.seed_identity_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:29:0: 'HyperWorld.AgentAutoVerified.auto_neg_identity_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:37:0: 'HyperWorld.AgentAutoVerified.auto_unit_i_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:44:0: 'HyperWorld.AgentAutoVerified.auto_zomega_inv_sqrt2_norm' does not depend on any axioms | info: HyperWorld/AgentAutoVerified.lean:53:0: 'HyperWorld.AgentAutoVerified.auto_conj_preserves_defect' depends on axioms: [propext, Classical.choice, Quot.sound]",
+        "duration_ms": 2037.8,
+        "no_admit": true,
+        "no_custom_axiom": true,
+        "no_native_decide": true,
+        "no_sorry": true,
+        "strict_gate_passed": true
+      },
+      "local_distill_accepted": true,
+      "local_fast_norm": 10.0,
+      "local_health_gate": {
+        "arithmetic_answer": "42",
+        "arithmetic_ok": true,
+        "distinct_3gram": 1.0,
+        "max_consec_repeat": 1,
+        "open_fluency_answer": "A quaternion is a mathematical entity that extends the concept of complex numbers and is represented by four components: one real part and three imaginary parts, often denoted as \\(q = a + bi + cj + dk\\). Quaternions are particularly useful in 3D rotations because they can represent rotations in a more efficient and le",
+        "open_fluency_ok": true,
+        "passed": true,
+        "word_count": 72
+      },
+      "output_tokens": 91,
+      "proposed_code": "\n/-- Synthesized by Frontier Gemini Oracle (`v1.6`), machine-verified locally by Lean 4.36 (round 1). -/\ntheorem gemini4_r1_a0_quat_conj_mul_anti_hom :\n    ∀ p q : Quat Int, Quat.conj (p * q) = Quat.conj q * Quat.conj p := by\n  intro p q\n  cases p\n  cases q\n  simp only [HMul.hMul, Mul.mul, Quat.mul, Quat.conj]\n  grind\n\n#print axioms gemini4_r1_a0_quat_conj_mul_anti_hom\n",
+      "real_model_version": "gemini-4-hydrogen",
+      "repair_attempts": 1,
+      "requested_model": "gemini-4-hydrogen",
+      "round_id": 1,
+      "theorem_name": "gemini4_r1_a0_quat_conj_mul_anti_hom",
+      "thoughts_tokens": 2623,
+      "timestamp": "2026-12-04T07:22:45.354784+00:00",
+      "topic": "Quaternion anti-homomorphism of conjugation: `∀ p q : Quat Int, Quat.conj (p * q) = Quat.conj q * Quat.conj p`",
+      "total_duration_ms": 20240.6
+    },
+    {
+      "committed": true,
+      "duplicate_rejected": false,
+      "lean_audit": {
+        "axioms_observed": [
+          "propext",
+          "Classical.choice",
+          "Quot.sound"
+        ],
+        "build_ok": true,
+        "compiler_excerpt": "ℹ [8/9] Built HyperWorld.AgentAutoVerified (886ms) | info: HyperWorld/AgentAutoVerified.lean:21:0: 'HyperWorld.AgentAutoVerified.seed_identity_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:29:0: 'HyperWorld.AgentAutoVerified.auto_neg_identity_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:37:0: 'HyperWorld.AgentAutoVerified.auto_unit_i_zero_defect' depends on axioms: [propext] | info: HyperWorld/AgentAutoVerified.lean:44:0: 'HyperWorld.AgentAutoVerified.auto_zomega_inv_sqrt2_norm' does not depend on any axioms | info: HyperWorld/AgentAutoVerified.lean:53:0: 'HyperWorld.AgentAutoVerified.auto_conj_preserves_defect' depends on axioms: [propext, Classical.choice, Quot.sound]",
+        "duration_ms": 1982.2,
+        "no_admit": true,
+        "no_custom_axiom": true,
+        "no_native_decide": true,
+        "no_sorry": true,
+        "strict_gate_passed": true
+      },
+      "local_distill_accepted": true,
+      "local_fast_norm": 9.999982833862305,
+      "local_health_gate": {
+        "arithmetic_answer": "42",
+        "arithmetic_ok": true,
+        "distinct_3gram": 1.0,
+        "max_consec_repeat": 1,
+        "open_fluency_answer": "A quaternion is a mathematical entity that extends the concept of complex numbers and is represented by four components: one real part and three imaginary parts. Quaternions are particularly useful in 3D rotations because they can represent rotations in three-dimensional space without suffering from gimbal lock, and th",
+        "open_fluency_ok": true,
+        "passed": true,
+        "word_count": 62
+      },
+      "output_tokens": 106,
+      "proposed_code": "\n/-- Synthesized by Frontier Gemini Oracle (`v1.6`), machine-verified locally by Lean 4.36 (round 2). -/\ntheorem gemini4_r2_a0_auto_zsqrt2_neg_mul_neg (x : ZSqrt2) : (-x) * (-x) = x * x := by\n  cases x\n  simp only [Neg.neg, HMul.hMul, Mul.mul, ZSqrt2.neg, ZSqrt2.mul]\n  grind\n\n#print axioms gemini4_r2_a0_auto_zsqrt2_neg_mul_neg\n",
+      "real_model_version": "gemini-3.8-flash",
+      "repair_attempts": 1,
+      "requested_model": "gemini-3.8-flash",
+      "round_id": 2,
+      "theorem_name": "gemini4_r2_a0_auto_zsqrt2_neg_mul_neg",
+      "thoughts_tokens": 949,
+      "timestamp": "2026-12-04T07:23:00.313728900+00:00",
+      "topic": "Cyclotomic `ZSqrt2` negation squared identity: `∀ x : ZSqrt2, (-x) * (-x) = x * x`",
+      "total_duration_ms": 14958.4
+    }
+  ]
+}

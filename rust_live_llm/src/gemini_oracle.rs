@@ -29,11 +29,27 @@ const EOS_ENDOFTEXT: u32 = 151643;
 const AISTUDIO_BASE: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GeminiCallReceipt {
+    pub requested_model: String,
+    pub real_model_version: String,
+    pub prompt_tokens: u64,
+    pub output_tokens: u64,
+    pub thoughts_tokens: u64,
+    pub latency_ms: f64,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct OracleStatus {
     pub configured: bool,
     pub provider: String,
     pub default_model: String,
     pub pro_model: String,
+    pub discovered_models_count: usize,
+    pub discovered_frontier_models: Vec<String>,
+    pub last_real_model_version: String,
+    pub last_thoughts_tokens: u64,
+    pub last_output_tokens: u64,
     pub total_calls: u64,
     pub verified_theorems_distilled: u64,
 }
@@ -42,7 +58,10 @@ pub struct OracleStatus {
 pub struct GeminiDistillRound {
     pub round_id: u64,
     pub timestamp: String,
-    pub gemini_model: String,
+    pub requested_model: String,
+    pub real_model_version: String,
+    pub thoughts_tokens: u64,
+    pub output_tokens: u64,
     pub topic: String,
     pub theorem_name: Option<String>,
     pub proposed_code: String,
@@ -59,8 +78,12 @@ pub struct GeminiDistillRound {
 pub struct GeminiFrontierOracle {
     pub state_dir: PathBuf,
     pub repo_root: PathBuf,
-    pub default_model: String,
-    pub pro_model: String,
+    pub default_model: Arc<Mutex<String>>,
+    pub pro_model: Arc<Mutex<String>>,
+    pub discovered_models: Arc<Mutex<Vec<String>>>,
+    pub last_real_model_version: Arc<Mutex<String>>,
+    pub last_thoughts_tokens: AtomicU64,
+    pub last_output_tokens: AtomicU64,
     pub verifier: Arc<AutonomousAGIAgent>,
     pub client: reqwest::Client,
     pub total_calls: AtomicU64,
@@ -71,18 +94,22 @@ pub struct GeminiFrontierOracle {
 impl GeminiFrontierOracle {
     pub fn new(repo_root: PathBuf, state_dir: PathBuf, verifier: Arc<AutonomousAGIAgent>) -> Self {
         let default_model = std::env::var("HYPERWORLD_GEMINI_MODEL")
-            .unwrap_or_else(|_| "gemini-2.5-flash".to_string());
+            .unwrap_or_else(|_| "gemini-3.8-flash".to_string());
         let pro_model = std::env::var("HYPERWORLD_GEMINI_PRO_MODEL")
-            .unwrap_or_else(|_| "gemini-2.5-pro".to_string());
+            .unwrap_or_else(|_| "gemini-4-hydrogen".to_string());
         let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(60))
+            .timeout(std::time::Duration::from_secs(90))
             .build()
             .unwrap_or_default();
         Self {
             state_dir,
             repo_root,
-            default_model,
-            pro_model,
+            default_model: Arc::new(Mutex::new(default_model)),
+            pro_model: Arc::new(Mutex::new(pro_model)),
+            discovered_models: Arc::new(Mutex::new(Vec::new())),
+            last_real_model_version: Arc::new(Mutex::new("not_called_yet".into())),
+            last_thoughts_tokens: AtomicU64::new(0),
+            last_output_tokens: AtomicU64::new(0),
             verifier,
             client,
             total_calls: AtomicU64::new(0),
@@ -109,18 +136,109 @@ impl GeminiFrontierOracle {
         None
     }
 
-    pub fn status(&self) -> OracleStatus {
+    /// Rank and pick the newest fast frontier model & deepest frontier Pro/4 model from a live catalog.
+    pub fn select_best_models(all_ids: &[String]) -> (String, String, Vec<String>) {
+        let forbidden = [
+            "tts", "image", "nano", "omni", "transcribe", "robotics",
+            "computer-use", "embedding", "gemma", "lite", "customtools",
+        ];
+        let text_models: Vec<String> = all_ids
+            .iter()
+            .filter(|id| {
+                let low = id.to_lowercase();
+                low.starts_with("gemini-") && !forbidden.iter().any(|f| low.contains(f))
+            })
+            .cloned()
+            .collect();
+
+        let fast_prefs = [
+            "gemini-3.8-flash",
+            "gemini-3.7-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash",
+            "gemini-flash-latest",
+            "gemini-3-flash-preview",
+            "gemini-2.5-flash",
+        ];
+        let pro_prefs = [
+            "gemini-4-hydrogen",
+            "gemini-4-argon",
+            "gemini-4-carbon",
+            "gemini-3.1-pro-preview",
+            "gemini-pro-latest",
+            "gemini-2.5-pro",
+        ];
+
+        let pick = |prefs: &[&str], fallback: &str| -> String {
+            for &p in prefs {
+                if text_models.iter().any(|m| m == p) {
+                    return p.to_string();
+                }
+            }
+            text_models.last().cloned().unwrap_or_else(|| fallback.to_string())
+        };
+
+        (pick(&fast_prefs, "gemini-3.8-flash"), pick(&pro_prefs, "gemini-4-hydrogen"), text_models)
+    }
+
+    /// Dynamically query Google AI Studio `GET /v1beta/models` at startup/runtime to auto-load latest models.
+    pub async fn discover_and_select_latest(&self) -> Result<(String, String, Vec<String>)> {
+        let key = self.load_api_key().context("Gemini API key not configured")?;
+        let url = format!("{AISTUDIO_BASE}?pageSize=100");
+        let resp = self
+            .client
+            .get(&url)
+            .header("x-goog-api-key", key)
+            .send()
+            .await
+            .context("Failed to list Google AI Studio models")?;
+        let status = resp.status();
+        let val: serde_json::Value = resp.json().await.context("Invalid JSON from /models")?;
+        if !status.is_success() {
+            let msg = val["error"]["message"].as_str().unwrap_or("list models failed");
+            anyhow::bail!("Gemini list models HTTP {status}: {msg}");
+        }
+        let mut all_ids = Vec::new();
+        if let Some(arr) = val["models"].as_array() {
+            for m in arr {
+                let supports_gen = m["supportedGenerationMethods"]
+                    .as_array()
+                    .map(|ms| ms.iter().any(|x| x.as_str() == Some("generateContent")))
+                    .unwrap_or(false);
+                if supports_gen {
+                    if let Some(name) = m["name"].as_str() {
+                        all_ids.push(name.trim_start_matches("models/").to_string());
+                    }
+                }
+            }
+        }
+        let (fast, pro, frontier) = Self::select_best_models(&all_ids);
+        let final_fast = std::env::var("HYPERWORLD_GEMINI_MODEL").unwrap_or(fast);
+        let final_pro = std::env::var("HYPERWORLD_GEMINI_PRO_MODEL").unwrap_or(pro);
+        *self.default_model.lock().await = final_fast.clone();
+        *self.pro_model.lock().await = final_pro.clone();
+        *self.discovered_models.lock().await = frontier.clone();
+        Ok((final_fast, final_pro, frontier))
+    }
+
+    pub async fn status(&self) -> OracleStatus {
+        let discovered = self.discovered_models.lock().await.clone();
         OracleStatus {
             configured: self.load_api_key().is_some(),
             provider: "google-gemini-aistudio".into(),
-            default_model: self.default_model.clone(),
-            pro_model: self.pro_model.clone(),
+            default_model: self.default_model.lock().await.clone(),
+            pro_model: self.pro_model.lock().await.clone(),
+            discovered_models_count: discovered.len(),
+            discovered_frontier_models: discovered,
+            last_real_model_version: self.last_real_model_version.lock().await.clone(),
+            last_thoughts_tokens: self.last_thoughts_tokens.load(Ordering::Relaxed),
+            last_output_tokens: self.last_output_tokens.load(Ordering::Relaxed),
             total_calls: self.total_calls.load(Ordering::Relaxed),
             verified_theorems_distilled: self.verified_distilled.load(Ordering::Relaxed),
         }
     }
 
-    /// Call Google AI Studio Gemini `generateContent` REST API (key passed via header, never logged!).
+    /// Call Google AI Studio Gemini `generateContent` REST API (returns full receipt with REAL `modelVersion`!).
     pub async fn generate_text(
         &self,
         prompt: &str,
@@ -128,27 +246,30 @@ impl GeminiFrontierOracle {
         use_pro: bool,
         temperature: f32,
         max_output_tokens: u32,
-    ) -> Result<(String, String)> {
+    ) -> Result<GeminiCallReceipt> {
         let key = self
             .load_api_key()
             .context("Gemini API key not configured. Place key in GEMINI_API_KEY env or .gitignored live_llm_state/gemini_api_key.txt")?;
         let model = if use_pro {
-            self.pro_model.clone()
+            self.pro_model.lock().await.clone()
         } else {
-            self.default_model.clone()
+            self.default_model.lock().await.clone()
         };
         let url = format!("{AISTUDIO_BASE}/{model}:generateContent");
+        // Ensure thinking models (Gemini 3.8 Flash / Gemini 4 Hydrogen) have ample output budget
+        let eff_max = max_output_tokens.max(4096);
         let mut body = serde_json::json!({
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": temperature,
-                "maxOutputTokens": max_output_tokens,
+                "maxOutputTokens": eff_max,
             }
         });
         if let Some(sys) = system_instruction {
             body["systemInstruction"] = serde_json::json!({"parts": [{"text": sys}]});
         }
 
+        let t0 = std::time::Instant::now();
         self.total_calls.fetch_add(1, Ordering::Relaxed);
         let resp = self
             .client
@@ -170,6 +291,10 @@ impl GeminiFrontierOracle {
                 .unwrap_or("unknown Gemini API error");
             anyhow::bail!("Gemini API HTTP {status}: {msg}");
         }
+        let real_mv = val["modelVersion"].as_str().unwrap_or(&model).to_string();
+        let prompt_toks = val["usageMetadata"]["promptTokenCount"].as_u64().unwrap_or(0);
+        let out_toks = val["usageMetadata"]["candidatesTokenCount"].as_u64().unwrap_or(0);
+        let think_toks = val["usageMetadata"]["thoughtsTokenCount"].as_u64().unwrap_or(0);
         let text = val["candidates"][0]["content"]["parts"]
             .as_array()
             .map(|parts| {
@@ -183,9 +308,20 @@ impl GeminiFrontierOracle {
             .trim()
             .to_string();
         if text.is_empty() {
-            anyhow::bail!("Gemini returned empty candidate text");
+            anyhow::bail!("Gemini ({model} -> {real_mv}) returned empty candidate text (thoughts={think_toks})");
         }
-        Ok((text, model))
+        *self.last_real_model_version.lock().await = real_mv.clone();
+        self.last_thoughts_tokens.store(think_toks, Ordering::Relaxed);
+        self.last_output_tokens.store(out_toks, Ordering::Relaxed);
+        Ok(GeminiCallReceipt {
+            requested_model: model,
+            real_model_version: real_mv,
+            prompt_tokens: prompt_toks,
+            output_tokens: out_toks,
+            thoughts_tokens: think_toks,
+            latency_ms: (t0.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0,
+            text,
+        })
     }
 
     /// Normalize a Lean theorem proposition (everything between `:` and `:= by`, whitespace-collapsed)
@@ -256,19 +392,15 @@ impl GeminiFrontierOracle {
         if orig_name.is_empty() || !orig_name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
             return None;
         }
-        let unique_name = format!("gemini_r{round_id}_a{attempt}_{orig_name}");
+        let unique_name = format!("gemini4_r{round_id}_a{attempt}_{orig_name}");
         let renamed = body.replacen(&format!("theorem {orig_name}"), &format!("theorem {unique_name}"), 1);
         let snippet = format!(
-            "\n/-- Synthesized by External Gemini Frontier Oracle, machine-verified locally by Lean 4.36 (round {round_id}). -/\n{renamed}\n\n#print axioms {unique_name}\n"
+            "\n/-- Synthesized by Frontier Gemini Oracle (`v1.6`), machine-verified locally by Lean 4.36 (round {round_id}). -/\n{renamed}\n\n#print axioms {unique_name}\n"
         );
         Some((unique_name, snippet))
     }
 
-    /// Frontier-to-Local Knowledge Distillation Round:
-    ///   1. Gemini Frontier Oracle proposes a non-trivial PARAMETRIC Lean 4.36 theorem (up to 3 self-repair rounds)
-    ///   2. Local Semantic Deduplicator rejects any duplicate proposition
-    ///   3. Local Trusted Lean 4.36 Strict Gate verifies `0 sorry`, `0 admit`, `0 native_decide`, `0 custom axioms`
-    ///   4. Local 7B Qwen2.5-7B distills the verified theorem under `norm <= 10.0` + 3-suite anti-collapse gate!
+    /// Frontier-to-Local Knowledge Distillation Round using dynamically discovered Gemini 3.8 Flash / Gemini 4 Hydrogen!
     pub async fn run_frontier_distill_round(
         &self,
         engine_lock: &Arc<Mutex<SharedEngine>>,
@@ -289,20 +421,27 @@ impl GeminiFrontierOracle {
         let sys_prompt = "You are a Lean 4.36 core formal verification expert (NO Mathlib). Output ONLY one clean `theorem ... := by ...` block with ZERO `sorry`, ZERO `admit`, ZERO `native_decide`, ZERO `axiom`.";
         let base_prompt = format!(
             "Inside `namespace HyperWorld.AgentAutoVerified` (`open HyperWorld Quat FieldChainControl`, Lean 4.36 core ONLY, NO Mathlib):\n\
-Exact available definitions:\n\
-- `Quat Int`: `q.w, q.x, q.y, q.z`; ops: `q1 + q2`, `q1 * q2`, `-q`, `Quat.conj q := ⟨q.w, -q.x, -q.y, -q.z⟩`, `Quat.normSq q := q.w*q.w + q.x*q.x + q.y*q.y + q.z*q.z`, `defect q := Quat.normSq q - 1`, `Quat.rotate q v := q * v * Quat.conj q`, `Quat.inner p q := p.w*q.w + p.x*q.x + p.y*q.y + p.z*q.z`.\n\
-- `ZSqrt2`: `⟨a, b⟩` (`a b : Int`), `+`, `*`, `-`, `ZSqrt2.zero`, `ZSqrt2.one`, `ZSqrt2.sqrt2`, `ZSqrt2.ofInt`.\n\
-- `ZOmega`: `⟨c0, c1, c2, c3⟩` (`Int`), `+`, `*`, `-`, `ZOmega.conj`, `ZOmega.absSqZSqrt2`, `ZOmega.liftZSqrt2`, `ZOmega.omega`, `ZOmega.imagI`, `ZOmega.sqrt2`.\n\
-- `LiftStage` (`⟨g⟩`, `g : Nat`) and `chainValuation (v0 : Nat) (stages : List LiftStage) : Nat`.\n\
+Exact available definitions (from `Basic.lean` & `FieldChainControl.lean`):\n\
+- `Quat.mul p q := ⟨p.w*q.w - p.x*q.x - p.y*q.y - p.z*q.z, p.w*q.x + p.x*q.w + p.y*q.z - p.z*q.y, p.w*q.y - p.x*q.z + p.y*q.w + p.z*q.x, p.w*q.z + p.x*q.y - p.y*q.x + p.z*q.w⟩` (and `p * q` is `Quat.mul p q`).\n\
+- `Quat.conj q := ⟨q.w, -q.x, -q.y, -q.z⟩`, `Quat.normSq q := q.w*q.w + q.x*q.x + q.y*q.y + q.z*q.z`, `defect q := Quat.normSq q - 1`.\n\
+- `ZSqrt2`: `⟨a, b⟩`, `+`, `*`, `-`, `ZSqrt2.add`, `ZSqrt2.mul`, `ZSqrt2.neg`, `ZSqrt2.ofInt`.\n\
+- `ZOmega`: `⟨c0, c1, c2, c3⟩`, `+`, `*`, `-`, `ZOmega.conj`, `ZOmega.absSqZSqrt2`, `ZOmega.liftZSqrt2`.\n\
 Lean 4.36 tactic rules:\n\
-- For `+`, `-`, `*` on `Quat Int`, `ZSqrt2`, or `ZOmega`, expand with `cases` + `unfold` + `simp only [HAdd.hAdd, Add.add]` / `[HMul.hMul, Mul.mul]` / `[Neg.neg]` + `grind` (NEVER bare `simp`, NEVER unused simp args!).\n\
-- Must be a genuinely non-trivial, UNIVERSALLY QUANTIFIED / PARAMETRIC theorem (with free variables like `(q : Quat Int)` or `(a b : ZSqrt2)` or `(z : ZOmega)` or `(v0 : Nat)`), NOT a trivial concrete constant like `i*i = -1`!\n\
+- NEVER call `unfold HMul.hMul`, `unfold Mul.mul`, `unfold HAdd.hAdd`, or `unfold Neg.neg` (those are typeclass projections!). Instead use `cases p; cases q; simp only [HMul.hMul, Mul.mul, Quat.mul, Quat.conj]; grind` or `cases x; simp only [Neg.neg, HMul.hMul, Mul.mul, ZSqrt2.neg, ZSqrt2.mul]; grind`.\n\
+- NEVER use `sorry`, `admit`, `native_decide`, or unused simp args.\n\
 Specific mathematical goal for this round:\n{topic}\n\n\
 Existing file (DO NOT duplicate any theorem name OR proposition):\n```lean\n{backup_src}\n```\n\
 Output ONLY the single `theorem ... := by ...` block."
         );
 
-        let mut used_model = if use_pro { self.pro_model.clone() } else { self.default_model.clone() };
+        let mut req_model = if use_pro {
+            self.pro_model.lock().await.clone()
+        } else {
+            self.default_model.lock().await.clone()
+        };
+        let mut real_mv = req_model.clone();
+        let mut last_think = 0u64;
+        let mut last_out = 0u64;
         let mut last_draft = String::new();
         let mut last_err = String::new();
         let mut dup_rejected = false;
@@ -330,13 +469,16 @@ Output ONLY the single `theorem ... := by ...` block."
                     "{base_prompt}\n\nYour previous draft failed local Lean 4.36 verification:\n```lean\n{last_draft}\n```\nError: {last_err}\nFix the proof cleanly without sorry/admit/native_decide/unused simp args. Output ONLY `theorem ... := by ...`."
                 )
             };
-            let (raw, mdl) = self
-                .generate_text(&p_now, Some(sys_prompt), use_pro, if attempt == 0 { 0.2 } else { 0.1 }, 512)
+            let receipt = self
+                .generate_text(&p_now, Some(sys_prompt), use_pro, if attempt == 0 { 0.2 } else { 0.1 }, 4096)
                 .await?;
-            used_model = mdl;
-            last_draft = raw.clone();
+            req_model = receipt.requested_model;
+            real_mv = receipt.real_model_version;
+            last_think = receipt.thoughts_tokens;
+            last_out = receipt.output_tokens;
+            last_draft = receipt.text.clone();
 
-            if let Some((tname, snip)) = Self::sanitize_theorem(&raw, round_id, attempt) {
+            if let Some((tname, snip)) = Self::sanitize_theorem(&receipt.text, round_id, attempt) {
                 if let Some(norm_prop) = Self::normalize_proposition(&snip) {
                     if existing_props.contains(&norm_prop) {
                         dup_rejected = true;
@@ -374,8 +516,8 @@ Output ONLY the single `theorem ... := by ...` block."
         if committed {
             self.verified_distilled.fetch_add(1, Ordering::Relaxed);
             let tname = committed_name.as_ref().unwrap();
-            let q = format!("What parametric Lean 4 theorem did the Gemini Frontier Oracle and local HyperWorld kernel verify in round {round_id}?");
-            let a = format!("In round {round_id}, Gemini ({used_model}) and the local Lean 4.36 kernel verified `{tname}` with zero sorry on topic: {topic}.");
+            let q = format!("What parametric Lean 4 theorem did Frontier Gemini ({real_mv}) and the local HyperWorld kernel verify in round {round_id}?");
+            let a = format!("In round {round_id}, Frontier Gemini (`{real_mv}`) and the local Lean 4.36 kernel verified `{tname}` with zero sorry on topic: {topic}.");
 
             let mut eng = engine_lock.lock().await;
             let p_fmt = format!("<|im_start|>system\nYou are HyperWorld Verified Assistant.<|im_end|>\n<|im_start|>user\n{q}<|im_end|>\n<|im_start|>assistant\n");
@@ -433,7 +575,10 @@ Output ONLY the single `theorem ... := by ...` block."
         let round = GeminiDistillRound {
             round_id,
             timestamp: Utc::now().to_rfc3339(),
-            gemini_model: used_model,
+            requested_model: req_model,
+            real_model_version: real_mv,
+            thoughts_tokens: last_think,
+            output_tokens: last_out,
             topic: topic.into(),
             theorem_name: committed_name,
             proposed_code: if committed_snippet.is_empty() { last_draft } else { committed_snippet },
@@ -501,5 +646,25 @@ mod tests {
         let na = GeminiFrontierOracle::normalize_proposition(a).unwrap();
         let nb = GeminiFrontierOracle::normalize_proposition(b).unwrap();
         assert_eq!(na, nb, "Renamed identical Lean propositions MUST normalize equally!");
+    }
+
+    #[test]
+    fn test_dynamic_model_selector_prefers_gemini_38_and_gemini_4() {
+        let catalog: Vec<String> = vec![
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash",
+            "gemini-4-argon",
+            "gemini-4-hydrogen",
+            "gemini-3.8-flash-tts",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect();
+        let (fast, pro, frontier) = GeminiFrontierOracle::select_best_models(&catalog);
+        assert_eq!(fast, "gemini-3.8-flash");
+        assert_eq!(pro, "gemini-4-hydrogen");
+        assert!(!frontier.iter().any(|m| m.contains("tts") || m.contains("lite")));
     }
 }

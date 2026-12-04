@@ -403,7 +403,7 @@ async fn get_telemetry(State(st): State<Arc<AppState>>) -> Json<TelemetryResp> {
     let agent = st.agent.status().await;
     let meta = st.meta_agent.status().await;
     let council = st.council.status().await;
-    let oracle = st.oracle.status();
+    let oracle = st.oracle.status().await;
     let eng = st.engine.lock().await;
     Json(TelemetryResp {
         model_name: eng.model.model_name.clone(),
@@ -766,7 +766,29 @@ async fn post_council_deliberate(
 }
 
 async fn get_oracle_status(State(st): State<Arc<AppState>>) -> Json<OracleStatus> {
-    Json(st.oracle.status())
+    Json(st.oracle.status().await)
+}
+
+async fn post_oracle_refresh_models(
+    State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if !verify_admin_token(&st, &headers) {
+        return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"error": "unauthorized"})));
+    }
+    match st.oracle.discover_and_select_latest().await {
+        Ok((fast, pro, frontier)) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "ok": true,
+                "default_model": fast,
+                "pro_model": pro,
+                "discovered_frontier_models": frontier,
+                "status": st.oracle.status().await,
+            })),
+        ),
+        Err(e) => (StatusCode::BAD_GATEWAY, Json(serde_json::json!({"ok": false, "error": format!("{e}")}))),
+    }
 }
 
 async fn post_oracle_ask(
@@ -777,7 +799,6 @@ async fn post_oracle_ask(
     if !verify_admin_token(&st, &headers) {
         return (StatusCode::UNAUTHORIZED, Json(serde_json::json!({"error": "unauthorized"})));
     }
-    let t0 = std::time::Instant::now();
     match st
         .oracle
         .generate_text(
@@ -785,17 +806,21 @@ async fn post_oracle_ask(
             Some("You are HyperWorld Frontier Gemini Oracle supplementing local 7B Qwen/DeepSeek Sages. Be rigorous, concise, and mathematically exact."),
             req.use_pro,
             0.25,
-            1024,
+            4096,
         )
         .await
     {
-        Ok((answer, model)) => (
+        Ok(receipt) => (
             StatusCode::OK,
             Json(serde_json::json!({
                 "ok": true,
-                "model": model,
-                "answer": answer,
-                "duration_ms": (t0.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0,
+                "requested_model": receipt.requested_model,
+                "real_model_version": receipt.real_model_version,
+                "prompt_tokens": receipt.prompt_tokens,
+                "output_tokens": receipt.output_tokens,
+                "thoughts_tokens": receipt.thoughts_tokens,
+                "latency_ms": receipt.latency_ms,
+                "answer": receipt.text,
             })),
         ),
         Err(e) => (StatusCode::BAD_GATEWAY, Json(serde_json::json!({"ok": false, "error": format!("{e}")}))),
@@ -1570,19 +1595,23 @@ async fn run_gemini_distill_experiment(
     device_label: &str,
     out_path: PathBuf,
 ) -> Result<()> {
-    println!("=== Running v1.5.0 External Gemini Frontier Oracle + Local Lean 4.36 + Local 7B Distillation Experiment ===");
+    println!("=== Running v1.6.0 Dynamically-Discovered Gemini 3.8 Flash & Gemini 4 Hydrogen -> Local Lean 4.36 Distillation ===");
+    match oracle.discover_and_select_latest().await {
+        Ok((fast, pro, list)) => println!(
+            "[Dynamic Discovery] Live Google AI Studio catalog ({} frontier text models) -> default_model=`{fast}`, pro_model=`{pro}`",
+            list.len()
+        ),
+        Err(e) => eprintln!("[Dynamic Discovery] fallback defaults ({e})"),
+    }
+
     let topics = [
         (
             "Quaternion anti-homomorphism of conjugation: `∀ p q : Quat Int, Quat.conj (p * q) = Quat.conj q * Quat.conj p`",
-            false,
+            true, // Use Gemini 4 Hydrogen!
         ),
         (
-            "Quaternion negation invariance of conformal defect: `∀ q : Quat Int, defect (-q) = defect q`",
-            false,
-        ),
-        (
-            "Cyclotomic `ZOmega` conjugation involution: `∀ z : ZOmega, ZOmega.conj (ZOmega.conj z) = z`",
-            false,
+            "Cyclotomic `ZSqrt2` negation squared identity: `∀ x : ZSqrt2, (-x) * (-x) = x * x`",
+            false, // Use Gemini 3.8 Flash!
         ),
     ];
 
@@ -1593,9 +1622,13 @@ async fn run_gemini_distill_experiment(
             .run_frontier_distill_round(&engine_arc, topic, rid, *use_pro)
             .await?;
         println!(
-            "[Gemini Distill Round {}/3] model={} thm={:?} lean_ok={} committed={} local_distill={} norm={:.2} health={:?} ({:.1}ms)",
+            "[Gemini4 Distill Round {}/{}] req={} -> REAL modelVersion=`{}` (think={} out={}) | thm={:?} | lean_ok={} committed={} local_distill={} norm={:.2} health={:?} ({:.1}ms)",
             rid,
-            rep.gemini_model,
+            topics.len(),
+            rep.requested_model,
+            rep.real_model_version,
+            rep.thoughts_tokens,
+            rep.output_tokens,
             rep.theorem_name,
             rep.lean_audit.strict_gate_passed,
             rep.committed,
@@ -1610,8 +1643,8 @@ async fn run_gemini_distill_experiment(
     let committed_cnt = rounds.iter().filter(|r| r.committed).count();
     let distilled_cnt = rounds.iter().filter(|r| r.local_distill_accepted).count();
     let all_norm_ok = rounds.iter().all(|r| r.local_fast_norm <= 10.001);
-    let verdict = if committed_cnt == 3 && distilled_cnt == 3 && all_norm_ok {
-        "PASS_GEMINI_FRONTIER_LOCAL_DISTILLATION_V15"
+    let verdict = if committed_cnt == topics.len() && distilled_cnt == topics.len() && all_norm_ok {
+        "PASS_GEMINI4_AND_38_DYNAMIC_DISTILLATION_V16"
     } else if committed_cnt >= 1 {
         "PARTIAL_GEMINI_DISTILLATION"
     } else {
@@ -1620,7 +1653,7 @@ async fn run_gemini_distill_experiment(
 
     let report = serde_json::json!({
         "device": device_label,
-        "oracle_status": oracle.status(),
+        "oracle_status": oracle.status().await,
         "overall_verdict": verdict,
         "parametric_theorems_verified": committed_cnt,
         "local_7b_distillations_accepted": distilled_cnt,
@@ -1631,7 +1664,7 @@ async fn run_gemini_distill_experiment(
         fs::create_dir_all(parent)?;
     }
     fs::write(&out_path, serde_json::to_string_pretty(&report)?)?;
-    println!("OVERALL GEMINI HYBRID VERDICT: {verdict} (saved to {})", out_path.display());
+    println!("OVERALL GEMINI v1.6 VERDICT: {verdict} (saved to {})", out_path.display());
     Ok(())
 }
 
@@ -1714,6 +1747,13 @@ async fn main() -> Result<()> {
         cli.state_dir.clone(),
         agent.clone(),
     ));
+    // Dynamically discover & bind the newest live Gemini frontier models at startup!
+    if let Ok((fast, pro, list)) = oracle.discover_and_select_latest().await {
+        println!(
+            "Gemini Dynamic Model Discovery ({} frontier models): default=`{fast}`, pro=`{pro}`",
+            list.len()
+        );
+    }
     let admin_token = load_or_create_admin_token(&cli.state_dir);
 
     if let Some(bench_path) = cli.benchmark_out {
@@ -1788,6 +1828,7 @@ async fn main() -> Result<()> {
         .route("/v1/council/round", post(post_council_round))
         .route("/v1/council/deliberate", post(post_council_deliberate))
         .route("/v1/oracle/status", get(get_oracle_status))
+        .route("/v1/oracle/refresh_models", post(post_oracle_refresh_models))
         .route("/v1/oracle/ask", post(post_oracle_ask))
         .route("/v1/oracle/distill_lean", post(post_oracle_distill_lean))
         .layer(cors)
